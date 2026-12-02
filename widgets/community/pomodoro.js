@@ -316,6 +316,7 @@ export default class PomodoroWidget extends BaseWidget {
         };
 
         if (this.config.isRunning) {
+            if (this._interval) clearInterval(this._interval);
             this._interval = setInterval(tick, 1000);
         }
 
@@ -332,6 +333,7 @@ export default class PomodoroWidget extends BaseWidget {
                     toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>';
                     toggleBtn.style.background = '#ef4444';
                     toggleBtn.style.boxShadow = '0 4px 10px rgba(239,68,68,0.3)';
+                    if (this._interval) clearInterval(this._interval);
                     this._interval = setInterval(tick, 1000);
                 } else {
                     toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';
@@ -438,6 +440,13 @@ export default class PomodoroWidget extends BaseWidget {
                 modal.classList.remove('active');
                 this.updateConfig({ targetMinutes: pendingMinutes, timeLeft: this.config.timeLeft, isRunning: false });
             });
+        }
+    }
+
+    onDestroy() {
+        if (this._interval) {
+            clearInterval(this._interval);
+            this._interval = null;
         }
     }
 }
