@@ -1359,7 +1359,7 @@ function setupGlobalEvents() {
                 }
                 window.deferredPWAInstallPrompt = null;
             } else {
-                alert("Direct prompt is ready via browser menu (⋮) -> 'Install app' or 'Add to Home screen'.");
+                if (window.showToast) window.showToast("Use browser menu (⋮) -> 'Install app' or 'Add to Home screen'.");
             }
         });
     }
@@ -1405,12 +1405,12 @@ function setupGlobalEvents() {
                         StorageEngine.save(state);
                         applyGlobalStyles();
                         renderGrid();
-                        alert("Settings restored successfully!");
+                        if (window.showToast) window.showToast("Settings restored successfully!");
                     } else {
-                        alert("Invalid backup file format!");
+                        if (window.showToast) window.showToast("Invalid backup file format!");
                     }
                 } catch (err) {
-                    alert("Error parsing JSON file!");
+                    if (window.showToast) window.showToast("Error parsing JSON file!");
                 }
             };
             reader.readAsText(file);
@@ -1517,7 +1517,7 @@ function addWidgetDirectly(type) {
 
     const pos = grid.findFirstAvailablePos(effW, effH, state.widgets);
     if (!pos) {
-        alert("No space available on grid! Rearrange or resize existing widgets.");
+        if (window.showToast) window.showToast("No space available on grid! Rearrange or resize existing widgets.");
         return null;
     }
 
@@ -2483,8 +2483,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.5.1",
-                progridVersion: "0.5.1",
+                prospaceVersion: "0.5.2",
+                progridVersion: "0.5.2",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -2813,7 +2813,7 @@ function setupStoreDrag(itemEl) {
         }
 
         if (!grid.canFit(effectiveW, effectiveH, state.widgets)) {
-            alert("No available space left!");
+            if (window.showToast) window.showToast("No available space left!");
             return;
         }
 
@@ -3382,7 +3382,7 @@ function saveWidgetSettings() {
 
         const pos = grid.findFirstAvailablePos(effW, effH, state.widgets);
         if (!pos) {
-            alert("No space available on grid! Rearrange or resize existing widgets.");
+            if (window.showToast) window.showToast("No space available on grid! Rearrange or resize existing widgets.");
             return;
         }
 
@@ -3689,7 +3689,7 @@ function isNewerVersion(remote, current) {
     return false;
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.5.1') {
+function launchUpdateSplashScreen(targetVer = 'v0.5.2') {
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
     const fillEl = document.getElementById('update-splash-bar-progress');
@@ -3785,10 +3785,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.5.1';
+            if (verBadge) verBadge.textContent = 'v0.5.2';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.5.1')) {
-                subTitle.textContent = 'Running official v0.5.1 release';
+            if (subTitle && !subTitle.textContent.includes('v0.5.2')) {
+                subTitle.textContent = 'Running official v0.5.2 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -3811,7 +3811,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.1';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.2';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -3831,7 +3831,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.5.1';
+                const currentVersion = '0.5.2';
 
                 // 1. Direct GitHub Releases API check (checks ProSpace with fallback to ProGrid)
                 try {
@@ -3906,7 +3906,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.5.1 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.5.2 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
