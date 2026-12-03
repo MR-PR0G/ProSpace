@@ -6,7 +6,7 @@
 
 export class GridEngine {
     constructor() {
-        this.version = '1.6.0 ProSpace Matrix Engine';
+        this.version = '1.7.0 ProSpace Matrix Engine';
         this.BASE_CELL_SIZE = 96;
         this.BASE_GAP = 16;
         this.CELL_SIZE = 96;
@@ -121,9 +121,9 @@ export class GridEngine {
         const prefY = Math.max(0, preferredY);
 
         const candidates = [];
-        const maxScanRows = Math.max(this.rows + 6, prefY + safeH + 8);
+        const maxInBoundsRow = Math.max(0, this.minRows - safeH);
 
-        for (let r = 0; r <= maxScanRows; r++) {
+        for (let r = 0; r <= maxInBoundsRow; r++) {
             for (let c = 0; c <= this.cols - safeW; c++) {
                 const rect = { x: c, y: r, w: safeW, h: safeH };
                 const collides = placedWidgets.some(p => 
@@ -332,7 +332,7 @@ export class GridEngine {
                 // Find nearest slot using proximity cost function
                 const bestSlot = this.findNearestAvailableSlot(item.w, item.h, item.x, item.y, placed, item.id);
                 item.x = bestSlot.x;
-                item.y = Math.min(bestSlot.y, Math.max(0, this.minRows - item.h));
+                item.y = bestSlot.y;
                 placed.push(item);
             }
         }
