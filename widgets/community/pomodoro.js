@@ -141,6 +141,14 @@ export default class PomodoroWidget extends BaseWidget {
                     to { opacity: 1; transform: scale(1); }
                 }
                 .pomo-m3-overlay.active { display: flex; }
+                .pomo-m3-box.is-compact .pomo-m3-overlay {
+                    padding: 4px 8px; gap: 3px; justify-content: space-between;
+                }
+                .pomo-m3-box.is-compact .pomo-m3-chips-row { display: none; }
+                .pomo-m3-box.is-compact .pomo-m3-stepper-row { margin: 0; gap: 6px; }
+                .pomo-m3-box.is-compact .pomo-m3-step-btn { width: 22px; height: 22px; font-size: 13px; }
+                .pomo-m3-box.is-compact .pomo-m3-stepper-val { font-size: 15px; min-width: 42px; }
+                .pomo-m3-box.is-compact .pomo-m3-save-btn { padding: 4px 10px; font-size: 10.5px; }
                 .pomo-m3-dialog-top {
                     display: flex; align-items: center; justify-content: space-between;
                 }
@@ -192,7 +200,7 @@ export default class PomodoroWidget extends BaseWidget {
 
         return `
             ${injectStyles}
-            <div class="pomo-m3-box" id="pomo-${id}">
+            <div class="pomo-m3-box ${(this.config.h || 2) === 1 ? 'is-compact' : ''}" id="pomo-${id}">
                 <div class="pomo-m3-header">
                     <div class="pomo-m3-badge">
                         <span class="pomo-m3-dot" style="background: ${isRunning ? '#ef4444' : '#38bdf8'}; box-shadow: 0 0 6px ${isRunning ? '#ef4444' : '#38bdf8'};"></span>
