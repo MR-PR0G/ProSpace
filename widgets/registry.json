@@ -81,5 +81,22 @@
     "verified": true,
     "description": "Curated wisdom quotes with Science, History & Philosophy category filters and language toggle.",
     "scriptUrl": "./widgets/community/quote.js"
+  },
+  {
+    "id": "news",
+    "name": "Live News",
+    "author": "MR Prog",
+    "version": "1.0.0",
+    "downloads": "18",
+    "category": "lifestyle",
+    "defaultW": 3,
+    "defaultH": 2,
+    "minW": 2,
+    "minH": 1,
+    "maxW": 4,
+    "maxH": 3,
+    "verified": true,
+    "description": "Live world headlines with country, region, and custom topic search.",
+    "scriptUrl": "./widgets/community/news.js"
   }
 ]
