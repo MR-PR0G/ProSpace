@@ -15,6 +15,7 @@ import '../widgets/community/pomodoro.js';
 import '../widgets/community/quote.js';
 import '../widgets/community/weather.js';
 import '../widgets/community/news.js';
+import '../widgets/community/calendar.js';
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, widgets: [] };
 window.state = state;
@@ -2484,8 +2485,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.5.3",
-                progridVersion: "0.5.3",
+                prospaceVersion: "0.5.4",
+                progridVersion: "0.5.4",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3690,7 +3691,7 @@ function isNewerVersion(remote, current) {
     return false;
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.5.3') {
+function launchUpdateSplashScreen(targetVer = 'v0.5.4') {
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
     const fillEl = document.getElementById('update-splash-bar-progress');
@@ -3786,10 +3787,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.5.3';
+            if (verBadge) verBadge.textContent = 'v0.5.4';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.5.3')) {
-                subTitle.textContent = 'Running official v0.5.3 release';
+            if (subTitle && !subTitle.textContent.includes('v0.5.4')) {
+                subTitle.textContent = 'Running official v0.5.4 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -3812,7 +3813,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.3';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.4';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -3832,7 +3833,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.5.3';
+                const currentVersion = '0.5.4';
 
                 // 1. Direct GitHub Releases API check (checks ProSpace with fallback to ProGrid)
                 try {
@@ -3907,7 +3908,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.5.3 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.5.4 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

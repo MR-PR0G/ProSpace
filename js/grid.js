@@ -105,7 +105,7 @@ export class GridEngine {
     }
 
     canFit(w, h, widgets, excludeId = null) {
-        return w <= this.cols;
+        return this.findFirstAvailablePos(w, h, widgets, excludeId) !== null;
     }
 
     /**
@@ -157,9 +157,9 @@ export class GridEngine {
     }
 
     findFirstAvailablePos(w, h, widgets, excludeId = null) {
-        if (w > this.cols) return null;
+        if (w > this.cols || h > this.rows) return null;
         
-        // Search existing row capacity
+        // Search strictly within existing locked grid capacity (cols x rows)
         for (let r = 0; r <= this.rows - h; r++) {
             for (let c = 0; c <= this.cols - w; c++) {
                 const overlap = widgets.some(widget => 
@@ -170,9 +170,8 @@ export class GridEngine {
             }
         }
 
-        // Seamless dynamic expansion: place on next free row below
-        const maxY = this.calculateMaxY(widgets.filter(widget => widget.id !== excludeId));
-        return { x: 0, y: maxY };
+        // Grid is full: do not overflow beyond screen bounds
+        return null;
     }
 
     /**

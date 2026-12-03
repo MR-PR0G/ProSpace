@@ -261,31 +261,60 @@ export default class NewsWidget extends BaseWidget {
         const region = (this.config.region || 'World').trim();
         let fetched = [];
 
-        // 1. Try Google News RSS via rss2json for custom query or country/region
-        try {
-            const searchTerm = query || (region !== 'World' ? region : 'world news');
-            const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchTerm)}&hl=en-US&gl=US&ceid=US:en`;
-            const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, {
-                signal: AbortSignal.timeout(5000)
-            });
-            if (res.ok) {
-                const data = await res.json();
-                if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
-                    fetched = data.items.slice(0, 8).map(item => ({
-                        title: (item.title || '').replace(/\s+-\s+[^-]+$/, ''),
-                        source: item.author || (item.title.match(/\s+-\s+([^-]+)$/)?.[1]) || 'Google News',
-                        link: item.link || '#',
-                        pubDate: item.pubDate || ''
-                    }));
+        // 1. If no custom query, try fast static-CDN NewsAPI (saurav.tech)
+        if (!query) {
+            try {
+                const catMap = {
+                    World: ['general', 'us'], US: ['general', 'us'], UK: ['general', 'gb'],
+                    Technology: ['technology', 'us'], Business: ['business', 'us'],
+                    Science: ['science', 'us'], Sports: ['sports', 'us'],
+                    Health: ['health', 'us'], Entertainment: ['entertainment', 'us']
+                };
+                const [cat, country] = catMap[region] || ['general', 'us'];
+                const res = await fetch(`https://saurav.tech/NewsAPI/top-headlines/category/${cat}/${country}.json`, {
+                    signal: AbortSignal.timeout(4500)
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data.articles) && data.articles.length > 0) {
+                        fetched = data.articles.slice(0, 8).map(item => ({
+                            title: (item.title || '').replace(/\s+-\s+[^-]+$/, ''),
+                            source: (item.source && item.source.name) || region,
+                            link: item.url || '#',
+                            pubDate: item.publishedAt || ''
+                        }));
+                    }
                 }
-            }
-        } catch {}
+            } catch {}
+        }
 
-        // 2. Fallback to ok.surf CORS-enabled live news feed
+        // 2. Custom query or fallback: Google News RSS via rss2json
+        if (fetched.length === 0) {
+            try {
+                const searchTerm = query || (region !== 'World' ? region : 'world news');
+                const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchTerm)}&hl=en-US&gl=US&ceid=US:en`;
+                const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, {
+                    signal: AbortSignal.timeout(4500)
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
+                        fetched = data.items.slice(0, 8).map(item => ({
+                            title: (item.title || '').replace(/\s+-\s+[^-]+$/, ''),
+                            source: item.author || (item.title.match(/\s+-\s+([^-]+)$/)?.[1]) || 'Google News',
+                            link: item.link || '#',
+                            pubDate: item.pubDate || ''
+                        }));
+                    }
+                }
+            } catch {}
+        }
+
+        // 3. Fallback to ok.surf CORS-enabled live news feed
         if (fetched.length === 0) {
             try {
                 const res = await fetch('https://ok.surf/api/v1/cors/news-feed', {
-                    signal: AbortSignal.timeout(5000)
+                    signal: AbortSignal.timeout(4500)
                 });
                 if (res.ok) {
                     const data = await res.json();
@@ -302,6 +331,26 @@ export default class NewsWidget extends BaseWidget {
                         link: item.link || '#',
                         pubDate: ''
                     }));
+                }
+            } catch {}
+        }
+
+        // 4. Final fallback for custom topic search: Hacker News Algolia API
+        if (fetched.length === 0 && query) {
+            try {
+                const res = await fetch(`https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&hitsPerPage=8`, {
+                    signal: AbortSignal.timeout(4000)
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data.hits) && data.hits.length > 0) {
+                        fetched = data.hits.filter(h => h.title && h.url).slice(0, 8).map(h => ({
+                            title: h.title,
+                            source: 'Hacker News',
+                            link: h.url,
+                            pubDate: h.created_at || ''
+                        }));
+                    }
                 }
             } catch {}
         }
@@ -414,11 +463,11 @@ export default class NewsWidget extends BaseWidget {
         });
 
         const isStale = !this.lastFetched || (Date.now() - this.lastFetched > 10 * 60 * 1000);
-        if (this.articles.length === 0 || isStale) {
-            this.fetchLiveNews(false).then(() => {
-                if (this.articles.length > 0) {
-                    this.updateConfig({ lastUpdate: Date.now() }, true);
-                }
+        if ((this.articles.length === 0 || isStale) && !this._fetching) {
+            this._fetching = true;
+            this.fetchLiveNews(false).finally(() => {
+                this._fetching = false;
+                this.updateConfig({ lastUpdate: Date.now() }, true);
             });
         }
     }
