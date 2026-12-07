@@ -151,7 +151,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.6.7';
+        const runningVer = '0.6.8';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -2655,8 +2655,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.6.7",
-                progridVersion: "0.6.7",
+                prospaceVersion: "0.6.8",
+                progridVersion: "0.6.8",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -2863,6 +2863,8 @@ function setupStoreDrag(itemEl) {
 
     itemEl.addEventListener('pointermove', (e) => {
         if (!state.editMode) return;
+        // In expanded browse mode, preserve smooth vertical scrolling without accidental drag-to-grid
+        if (document.getElementById('edit-panel')?.classList.contains('expanded')) return;
 
         // Only engage drag session when swipe gesture is directed upward towards the grid
         if (!isDraggingInitiated) {
@@ -3918,7 +3920,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.6.7') {
+function launchUpdateSplashScreen(targetVer = 'v0.6.8') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4011,10 +4013,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.6.7';
+            if (verBadge) verBadge.textContent = 'v0.6.8';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.6.7')) {
-                subTitle.textContent = 'Running official v0.6.7 release';
+            if (subTitle && !subTitle.textContent.includes('v0.6.8')) {
+                subTitle.textContent = 'Running official v0.6.8 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4037,7 +4039,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.6.7';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.6.8';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4054,7 +4056,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.6.7 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.6.8 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4062,7 +4064,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.6.7';
+                const currentVersion = '0.6.8';
 
                 // Check GitHub manifest & releases in parallel (max 3.5s timeout total)
                 const [gitMainRes, gitFallbackRes, releaseRes] = await Promise.allSettled([
@@ -4103,7 +4105,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.6.7.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.6.8.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4129,7 +4131,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.6.7 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.6.8 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
