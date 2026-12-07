@@ -529,12 +529,21 @@ export default class CalendarWidget extends BaseWidget {
                 ? dayEvents
                 : [...events].filter(e => e.date >= info.todayIso).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 
+            const [selGy, selGm, selGd] = selectedIso.split('-').map(Number);
+            const selJ = toJalaali(selGy, selGm, selGd);
+            const dualDateLabel = isJalali
+                ? `${selJ.jd} ${JALALI_MONTHS_FA[selJ.jm - 1]} ${selJ.jy} • ${GREG_MONTHS[selGm - 1].slice(0, 3)} ${selGd}, ${selGy}`
+                : `${GREG_MONTHS[selGm - 1].slice(0, 3)} ${selGd}, ${selGy} • ${selJ.jd} ${JALALI_MONTHS_FA[selJ.jm - 1]} ${selJ.jy}`;
+
             modal.innerHTML = `
                 <div class="cal-modal-card">
                     <div class="cal-modal-head">
-                        <div class="cal-modal-title">
-                            <span>Calendar</span>
-                            <button type="button" id="cal-jump-today" style="background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; border-radius:8px; padding:2px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">Today</button>
+                        <div style="display:flex; flex-direction:column; gap:2px;">
+                            <div class="cal-modal-title">
+                                <span>Calendar</span>
+                                <button type="button" id="cal-jump-today" style="background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; border-radius:8px; padding:2px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">Today</button>
+                            </div>
+                            <span style="font-size:10.5px; color:var(--text-secondary);">${dualDateLabel}</span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button type="button" id="cal-toggle-type" style="background:rgba(255,255,255,0.08); border:1px solid var(--panel-border); color:var(--text-primary); border-radius:8px; padding:4px 9px; font-size:11px; font-weight:700; cursor:pointer;">${isJalali ? 'هجری شمسی' : 'Gregorian'}</button>

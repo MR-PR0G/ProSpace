@@ -398,9 +398,9 @@ export default class NewsWidget extends BaseWidget {
         } else {
             const itemsHtml = this.articles.slice(0, 6).map(item => `
                 <a class="news-item" href="${item.link}" target="_blank" rel="noopener noreferrer">
-                    <div class="news-item-title">${item.title}</div>
+                    <div class="news-item-title" dir="auto">${item.title}</div>
                     <div class="news-item-meta">
-                        <span class="news-source-tag">${item.source}</span>
+                        <span class="news-source-tag" style="display:inline-flex; align-items:center; gap:4px;"><span style="width:5px; height:5px; border-radius:50%; background:#3b82f6; flex-shrink:0;"></span>${item.source}</span>
                         <span>${this.formatRelativeTime(item.pubDate)}</span>
                     </div>
                 </a>

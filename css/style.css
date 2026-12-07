@@ -341,7 +341,7 @@ body.edit-mode #edit-panel {
 }
 .panel-tabs {
     display: flex; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--panel-border);
-    border-radius: 12px; padding: 3px; gap: 4px; width: 290px; max-width: calc(100% - 76px); margin: 0 auto;
+    border-radius: 12px; padding: 3px; gap: 4px; width: 280px; max-width: calc(100% - 108px); margin: 0 auto;
 }
 .panel-tab {
     flex: 1; background: none; border: none; color: var(--text-secondary);
@@ -393,6 +393,35 @@ body.edit-mode #edit-panel {
 #edit-panel.expanded #panel-expand-btn,
 #edit-panel.collapsed #panel-expand-btn {
     display: none !important;
+}
+#edit-panel.expanded .store-list-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    height: auto;
+    min-height: 0;
+    align-content: start;
+    touch-action: pan-y;
+    padding: 8px 6px 14px;
+}
+#edit-panel.expanded .store-list-container .store-widget-card,
+#edit-panel.expanded .store-list-container .drawer-item {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 112px;
+}
+#edit-panel.expanded #tab-appearance,
+#edit-panel.expanded #tab-workspaces {
+    overflow-y: auto;
+    touch-action: pan-y;
+}
+#edit-panel.expanded .wallpaper-gallery-grid,
+#edit-panel.expanded .custom-workspaces-grid {
+    flex-wrap: wrap;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 .panel-content {
