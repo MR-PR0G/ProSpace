@@ -3891,60 +3891,68 @@ function setupAboutModal() {
             if (updateSub) updateSub.textContent = 'Querying repository & cache verification...';
 
             try {
+                if (!navigator.onLine) {
+                    if (updateDot) updateDot.className = 'update-indicator-dot';
+                    if (updateTitle) updateTitle.textContent = 'No Internet Connection';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.5.7 locally.';
+                    if (btnLabel) btnLabel.textContent = 'Check Updates';
+                    checkUpdateBtn.setAttribute('data-action', 'check');
+                    checkUpdateBtn.removeAttribute('data-target-ver');
+                    return;
+                }
+
                 if ('serviceWorker' in navigator) {
                     const reg = await navigator.serviceWorker.getRegistration();
-                    if (reg) await reg.update();
+                    if (reg) await reg.update().catch(() => {});
                 }
 
                 let remoteVersion = null;
                 const currentVersion = '0.5.7';
 
-                // 1. Raw Repository Manifest Check (Primary source of truth for latest commits)
-                try {
-                    let gitRes = await fetch(`https://raw.githubusercontent.com/MR-PR0G/ProSpace/main/manifest.json?t=${Date.now()}`, {
-                        cache: 'no-store',
-                        signal: AbortSignal.timeout(3500)
-                    }).catch(() => null);
+                // Check GitHub manifest & releases in parallel (max 3.5s timeout total)
+                const [gitMainRes, gitFallbackRes, releaseRes] = await Promise.allSettled([
+                    fetch(`https://raw.githubusercontent.com/MR-PR0G/ProSpace/main/manifest.json?t=${Date.now()}`, {
+                        cache: 'no-store', signal: AbortSignal.timeout(3500)
+                    }),
+                    fetch(`https://raw.githubusercontent.com/MR-PR0G/ProGrid/main/manifest.json?t=${Date.now()}`, {
+                        cache: 'no-store', signal: AbortSignal.timeout(3500)
+                    }),
+                    fetch('https://api.github.com/repos/MR-PR0G/ProSpace/releases/latest', {
+                        headers: { 'Accept': 'application/vnd.github.v3+json' }, signal: AbortSignal.timeout(3500)
+                    })
+                ]);
 
-                    if (!gitRes || !gitRes.ok) {
-                        gitRes = await fetch(`https://raw.githubusercontent.com/MR-PR0G/ProGrid/main/manifest.json?t=${Date.now()}`, {
-                            cache: 'no-store',
-                            signal: AbortSignal.timeout(3500)
-                        }).catch(() => null);
+                for (const resObj of [gitMainRes, gitFallbackRes]) {
+                    if (resObj.status === 'fulfilled' && resObj.value && resObj.value.ok) {
+                        try {
+                            const gitData = await resObj.value.json();
+                            if (gitData?.version && (!remoteVersion || isNewerVersion(gitData.version, remoteVersion))) {
+                                remoteVersion = gitData.version;
+                            }
+                        } catch (_) {}
                     }
+                }
 
-                    if (gitRes && gitRes.ok) {
-                        const gitData = await gitRes.json();
-                        if (gitData && gitData.version) {
-                            remoteVersion = gitData.version;
-                        }
-                    }
-                } catch (_) {}
-
-                // 2. GitHub Releases API check (take whichever is newer)
-                try {
-                    let releaseRes = await fetch('https://api.github.com/repos/MR-PR0G/ProSpace/releases/latest', {
-                        headers: { 'Accept': 'application/vnd.github.v3+json' },
-                        signal: AbortSignal.timeout(3500)
-                    }).catch(() => null);
-
-                    if (releaseRes && releaseRes.ok) {
-                        const relData = await releaseRes.json();
-                        if (relData && relData.tag_name) {
+                if (releaseRes.status === 'fulfilled' && releaseRes.value && releaseRes.value.ok) {
+                    try {
+                        const relData = await releaseRes.value.json();
+                        if (relData?.tag_name) {
                             const relVer = relData.tag_name.replace(/^v/, '');
                             if (!remoteVersion || isNewerVersion(relVer, remoteVersion)) {
                                 remoteVersion = relVer;
                             }
                         }
-                    }
-                } catch (_) {}
+                    } catch (_) {}
+                }
 
                 if (!remoteVersion) {
-                    const res = await fetch(`./manifest.json?t=${Date.now()}`, { cache: 'no-store' });
-                    if (res.ok) {
-                        const localData = await res.json();
-                        remoteVersion = localData.version || currentVersion;
-                    }
+                    if (updateDot) updateDot.className = 'update-indicator-dot';
+                    if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.5.7.';
+                    if (btnLabel) btnLabel.textContent = 'Retry Check';
+                    checkUpdateBtn.setAttribute('data-action', 'check');
+                    checkUpdateBtn.removeAttribute('data-target-ver');
+                    return;
                 }
 
                 if (remoteVersion && isNewerVersion(remoteVersion, currentVersion)) {
