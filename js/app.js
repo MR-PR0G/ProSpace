@@ -149,6 +149,18 @@ async function init() {
     setupQuickMenuListeners();
     setupAboutModal();
 
+    // Auto-detect silent/browser version upgrade and show minimal update splash
+    try {
+        const runningVer = '0.6.1';
+        const prevVer = localStorage.getItem('prospace_installed_version');
+        if (prevVer && isNewerVersion(runningVer, prevVer)) {
+            localStorage.setItem('prospace_installed_version', runningVer);
+            showPostUpgradeSplash(prevVer, runningVer);
+        } else if (!prevVer) {
+            localStorage.setItem('prospace_installed_version', runningVer);
+        }
+    } catch (_) {}
+
     // First visit guidance banner (Clean auto-dismiss after 2.5s or on tap)
     try {
         const hasSeenTip = localStorage.getItem('progrid_edit_tip_seen');
@@ -1068,6 +1080,7 @@ function updateColorUI(target, color) {
 let isInputActive = false;
 let activeKeyboardWrapper = null;
 let lockedAppHeight = null;
+let baseViewportHeight = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || window.innerHeight;
 
 function lockGridContainerForKeyboard() {
     const appEl = document.getElementById('app-container');
@@ -1092,10 +1105,11 @@ function updateKeyboardWidgetLift() {
     const vv = window.visualViewport;
     const vh = vv ? vv.height : window.innerHeight;
     const vTop = vv ? vv.offsetTop : 0;
-    const keyboardHeight = window.innerHeight - vh;
+    const refFullHeight = Math.max(baseViewportHeight, window.innerHeight);
+    const keyboardHeight = refFullHeight - vh;
 
-    // Only lift if soft keyboard is visibly open (> 100px)
-    if (keyboardHeight <= 100) {
+    // Only lift if soft keyboard is visibly open (> 90px)
+    if (keyboardHeight <= 90) {
         activeKeyboardWrapper.style.transform = '';
         delete activeKeyboardWrapper.dataset.kbShift;
         activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
@@ -1106,7 +1120,7 @@ function updateKeyboardWidgetLift() {
     const rect = activeKeyboardWrapper.getBoundingClientRect();
     const naturalBottom = rect.bottom - prevShift;
     const naturalTop = rect.top - prevShift;
-    const safeVisibleBottom = vTop + vh - 12;
+    const safeVisibleBottom = vTop + vh - 14;
 
     if (naturalBottom > safeVisibleBottom) {
         const neededShift = -(naturalBottom - safeVisibleBottom);
@@ -1131,12 +1145,16 @@ function resetKeyboardWidgetLift() {
 }
 
 if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', () => {
+    const onVvChange = () => {
         if (isInputActive) {
             window.scrollTo(0, 0);
             updateKeyboardWidgetLift();
+        } else {
+            baseViewportHeight = Math.max(baseViewportHeight, window.visualViewport.height);
         }
-    });
+    };
+    window.visualViewport.addEventListener('resize', onVvChange);
+    window.visualViewport.addEventListener('scroll', onVvChange);
 }
 
 document.addEventListener('focusin', (e) => {
@@ -1150,10 +1168,13 @@ document.addEventListener('focusin', (e) => {
             }
             activeKeyboardWrapper = wrapper;
             window.scrollTo(0, 0);
-            setTimeout(() => {
-                window.scrollTo(0, 0);
-                updateKeyboardWidgetLift();
-            }, 180);
+            [120, 280, 450].forEach(delay => {
+                setTimeout(() => {
+                    if (!isInputActive) return;
+                    window.scrollTo(0, 0);
+                    updateKeyboardWidgetLift();
+                }, delay);
+            });
         }
     }
 });
@@ -2609,8 +2630,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.6.0",
-                progridVersion: "0.6.0",
+                prospaceVersion: "0.6.1",
+                progridVersion: "0.6.1",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3843,7 +3864,36 @@ function isNewerVersion(remote, current) {
     return false;
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.6.0') {
+function showPostUpgradeSplash(fromVer, toVer) {
+    const splash = document.getElementById('update-splash-screen');
+    const stepEl = document.getElementById('update-splash-step');
+    const fillEl = document.getElementById('update-splash-bar-progress');
+    const verEl = document.getElementById('update-splash-ver');
+    if (!splash) return;
+
+    if (verEl) verEl.textContent = `Updated to v${toVer}`;
+    if (stepEl) stepEl.textContent = `Upgraded from v${fromVer} • Optimizing workspace...`;
+    if (fillEl) fillEl.style.width = '40%';
+
+    splash.style.display = 'flex';
+    void splash.offsetWidth;
+    splash.classList.add('active');
+
+    setTimeout(() => {
+        if (fillEl) fillEl.style.width = '100%';
+        if (stepEl) stepEl.textContent = `ProSpace v${toVer} is ready`;
+    }, 450);
+
+    setTimeout(() => {
+        splash.classList.remove('active');
+        setTimeout(() => {
+            splash.style.display = 'none';
+            showUpdateSuccessToast(`v${toVer}`);
+        }, 350);
+    }, 1050);
+}
+
+function launchUpdateSplashScreen(targetVer = 'v0.6.1') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -3944,10 +3994,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.6.0';
+            if (verBadge) verBadge.textContent = 'v0.6.1';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.6.0')) {
-                subTitle.textContent = 'Running official v0.6.0 release';
+            if (subTitle && !subTitle.textContent.includes('v0.6.1')) {
+                subTitle.textContent = 'Running official v0.6.1 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -3970,7 +4020,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.6.0';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.6.1';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -3987,7 +4037,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.6.0 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.6.1 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -3995,7 +4045,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.6.0';
+                const currentVersion = '0.6.1';
 
                 // Check GitHub manifest & releases in parallel (max 3.5s timeout total)
                 const [gitMainRes, gitFallbackRes, releaseRes] = await Promise.allSettled([
@@ -4036,7 +4086,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.6.0.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.6.1.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4062,7 +4112,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.6.0 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.6.1 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
