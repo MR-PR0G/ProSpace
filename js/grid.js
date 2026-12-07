@@ -188,9 +188,11 @@ export class GridEngine {
         const safeX = Math.max(0, Math.min(targetX, this.cols - safeW));
         const safeY = Math.max(0, Math.min(targetY, Math.max(0, this.minRows - safeH)));
 
-        // Deep clone snapshot to keep state immutable until final commit
+        // Lightweight geometry-only clone to eliminate GC churn during 60fps drag
         const layout = snapshotWidgets.map(w => ({
-            ...w,
+            id: w.id,
+            type: w.type,
+            isHidden: w.isHidden,
             x: Math.max(0, Math.min(w.x || 0, this.cols - (w.w || 1))),
             y: Math.max(0, w.y || 0),
             w: Math.max(1, Math.min(w.w || 1, this.cols)),

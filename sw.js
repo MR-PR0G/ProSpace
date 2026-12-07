@@ -1,12 +1,12 @@
-const CACHE_NAME = 'prospace-cache-v0.8.7';
+const CACHE_NAME = 'prospace-cache-v0.8.8';
 const urlsToCache = [
   './',
   './index.html',
   'index.html',
   './css/style.css',
-  './css/style.css?v=0.6.5',
+  './css/style.css?v=0.6.6',
   './js/app.js',
-  './js/app.js?v=0.6.5',
+  './js/app.js?v=0.6.6',
   './js/grid.js',
   './js/storage.js',
   './js/hub.js',
