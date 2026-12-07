@@ -151,7 +151,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.6.8';
+        const runningVer = '0.6.9';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -2655,8 +2655,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.6.8",
-                progridVersion: "0.6.8",
+                prospaceVersion: "0.6.9",
+                progridVersion: "0.6.9",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3920,7 +3920,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.6.8') {
+function launchUpdateSplashScreen(targetVer = 'v0.6.9') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4013,10 +4013,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.6.8';
+            if (verBadge) verBadge.textContent = 'v0.6.9';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.6.8')) {
-                subTitle.textContent = 'Running official v0.6.8 release';
+            if (subTitle && !subTitle.textContent.includes('v0.6.9')) {
+                subTitle.textContent = 'Running official v0.6.9 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4039,7 +4039,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.6.8';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.6.9';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4056,7 +4056,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.6.8 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.6.9 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4064,22 +4064,25 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.6.8';
+                const currentVersion = '0.6.9';
 
-                // Check GitHub manifest & releases in parallel (max 3.5s timeout total)
-                const [gitMainRes, gitFallbackRes, releaseRes] = await Promise.allSettled([
-                    fetch(`https://raw.githubusercontent.com/MR-PR0G/ProSpace/main/manifest.json?t=${Date.now()}`, {
-                        cache: 'no-store', signal: AbortSignal.timeout(3500)
+                // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
+                const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
+                    fetch(`https://cdn.jsdelivr.net/gh/MR-PR0G/ProSpace@main/manifest.json?t=${Date.now()}`, {
+                        cache: 'no-store', signal: AbortSignal.timeout(6000)
                     }),
-                    fetch(`https://raw.githubusercontent.com/MR-PR0G/ProGrid/main/manifest.json?t=${Date.now()}`, {
-                        cache: 'no-store', signal: AbortSignal.timeout(3500)
+                    fetch(`https://raw.githubusercontent.com/MR-PR0G/ProSpace/main/manifest.json?t=${Date.now()}`, {
+                        cache: 'no-store', signal: AbortSignal.timeout(6000)
                     }),
                     fetch('https://api.github.com/repos/MR-PR0G/ProSpace/releases/latest', {
-                        headers: { 'Accept': 'application/vnd.github.v3+json' }, signal: AbortSignal.timeout(3500)
+                        headers: { 'Accept': 'application/vnd.github.v3+json' }, signal: AbortSignal.timeout(6000)
+                    }),
+                    fetch(`./manifest.json?t=${Date.now()}`, {
+                        cache: 'no-store', signal: AbortSignal.timeout(5000)
                     })
                 ]);
 
-                for (const resObj of [gitMainRes, gitFallbackRes]) {
+                for (const resObj of [cdnRes, gitMainRes, localNetRes]) {
                     if (resObj.status === 'fulfilled' && resObj.value && resObj.value.ok) {
                         try {
                             const gitData = await resObj.value.json();
@@ -4105,7 +4108,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.6.8.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.6.9.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4131,7 +4134,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.6.8 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.6.9 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

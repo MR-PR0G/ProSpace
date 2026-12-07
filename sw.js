@@ -1,12 +1,12 @@
-const CACHE_NAME = 'prospace-cache-v0.9.0';
+const CACHE_NAME = 'prospace-cache-v0.9.1';
 const urlsToCache = [
   './',
   './index.html',
   'index.html',
   './css/style.css',
-  './css/style.css?v=0.6.8',
+  './css/style.css?v=0.6.9',
   './js/app.js',
-  './js/app.js?v=0.6.8',
+  './js/app.js?v=0.6.9',
   './js/grid.js',
   './js/storage.js',
   './js/hub.js',
@@ -61,8 +61,14 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Allow cross-origin live API requests (CoinGecko, Binance, Unsplash) to pass directly
+  // Allow cross-origin live API requests (CoinGecko, Binance, Unsplash, jsDelivr) to pass directly
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Bypass cache for explicit cache-busting network checks (e.g. manifest.json?t=...)
+  if (event.request.cache === 'no-store') {
+    event.respondWith(fetch(event.request).catch(() => caches.match(event.request, { ignoreSearch: true })));
     return;
   }
 
