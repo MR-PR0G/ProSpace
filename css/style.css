@@ -381,6 +381,14 @@ body.edit-mode #edit-panel {
 #edit-panel.collapsed .panel-collapse-btn svg {
     transform: rotate(180deg);
 }
+#edit-panel.expanded {
+    height: min(520px, 68vh) !important;
+    z-index: 2500 !important;
+}
+#edit-panel.expanded #panel-expand-btn,
+#edit-panel.collapsed #panel-expand-btn {
+    display: none !important;
+}
 
 .panel-content {
     display: none;

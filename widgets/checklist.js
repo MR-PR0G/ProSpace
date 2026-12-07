@@ -10,7 +10,7 @@ export default class ChecklistWidget extends BaseWidget {
             description: 'Redesigned liquid-glass to-do tracker with completion progress, custom checkboxes, and instant autosave.',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>`,
             defaultW: 2, defaultH: 2,
-            minW: 2, minH: 1, maxW: 4, maxH: 4,
+            minW: 2, minH: 2, maxW: 4, maxH: 4,
             defaultConfig: { tasks: [], isGlass: true, bg: '#ffffff' }
         };
     }
@@ -59,7 +59,12 @@ export default class ChecklistWidget extends BaseWidget {
                             </span>
                             <span>Tasks</span>
                         </span>
-                        <span class="checklist-badge" style="font-size: 10px; font-weight: 700; color: #60a5fa; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 10px; padding: 1.5px 7px;">${totalCount > 0 ? `${doneCount}/${totalCount}` : '0'}</span>
+                        <div style="display: flex; align-items: center; gap: 5px;">
+                            ${totalCount > 0 ? `
+                                <button type="button" class="checklist-clear-all-btn" title="Clear all tasks" style="background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); color: #ef4444; border-radius: 8px; padding: 1.5px 6px; font-size: 9.5px; font-weight: 700; cursor: pointer; transition: background 0.15s;">Clear</button>
+                            ` : ''}
+                            <span class="checklist-badge" style="font-size: 10px; font-weight: 700; color: #60a5fa; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 10px; padding: 1.5px 7px;">${totalCount > 0 ? `${doneCount}/${totalCount}` : '0'}</span>
+                        </div>
                     </div>
                     ${totalCount > 0 ? `
                         <div style="width: 100%; height: 3px; background: rgba(255,255,255,0.08); border-radius: 2px; margin-top: 6px; overflow: hidden;">
@@ -154,16 +159,30 @@ export default class ChecklistWidget extends BaseWidget {
             });
         });
 
+        const clearAllBtn = root.querySelector('.checklist-clear-all-btn');
+        if (clearAllBtn) {
+            clearAllBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            clearAllBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.config.tasks = [];
+                if (navigator.vibrate) navigator.vibrate(25);
+                window.updateWidgetConfigDirectly(this.config.id, { tasks: [] }, true);
+            });
+        }
+
         root.querySelectorAll('.checklist-del').forEach(btn => {
+            btn.addEventListener('pointerdown', (e) => e.stopPropagation());
             btn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 const item = e.target.closest('.checklist-item');
                 if (!item) return;
                 const idx = parseInt(item.getAttribute('data-index'), 10);
                 if (isNaN(idx) || !this.config.tasks[idx]) return;
 
-                this.config.tasks.splice(idx, 1);
+                const nextTasks = this.config.tasks.filter((_, i) => i !== idx);
+                this.config.tasks = nextTasks;
                 if (navigator.vibrate) navigator.vibrate(25);
-                window.updateWidgetConfigDirectly(this.config.id, { tasks: this.config.tasks }, true);
+                window.updateWidgetConfigDirectly(this.config.id, { tasks: nextTasks }, true);
             });
         });
     }

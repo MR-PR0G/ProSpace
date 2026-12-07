@@ -313,6 +313,9 @@ export class GridEngine {
             const maxH = Math.min((meta && meta.maxH) || 4, this.minRows);
             w.w = Math.max(minW, Math.min(w.w || 1, maxW));
             w.h = Math.max(1, Math.min(w.h || 1, maxH));
+            if (w.type === 'calendar' && w.h >= 2 && w.w < 2 && this.cols >= 2) {
+                w.w = 2;
+            }
             w.x = Math.max(0, Math.min(w.x || 0, this.cols - w.w));
             w.y = Math.max(0, Math.min(w.y || 0, Math.max(0, this.minRows - w.h)));
         });

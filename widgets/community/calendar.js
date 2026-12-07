@@ -161,6 +161,7 @@ export default class CalendarWidget extends BaseWidget {
             description: 'Responsive smart calendar with monthly overview, custom events, and live countdowns.',
             defaultConfig: {
                 events: [],
+                calendarType: 'gregorian',
                 bg: '#ffffff'
             }
         };
@@ -184,16 +185,35 @@ export default class CalendarWidget extends BaseWidget {
         return `In ${diff}d`;
     }
 
+    getDateParts(now = new Date()) {
+        const isJalali = this.config.calendarType === 'jalali';
+        if (isJalali) {
+            const fmt = new Intl.DateTimeFormat('en-US-u-ca-persian', {
+                year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+            });
+            const parts = Object.fromEntries(fmt.formatToParts(now).map(p => [p.type, p.value]));
+            return {
+                monthShort: parts.month ? parts.month.slice(0, 3) : 'Shamsi',
+                monthLong: `${parts.month || ''} ${parts.year || ''}`,
+                weekday: parts.weekday || '',
+                dayNum: parts.day || now.getDate()
+            };
+        }
+        return {
+            monthShort: now.toLocaleDateString('en-US', { month: 'short' }),
+            monthLong: now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+            weekday: now.toLocaleDateString('en-US', { weekday: 'short' }),
+            dayNum: now.getDate()
+        };
+    }
+
     render() {
         ensureCalendarStyles();
         const id = this.config.id;
         const w = this.config.w || 2;
         const h = this.config.h || 2;
         const now = new Date();
-        const monthShort = now.toLocaleDateString('en-US', { month: 'short' });
-        const monthLong = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        const weekday = now.toLocaleDateString('en-US', { weekday: 'short' });
-        const dayNum = now.getDate();
+        const { monthShort, monthLong, weekday, dayNum } = this.getDateParts(now);
         const upcoming = this.getUpcomingEvents();
         const nextEv = upcoming[0];
 
@@ -291,16 +311,21 @@ export default class CalendarWidget extends BaseWidget {
         modal.className = 'cal-modal-overlay';
 
         const renderModalContent = () => {
-            const sorted = [...events].sort((a, b) => a.date.localeCompare(b.date));
+            const sorted = [...events].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+            const isJalali = this.config.calendarType === 'jalali';
             modal.innerHTML = `
                 <div class="cal-modal-card">
                     <div class="cal-modal-head">
                         <span>Calendar & Events</span>
-                        <button type="button" class="cal-modal-close">&times;</button>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" id="cal-toggle-type" style="background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; border-radius:8px; padding:3px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">${isJalali ? 'شمسی (Jalali)' : 'Gregorian'}</button>
+                            <button type="button" class="cal-modal-close">&times;</button>
+                        </div>
                     </div>
-                    <div class="cal-form-row">
-                        <input type="text" class="cal-input" id="cal-ev-title" placeholder="Event title...">
-                        <input type="date" class="cal-input" id="cal-ev-date" value="${todayStr}" style="max-width:130px;">
+                    <div class="cal-form-row" style="flex-wrap:wrap;">
+                        <input type="text" class="cal-input" id="cal-ev-title" dir="auto" placeholder="Event title..." style="min-width:140px;">
+                        <input type="date" class="cal-input" id="cal-ev-date" value="${todayStr}" style="max-width:125px;">
+                        <input type="time" class="cal-input" id="cal-ev-time" value="09:00" style="max-width:95px;">
                         <button type="button" class="cal-add-btn" id="cal-ev-add">Add</button>
                     </div>
                     <div style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">
@@ -308,7 +333,7 @@ export default class CalendarWidget extends BaseWidget {
                             <div class="cal-ev-row" style="padding:7px 10px; font-size:12px;">
                                 <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
                                     <span style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${ev.title}</span>
-                                    <span style="font-size:10px; color:var(--text-secondary);">${ev.date} • ${this.getDaysLeftLabel(ev.date)}</span>
+                                    <span style="font-size:10px; color:var(--text-secondary);">${ev.date}${ev.time ? ' • ' + ev.time : ''} • ${this.getDaysLeftLabel(ev.date)}</span>
                                 </div>
                                 <button type="button" class="cal-ev-del" data-idx="${idx}">&times;</button>
                             </div>
@@ -318,11 +343,18 @@ export default class CalendarWidget extends BaseWidget {
             `;
 
             modal.querySelector('.cal-modal-close').addEventListener('click', () => modal.remove());
+            modal.querySelector('#cal-toggle-type').addEventListener('click', () => {
+                const nextType = this.config.calendarType === 'jalali' ? 'gregorian' : 'jalali';
+                this.config.calendarType = nextType;
+                this.updateConfig({ calendarType: nextType }, true);
+                renderModalContent();
+            });
             modal.querySelector('#cal-ev-add').addEventListener('click', () => {
                 const title = modal.querySelector('#cal-ev-title').value.trim();
                 const date = modal.querySelector('#cal-ev-date').value;
+                const time = modal.querySelector('#cal-ev-time').value;
                 if (!title || !date) return;
-                events.push({ id: Date.now(), title, date });
+                events.push({ id: Date.now(), title, date, time });
                 this.updateConfig({ events }, true);
                 renderModalContent();
             });

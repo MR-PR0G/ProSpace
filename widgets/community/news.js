@@ -199,6 +199,7 @@ export default class NewsWidget extends BaseWidget {
             defaultConfig: {
                 region: 'World',
                 query: '',
+                lang: 'en',
                 lastUpdate: 0,
                 bg: '#ffffff'
             }
@@ -214,9 +215,10 @@ export default class NewsWidget extends BaseWidget {
     }
 
     getCacheKey() {
+        const lang = this.config.lang || 'en';
         const q = (this.config.query || '').trim().toLowerCase();
         const r = (this.config.region || 'World').trim().toLowerCase();
-        return `${r}::${q}`;
+        return `${lang}::${r}::${q}`;
     }
 
     loadCache() {
@@ -259,10 +261,11 @@ export default class NewsWidget extends BaseWidget {
         this.status = 'loading';
         const query = (this.config.query || '').trim();
         const region = (this.config.region || 'World').trim();
+        const lang = this.config.lang || 'en';
         let fetched = [];
 
-        // 1. If no custom query, try fast static-CDN NewsAPI (saurav.tech)
-        if (!query) {
+        // 1. If English & no custom query, try fast static-CDN NewsAPI (saurav.tech)
+        if (lang === 'en' && !query) {
             try {
                 const catMap = {
                     World: ['general', 'us'], US: ['general', 'us'], UK: ['general', 'gb'],
@@ -288,11 +291,15 @@ export default class NewsWidget extends BaseWidget {
             } catch {}
         }
 
-        // 2. Custom query or fallback: Google News RSS via rss2json
+        // 2. Custom query, Persian (fa), or fallback: Google News RSS via rss2json
         if (fetched.length === 0) {
             try {
-                const searchTerm = query || (region !== 'World' ? region : 'world news');
-                const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchTerm)}&hl=en-US&gl=US&ceid=US:en`;
+                const defaultTerm = lang === 'fa' ? (region !== 'World' ? region : 'اخبار ایران و جهان') : (region !== 'World' ? region : 'world news');
+                const searchTerm = query || defaultTerm;
+                const hl = lang === 'fa' ? 'fa' : 'en-US';
+                const gl = lang === 'fa' ? 'IR' : 'US';
+                const ceid = lang === 'fa' ? 'IR:fa' : 'US:en';
+                const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchTerm)}&hl=${hl}&gl=${gl}&ceid=${ceid}`;
                 const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, {
                     signal: AbortSignal.timeout(4500)
                 });
@@ -479,6 +486,7 @@ export default class NewsWidget extends BaseWidget {
         const presets = ['World', 'US', 'Technology', 'Business', 'Science', 'Sports'];
         const currentRegion = this.config.region || 'World';
         const currentQuery = this.config.query || '';
+        const currentLang = this.config.lang || 'en';
 
         const modal = document.createElement('div');
         modal.className = 'news-modal-overlay';
@@ -488,17 +496,30 @@ export default class NewsWidget extends BaseWidget {
                     <span>News Region & Topic</span>
                     <button type="button" class="news-modal-close">&times;</button>
                 </div>
-                <input type="text" class="news-modal-input" id="news-custom-query" placeholder="Search country, city, or topic (e.g. Iran, Germany, AI)..." value="${currentQuery}">
+                <div style="display:flex; gap:6px;">
+                    <button type="button" class="news-preset-chip news-lang-btn ${currentLang === 'en' ? 'active' : ''}" data-lang="en" style="flex:1;">English</button>
+                    <button type="button" class="news-preset-chip news-lang-btn ${currentLang === 'fa' ? 'active' : ''}" data-lang="fa" style="flex:1;">فارسی (Persian)</button>
+                </div>
+                <input type="text" class="news-modal-input" id="news-custom-query" dir="auto" placeholder="Search country, city, or topic (e.g. Iran, AI, اقتصاد)..." value="${currentQuery}">
                 <div class="news-preset-chips">
-                    ${presets.map(p => `<button type="button" class="news-preset-chip ${!currentQuery && currentRegion === p ? 'active' : ''}" data-region="${p}">${p}</button>`).join('')}
+                    ${presets.map(p => `<button type="button" class="news-preset-chip news-reg-btn ${!currentQuery && currentRegion === p ? 'active' : ''}" data-region="${p}">${p}</button>`).join('')}
                 </div>
                 <button type="button" class="news-modal-save">Apply & Fetch News</button>
             </div>
         `;
 
         let selectedRegion = currentRegion;
+        let selectedLang = currentLang;
         const input = modal.querySelector('#news-custom-query');
-        const chips = modal.querySelectorAll('.news-preset-chip');
+        const chips = modal.querySelectorAll('.news-reg-btn');
+        const langBtns = modal.querySelectorAll('.news-lang-btn');
+
+        langBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedLang = btn.getAttribute('data-lang');
+                langBtns.forEach(b => b.classList.toggle('active', b === btn));
+            });
+        });
 
         chips.forEach(chip => {
             chip.addEventListener('click', () => {
@@ -516,10 +537,11 @@ export default class NewsWidget extends BaseWidget {
             const q = input.value.trim();
             this.config.query = q;
             this.config.region = selectedRegion;
+            this.config.lang = selectedLang;
             this.articles = [];
             this.lastFetched = 0;
             close();
-            this.updateConfig({ query: q, region: selectedRegion, lastUpdate: Date.now() }, true);
+            this.updateConfig({ query: q, region: selectedRegion, lang: selectedLang, lastUpdate: Date.now() }, true);
         });
 
         document.body.appendChild(modal);

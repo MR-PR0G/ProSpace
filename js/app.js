@@ -1089,10 +1089,24 @@ function setupGlobalEvents() {
     }
 
     const collapseBtn = document.getElementById('panel-collapse-btn');
+    const expandBtn = document.getElementById('panel-expand-btn');
+    if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+            const editPanel = document.getElementById('edit-panel');
+            if (!editPanel) return;
+            editPanel.classList.remove('collapsed');
+            document.body.classList.remove('shelf-collapsed');
+            editPanel.classList.add('expanded');
+        });
+    }
     if (collapseBtn) {
         collapseBtn.addEventListener('click', () => {
             const editPanel = document.getElementById('edit-panel');
             if (!editPanel) return;
+            if (editPanel.classList.contains('expanded')) {
+                editPanel.classList.remove('expanded');
+                return;
+            }
             const willCollapse = !editPanel.classList.contains('collapsed');
             editPanel.classList.toggle('collapsed', willCollapse);
             document.body.classList.toggle('shelf-collapsed', willCollapse);
@@ -2485,8 +2499,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.5.4",
-                progridVersion: "0.5.4",
+                prospaceVersion: "0.5.5",
+                progridVersion: "0.5.5",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3691,7 +3705,7 @@ function isNewerVersion(remote, current) {
     return false;
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.5.4') {
+function launchUpdateSplashScreen(targetVer = 'v0.5.5') {
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
     const fillEl = document.getElementById('update-splash-bar-progress');
@@ -3787,10 +3801,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.5.4';
+            if (verBadge) verBadge.textContent = 'v0.5.5';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.5.4')) {
-                subTitle.textContent = 'Running official v0.5.4 release';
+            if (subTitle && !subTitle.textContent.includes('v0.5.5')) {
+                subTitle.textContent = 'Running official v0.5.5 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -3813,7 +3827,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.4';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.5';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -3833,7 +3847,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.5.4';
+                const currentVersion = '0.5.5';
 
                 // 1. Direct GitHub Releases API check (checks ProSpace with fallback to ProGrid)
                 try {
@@ -3908,7 +3922,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.5.4 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.5.5 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
