@@ -177,6 +177,10 @@ body.edit-mode .widget-wrapper {
     touch-action: none;
     will-change: transform;
 }
+.widget-wrapper.widget-keyboard-lifted {
+    z-index: 1200 !important;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
 
 body.edit-mode:not(.is-interacting) .widget-wrapper:not(.dragging):not(.resizing) {
     animation: widgetJiggle 0.28s ease-in-out infinite alternate;
