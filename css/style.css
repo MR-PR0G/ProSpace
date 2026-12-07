@@ -179,7 +179,8 @@ body.edit-mode .widget-wrapper {
 }
 .widget-wrapper.widget-keyboard-lifted {
     z-index: 1200 !important;
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    will-change: transform;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 body.edit-mode:not(.is-interacting) .widget-wrapper:not(.dragging):not(.resizing) {
