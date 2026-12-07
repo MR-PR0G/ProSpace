@@ -1,12 +1,12 @@
-const CACHE_NAME = 'prospace-cache-v0.8.5';
+const CACHE_NAME = 'prospace-cache-v0.8.6';
 const urlsToCache = [
   './',
   './index.html',
   'index.html',
   './css/style.css',
-  './css/style.css?v=0.6.3',
+  './css/style.css?v=0.6.4',
   './js/app.js',
-  './js/app.js?v=0.6.3',
+  './js/app.js?v=0.6.4',
   './js/grid.js',
   './js/storage.js',
   './js/hub.js',
@@ -66,30 +66,31 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 1. Navigation Requests: Cache-Resilient Offline-First Document Delivery
+  // 1. Navigation Requests: Instant Cache-First with Background Revalidation
   if (event.request.mode === 'navigate' || event.request.destination === 'document') {
     event.respondWith(
       (async () => {
-        // Try network first if online
-        try {
-          const networkResponse = await fetch(event.request);
-          if (networkResponse && networkResponse.ok) {
-            const cache = await caches.open(CACHE_NAME);
-            cache.put(event.request, networkResponse.clone());
-            cache.put('./index.html', networkResponse.clone());
-            return networkResponse;
-          }
-        } catch (err) {
-          // Network failed (offline)
-        }
-
-        // Offline fallback: match exact request, or relative aliases
         const cached = await caches.match(event.request, { ignoreSearch: true })
           || await caches.match('./index.html', { ignoreSearch: true })
           || await caches.match('index.html', { ignoreSearch: true })
           || await caches.match('./', { ignoreSearch: true });
 
-        if (cached) return cached;
+        const networkFetch = fetch(event.request).then(async networkResponse => {
+          if (networkResponse && networkResponse.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, networkResponse.clone());
+            await cache.put('./index.html', networkResponse.clone());
+          }
+          return networkResponse;
+        }).catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkFetch);
+          return cached;
+        }
+
+        const netRes = await networkFetch;
+        if (netRes) return netRes;
 
         return new Response('<!DOCTYPE html><html><body><h1>ProSpace Offline</h1></body></html>', {
           headers: { 'Content-Type': 'text/html; charset=utf-8' }
@@ -99,24 +100,27 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 2. Local Assets (JS, CSS, JSON, Images): Network-First when online, Cache fallback offline
+  // 2. Local Assets (JS, CSS, JSON, Images): Instant Cache-First + Stale-While-Revalidate
   event.respondWith(
     (async () => {
-      try {
-        const networkResponse = await fetch(event.request);
-        if (networkResponse && networkResponse.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(event.request, networkResponse.clone());
-          return networkResponse;
-        }
-      } catch (err) {
-        // Offline or network error: use cache
-      }
-
       const cachedResponse = await caches.match(event.request)
         || await caches.match(event.request, { ignoreSearch: true });
 
-      if (cachedResponse) return cachedResponse;
+      const networkFetch = fetch(event.request).then(async networkResponse => {
+        if (networkResponse && networkResponse.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, networkResponse.clone());
+        }
+        return networkResponse;
+      }).catch(() => null);
+
+      if (cachedResponse) {
+        event.waitUntil(networkFetch);
+        return cachedResponse;
+      }
+
+      const netRes = await networkFetch;
+      if (netRes) return netRes;
       return new Response('', { status: 404, statusText: 'Not Found' });
     })()
   );
