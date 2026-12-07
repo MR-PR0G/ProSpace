@@ -59,6 +59,20 @@ function getCenteredDefaultWidgets(cols = 4) {
     ];
 }
 
+function recenterDefaultLayout(widgets, cols) {
+    const template = getCenteredDefaultWidgets(cols);
+    widgets.forEach(w => {
+        const match = template.find(t => t.id === w.id);
+        if (match) {
+            w.x = match.x;
+            w.y = match.y;
+            w.w = match.w;
+            w.h = match.h;
+            w.idealLayout = { x: match.x, y: match.y, w: match.w, h: match.h, baseCols: cols };
+        }
+    });
+}
+
 async function init() {
     container = document.getElementById('grid-container');
     blurOverlay = document.getElementById('blur-overlay');
@@ -80,11 +94,11 @@ async function init() {
         state.customBg = loaded.customBg || null;
         state.widgets = (loaded.widgets || []).filter(w => w.type !== 'calculator');
 
-        // Check if user is on the unmodified default 4-widget workspace -> center intelligently
+        // Check if user is on the default 4-widget workspace -> center layout while preserving user data (tasks, assets, etc.)
         const defaultIds = ['w-clock-default', 'w-search-default', 'w-tasks-default', 'w-finance-default'];
         const isDefaultSetup = state.widgets.length === 4 && state.widgets.every(w => defaultIds.includes(w.id));
         if (isDefaultSetup) {
-            state.widgets = getCenteredDefaultWidgets(currentColumnsCount);
+            recenterDefaultLayout(state.widgets, currentColumnsCount);
         } else {
             // Ensure finance widgets on grid reflect min width 3 and current assets
             state.widgets.forEach(w => {
@@ -623,6 +637,9 @@ function attachInteractionEngine(el, w, instance) {
 
                 let gridW = Math.max(minW, Math.min(maxAllowedW, Math.round((rawW - grid.gap) / step)));
                 let gridH = Math.max(minH, Math.min(maxAllowedH, Math.round((rawH - grid.gap) / step)));
+                if (w.type === 'calendar' && gridH >= 2 && gridW < 2 && grid.columns >= 2) {
+                    gridW = 2;
+                }
 
                 // Check if user is attempting to resize past boundary limits -> activate red pulse
                 const atWidthLimit = (rawW > (maxAllowedW * step - grid.gap + 2));
@@ -1073,7 +1090,7 @@ function setupGlobalEvents() {
             if (isDefaultSetup) {
                 grid.updateMetrics();
                 currentColumnsCount = grid.columns;
-                state.widgets = getCenteredDefaultWidgets(currentColumnsCount);
+                recenterDefaultLayout(state.widgets, currentColumnsCount);
             }
             renderGrid();
         }, 120);
@@ -1504,7 +1521,7 @@ window.toggleEditMode = function(forceState = null) {
     if (!state.editMode) {
         closeModal();
         const editPanel = document.getElementById('edit-panel');
-        if (editPanel) editPanel.classList.remove('collapsed');
+        if (editPanel) editPanel.classList.remove('collapsed', 'expanded');
         document.body.classList.remove('shelf-collapsed');
         const collapseBtn = document.getElementById('panel-collapse-btn');
         if (collapseBtn) collapseBtn.setAttribute('title', 'Collapse Shelf');
@@ -2499,8 +2516,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.5.5",
-                progridVersion: "0.5.5",
+                prospaceVersion: "0.5.6",
+                progridVersion: "0.5.6",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3238,6 +3255,8 @@ function openModal(w, isPreAdd = false) {
     document.querySelectorAll('.id-finance-only').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.id-quote-only').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.id-weather-only').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.id-news-only').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.id-calendar-only').forEach(el => el.style.display = 'none');
 
     if (w.type === 'shortcut') {
         document.querySelectorAll('.id-shortcut-only').forEach(el => el.style.display = 'flex');
@@ -3368,6 +3387,18 @@ function openModal(w, isPreAdd = false) {
         if (searchInput) searchInput.value = '';
 
         setupWeatherSearch();
+    } else if (w.type === 'news') {
+        document.querySelectorAll('.id-news-only').forEach(el => el.style.display = 'flex');
+        const langSel = document.getElementById('edit-news-lang');
+        const regSel = document.getElementById('edit-news-region');
+        const qIn = document.getElementById('edit-news-query');
+        if (langSel) langSel.value = w.lang || 'en';
+        if (regSel) regSel.value = w.region || 'World';
+        if (qIn) qIn.value = w.query || '';
+    } else if (w.type === 'calendar') {
+        document.querySelectorAll('.id-calendar-only').forEach(el => el.style.display = 'flex');
+        const calSel = document.getElementById('edit-calendar-type');
+        if (calSel) calSel.value = w.calendarType || 'gregorian';
     }
     
     currentWidgetBgSelection = w.bg || '#ffffff';
@@ -3462,6 +3493,13 @@ function saveWidgetSettings() {
             newWidget.unit = document.getElementById('edit-weather-unit').value || 'C';
             newWidget.showForecast = document.getElementById('edit-weather-forecast').checked;
             newWidget.lastUpdate = 0;
+        } else if (type === 'news') {
+            newWidget.lang = document.getElementById('edit-news-lang')?.value || 'en';
+            newWidget.region = document.getElementById('edit-news-region')?.value || 'World';
+            newWidget.query = document.getElementById('edit-news-query')?.value.trim() || '';
+            newWidget.lastUpdate = 0;
+        } else if (type === 'calendar') {
+            newWidget.calendarType = document.getElementById('edit-calendar-type')?.value || 'gregorian';
         }
 
         newWidget.idealLayout = { x: newWidget.x, y: newWidget.y, w: newWidget.w, h: newWidget.h, baseCols: grid.columns };
@@ -3526,6 +3564,13 @@ function saveWidgetSettings() {
             w.unit = document.getElementById('edit-weather-unit').value || 'C';
             w.showForecast = document.getElementById('edit-weather-forecast').checked;
             w.lastUpdate = 0;
+        } else if (w.type === 'news') {
+            w.lang = document.getElementById('edit-news-lang')?.value || 'en';
+            w.region = document.getElementById('edit-news-region')?.value || 'World';
+            w.query = document.getElementById('edit-news-query')?.value.trim() || '';
+            w.lastUpdate = 0;
+        } else if (w.type === 'calendar') {
+            w.calendarType = document.getElementById('edit-calendar-type')?.value || 'gregorian';
         }
         
         w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
@@ -3705,7 +3750,7 @@ function isNewerVersion(remote, current) {
     return false;
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.5.5') {
+function launchUpdateSplashScreen(targetVer = 'v0.5.6') {
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
     const fillEl = document.getElementById('update-splash-bar-progress');
@@ -3801,10 +3846,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.5.5';
+            if (verBadge) verBadge.textContent = 'v0.5.6';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.5.5')) {
-                subTitle.textContent = 'Running official v0.5.5 release';
+            if (subTitle && !subTitle.textContent.includes('v0.5.6')) {
+                subTitle.textContent = 'Running official v0.5.6 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -3827,7 +3872,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.5';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.5.6';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -3847,7 +3892,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.5.5';
+                const currentVersion = '0.5.6';
 
                 // 1. Direct GitHub Releases API check (checks ProSpace with fallback to ProGrid)
                 try {
@@ -3922,7 +3967,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.5.5 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.5.6 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
