@@ -307,13 +307,19 @@ body.edit-mode.shelf-collapsed #done-btn {
 }
 
 #edit-panel {
-    position: fixed; bottom: -450px; left: 50%; transform: translateX(-50%);
+    position: fixed;
+    bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+    left: 50%;
+    transform: translate3d(-50%, 120%, 0);
+    pointer-events: none;
+    opacity: 0;
     width: 580px; max-width: calc(100% - 24px);
     background: var(--panel-bg); border: 1px solid var(--panel-border);
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-radius: 22px; padding: 10px 14px; z-index: 2000;
     box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.35);
-    transition: bottom 0.35s cubic-bezier(0.25, 1, 0.5, 1), height 0.28s cubic-bezier(0.25, 1, 0.5, 1);
+    will-change: transform, opacity;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     display: flex; flex-direction: column; gap: 8px; color: var(--text-primary);
     height: 284px;
     max-height: 284px;
@@ -321,7 +327,9 @@ body.edit-mode.shelf-collapsed #done-btn {
     box-sizing: border-box;
 }
 body.edit-mode #edit-panel {
-    bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+    transform: translate3d(-50%, 0, 0);
+    pointer-events: all;
+    opacity: 1;
 }
 #edit-panel.collapsed {
     height: 52px !important;
@@ -622,8 +630,7 @@ body.edit-mode #edit-panel {
     box-sizing: border-box;
     transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
     user-select: none;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    contain: layout style paint;
     flex-shrink: 0;
 }
 .store-card:hover {
@@ -850,8 +857,7 @@ body.edit-mode .first-visit-tip { display: none !important; }
     justify-content: flex-start;
     gap: 0;
     box-sizing: border-box;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    contain: layout style paint;
     transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
     flex-shrink: 0;
     overflow: hidden;
@@ -1827,6 +1833,11 @@ select.modal-input option,
         max-height: 272px !important;
         width: 100% !important;
         max-width: calc(100vw - 16px) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+    }
+    body.edit-mode .widget-wrapper {
+        animation: none !important;
     }
 
     /* Prevent iOS Safari auto-zoom on input focus */
