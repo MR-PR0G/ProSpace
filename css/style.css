@@ -53,6 +53,7 @@ body, html {
     position: fixed;
     top: -24px; left: -24px; right: -24px; bottom: -24px;
     width: calc(100vw + 48px); height: calc(100vh + 48px);
+    height: calc(100lvh + 48px);
     z-index: 0;
     background-size: cover !important;
     background-position: center center !important;
@@ -398,7 +399,7 @@ body.edit-mode #edit-panel {
     display: none !important;
 }
 #edit-panel.expanded .store-list-container {
-    display: grid;
+    display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 10px;
     overflow-x: hidden;
@@ -410,6 +411,9 @@ body.edit-mode #edit-panel {
     align-content: start;
     touch-action: pan-y;
     padding: 6px 4px 16px;
+}
+#edit-panel.expanded .store-list-container[style*="display: none"] {
+    display: none !important;
 }
 #edit-panel.expanded .store-list-container .store-card,
 #edit-panel.expanded .store-list-container .market-card {
@@ -446,9 +450,15 @@ body.edit-mode #edit-panel {
     height: 86px !important;
 }
 #edit-panel.expanded .custom-workspaces-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
     height: auto;
     overflow-y: auto;
+}
+#edit-panel.expanded .custom-workspace-slot {
+    height: auto;
+    min-height: 92px;
 }
 
 .panel-content {

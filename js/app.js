@@ -151,7 +151,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.0';
+        const runningVer = '0.7.1';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -317,6 +317,18 @@ function renderGrid() {
             createWidgetDOM(w);
         }
     });
+
+    const hiddenPill = document.getElementById('hidden-widgets-pill');
+    const hiddenCountEl = document.getElementById('hidden-widgets-count');
+    const hiddenWidgets = (state.widgets || []).filter(item => item.isHidden);
+    if (hiddenPill && hiddenCountEl) {
+        if (state.editMode && hiddenWidgets.length > 0) {
+            hiddenCountEl.textContent = `Hidden (${hiddenWidgets.length})`;
+            hiddenPill.style.display = 'inline-flex';
+        } else {
+            hiddenPill.style.display = 'none';
+        }
+    }
 
     updateEditModeScale();
 }
@@ -1080,23 +1092,45 @@ function updateColorUI(target, color) {
 let isInputActive = false;
 let activeKeyboardWrapper = null;
 let lockedAppHeight = null;
+let kbFocusOutTimer = null;
+let kbUnlockTimer = null;
 let baseViewportHeight = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || window.innerHeight;
 
 function lockGridContainerForKeyboard() {
     const appEl = document.getElementById('app-container');
+    const bgEl = document.getElementById('dynamic-bg-layer');
+    const blurEl = document.getElementById('blur-overlay');
     if (appEl && !lockedAppHeight) {
         lockedAppHeight = `${appEl.offsetHeight}px`;
         appEl.style.height = lockedAppHeight;
         appEl.style.minHeight = lockedAppHeight;
     }
+    if (bgEl && !bgEl.dataset.kbLocked) {
+        bgEl.dataset.kbLocked = '1';
+        bgEl.style.height = `${Math.max(window.innerHeight, baseViewportHeight) + 48}px`;
+    }
+    if (blurEl && !blurEl.dataset.kbLocked) {
+        blurEl.dataset.kbLocked = '1';
+        blurEl.style.height = `${Math.max(window.innerHeight, baseViewportHeight)}px`;
+    }
 }
 
 function unlockGridContainerForKeyboard() {
     const appEl = document.getElementById('app-container');
+    const bgEl = document.getElementById('dynamic-bg-layer');
+    const blurEl = document.getElementById('blur-overlay');
     if (appEl && lockedAppHeight) {
         appEl.style.height = '';
         appEl.style.minHeight = '';
         lockedAppHeight = null;
+    }
+    if (bgEl && bgEl.dataset.kbLocked) {
+        delete bgEl.dataset.kbLocked;
+        bgEl.style.height = '';
+    }
+    if (blurEl && blurEl.dataset.kbLocked) {
+        delete blurEl.dataset.kbLocked;
+        blurEl.style.height = '';
     }
 }
 
@@ -1115,13 +1149,10 @@ function updateKeyboardWidgetLift() {
         return;
     }
 
-    if (!activeKeyboardWrapper._kbNaturalRect) {
-        activeKeyboardWrapper.style.transform = '';
-        const rect = activeKeyboardWrapper.getBoundingClientRect();
-        activeKeyboardWrapper._kbNaturalRect = { top: rect.top, bottom: rect.bottom };
-    }
-
-    const { top: naturalTop, bottom: naturalBottom } = activeKeyboardWrapper._kbNaturalRect;
+    const gridEl = document.getElementById('grid-container');
+    const gridTop = gridEl ? gridEl.getBoundingClientRect().top : 0;
+    const naturalTop = gridTop + activeKeyboardWrapper.offsetTop;
+    const naturalBottom = naturalTop + activeKeyboardWrapper.offsetHeight;
     const safeVisibleBottom = vTop + vh - 14;
 
     if (naturalBottom > safeVisibleBottom) {
@@ -1139,7 +1170,6 @@ function updateKeyboardWidgetLift() {
 function resetKeyboardWidgetLift() {
     if (!activeKeyboardWrapper) return;
     activeKeyboardWrapper.style.transform = '';
-    activeKeyboardWrapper._kbNaturalRect = null;
     activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
     activeKeyboardWrapper = null;
 }
@@ -1159,6 +1189,8 @@ if (window.visualViewport) {
 
 document.addEventListener('focusin', (e) => {
     if (e.target.matches('input, textarea, select')) {
+        if (kbFocusOutTimer) { clearTimeout(kbFocusOutTimer); kbFocusOutTimer = null; }
+        if (kbUnlockTimer) { clearTimeout(kbUnlockTimer); kbUnlockTimer = null; }
         isInputActive = true;
         const wrapper = e.target.closest('.widget-wrapper');
         if (wrapper && !e.target.closest('.modal-overlay')) {
@@ -1180,20 +1212,22 @@ document.addEventListener('focusin', (e) => {
 });
 document.addEventListener('focusout', (e) => {
     if (e.target.matches('input, textarea, select')) {
-        setTimeout(() => {
+        if (kbFocusOutTimer) clearTimeout(kbFocusOutTimer);
+        kbFocusOutTimer = setTimeout(() => {
             const activeEl = document.activeElement;
             if (!activeEl || !activeEl.matches('input, textarea, select')) {
                 isInputActive = false;
                 resetKeyboardWidgetLift();
                 window.scrollTo(0, 0);
-                setTimeout(() => {
+                if (kbUnlockTimer) clearTimeout(kbUnlockTimer);
+                kbUnlockTimer = setTimeout(() => {
                     if (!isInputActive) {
                         requestAnimationFrame(() => {
                             window.scrollTo(0, 0);
                             unlockGridContainerForKeyboard();
                         });
                     }
-                }, 220);
+                }, 240);
             }
         }, 120);
     }
@@ -1219,6 +1253,32 @@ function setupGlobalEvents() {
 
     const doneBtn = document.getElementById('done-btn');
     if (doneBtn) doneBtn.addEventListener('click', () => window.toggleEditMode(false));
+
+    const hiddenPill = document.getElementById('hidden-widgets-pill');
+    if (hiddenPill) {
+        hiddenPill.addEventListener('click', () => {
+            const hiddenList = state.widgets.filter(w => w.isHidden);
+            if (hiddenList.length === 0) return;
+            let restored = 0;
+            hiddenList.forEach(w => {
+                const pos = grid.findFirstAvailablePos(Math.min(w.w || 1, grid.columns), Math.min(w.h || 1, grid.rowsCount), state.widgets, w.id);
+                if (pos) {
+                    w.x = pos.x;
+                    w.y = pos.y;
+                    w.isHidden = false;
+                    delete w._autoHiddenByViewport;
+                    restored++;
+                }
+            });
+            if (restored > 0) {
+                StorageEngine.save(state);
+                renderGrid();
+                if (window.showToast) window.showToast(`Restored ${restored} hidden widget(s)`);
+            } else if (window.showToast) {
+                window.showToast(`${hiddenList.length} widget(s) hidden due to screen size. Free space or widen screen to restore.`);
+            }
+        });
+    }
 
     if (folderOverlay) {
         folderOverlay.addEventListener('click', (e) => {
@@ -1673,6 +1733,18 @@ window.toggleEditMode = function(forceState = null) {
         }
     }
     renderGrid();
+    const hiddenPill = document.getElementById('hidden-widgets-pill');
+    const hiddenCountEl = document.getElementById('hidden-widgets-count');
+    const hiddenWidgets = (state.widgets || []).filter(item => item.isHidden);
+    if (hiddenPill && hiddenCountEl) {
+        if (state.editMode && hiddenWidgets.length > 0) {
+            hiddenCountEl.textContent = `Hidden (${hiddenWidgets.length})`;
+            hiddenPill.style.display = 'inline-flex';
+        } else {
+            hiddenPill.style.display = 'none';
+        }
+    }
+
     updateEditModeScale();
 };
 
@@ -2655,8 +2727,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.0",
-                progridVersion: "0.7.0",
+                prospaceVersion: "0.7.1",
+                progridVersion: "0.7.1",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3920,7 +3992,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.0') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.1') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4013,10 +4085,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.0';
+            if (verBadge) verBadge.textContent = 'v0.7.1';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.0')) {
-                subTitle.textContent = 'Running official v0.7.0 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.1')) {
+                subTitle.textContent = 'Running official v0.7.1 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4039,7 +4111,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.0';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.1';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4056,7 +4128,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.0 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.1 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4064,7 +4136,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.0';
+                const currentVersion = '0.7.1';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4108,7 +4180,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.0.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.1.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4134,7 +4206,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.0 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.1 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

@@ -1,12 +1,12 @@
 /**
- * ProSpace Matrix Engine v1.8 LTS
- * Viewport-adaptive dynamic grid system with fluid magnet physics,
- * locality-first collision resolution, zero-overlap guarantee, and lightweight 60fps drag dynamics.
+ * ProSpace Matrix Engine v1.9 LTS
+ * Viewport-adaptive dynamic grid system with symmetric column expansion,
+ * auto-overflow hiding, locality-first collision resolution, and 60fps drag dynamics.
  */
 
 export class GridEngine {
     constructor() {
-        this.version = '1.8.0 ProSpace Matrix Engine';
+        this.version = '1.9.0 ProSpace Matrix Engine';
         this.BASE_CELL_SIZE = 96;
         this.BASE_GAP = 16;
         this.CELL_SIZE = 96;
@@ -303,7 +303,30 @@ export class GridEngine {
         return true;
     }
 
-    resolveAllFinalOverlaps(widgets) {
+    resolveAllFinalOverlaps(widgets, oldCols = null) {
+        if (!Array.isArray(widgets) || widgets.length === 0) return;
+
+        // Symmetric viewport adaptation when screen width changes
+        if (oldCols && oldCols !== this.cols) {
+            if (this.cols > oldCols) {
+                // Screen widened: restore viewport-hidden widgets first
+                widgets.forEach(w => {
+                    if (w._autoHiddenByViewport) {
+                        w.isHidden = false;
+                        delete w._autoHiddenByViewport;
+                    }
+                });
+            }
+            const shiftX = Math.floor((this.cols - oldCols) / 2);
+            if (shiftX !== 0) {
+                widgets.forEach(w => {
+                    if (!w.isHidden) {
+                        w.x = Math.max(0, Math.min((w.x || 0) + shiftX, Math.max(0, this.cols - (w.w || 1))));
+                    }
+                });
+            }
+        }
+
         const visible = widgets.filter(w => !w.isHidden);
         if (visible.length === 0) return;
 
@@ -331,14 +354,20 @@ export class GridEngine {
         const placed = [];
         for (const item of visible) {
             const hasConflict = placed.some(p => this.checkOverlap(item, p));
-            if (!hasConflict) {
+            if (!hasConflict && (item.y + item.h <= this.minRows)) {
                 placed.push(item);
             } else {
-                // Find nearest slot using proximity cost function
+                // Find nearest slot strictly within current grid bounds
                 const bestSlot = this.findNearestAvailableSlot(item.w, item.h, item.x, item.y, placed, item.id);
-                item.x = bestSlot.x;
-                item.y = bestSlot.y;
-                placed.push(item);
+                if (bestSlot.y + item.h <= this.minRows) {
+                    item.x = bestSlot.x;
+                    item.y = bestSlot.y;
+                    placed.push(item);
+                } else {
+                    // Viewport shrunk and no space left: auto-hide cleanly so it restores when screen widens
+                    item.isHidden = true;
+                    item._autoHiddenByViewport = true;
+                }
             }
         }
 
