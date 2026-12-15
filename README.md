@@ -3,7 +3,7 @@
   <p>An ultra-fluid, customizable, offline-first dashboard & workspace for Desktop, Mobile, and Browser Extensions.</p>
 
   <p>
-    <a href="https://github.com/MR-PR0G/ProSpace/releases"><img src="https://img.shields.io/badge/Version-0.7.3-3b82f6.svg?style=flat-square" alt="Version"></a>
+    <a href="https://github.com/MR-PR0G/ProSpace/releases"><img src="https://img.shields.io/badge/Version-0.7.4-3b82f6.svg?style=flat-square" alt="Version"></a>
     <img src="https://img.shields.io/badge/Platform-PWA%20%7C%20Extension-10b981.svg?style=flat-square" alt="Platform">
     <img src="https://img.shields.io/badge/License-GPL--3.0-06b6d4.svg?style=flat-square" alt="License">
   </p>
@@ -41,7 +41,7 @@
 - **Dual-Color Gradient Studio:** Built-in interactive studio to craft custom 2-color linear (135°, 90°, 180°) and radial gradient backgrounds with live preview and curated palettes.
 - **Curated 4K Wallpaper Gallery:** High-resolution wallpapers with offline base64 image caching and custom file upload support.
 
-### 🧩 ProSpace Fluid Matrix Engine (v1.6 LTS)
+### 🧩 ProSpace Fluid Matrix Engine (v1.9 LTS)
 - **Locality-First Collision Cascade:** Continuous live collision resolution with downward displacement and mutual swapping — widgets never overlap or deadlock.
 - **Screen-Locked Grid Viewport:** Grid rows are strictly locked and fitted to the screen viewport height so all widgets remain visible without unwanted page overflow.
 - **Universal Pointer Interaction:** Smooth touch, pen, and mouse gesture handling with pointer capture and hardware-accelerated animations.

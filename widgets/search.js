@@ -52,12 +52,16 @@ function fetchGoogleSuggestions(query, callback) {
 
     const callbackName = '__progridSuggestCB';
     window[callbackName] = (data) => {
+        if (jsonpTimeout) {
+            clearTimeout(jsonpTimeout);
+            jsonpTimeout = null;
+        }
         if (activeJsonpScript) {
             activeJsonpScript.remove();
             activeJsonpScript = null;
         }
         if (data && Array.isArray(data[1])) {
-            const results = data[1].slice(0, 6);
+            const results = data[1].slice(0, 10);
             callback(results);
         } else {
             callback([]);
@@ -68,6 +72,10 @@ function fetchGoogleSuggestions(query, callback) {
     script.src = `https://suggestqueries.google.com/complete/search?client=chrome&jsonp=${callbackName}&q=${encodeURIComponent(query)}`;
     script.async = true;
     script.onerror = () => {
+        if (jsonpTimeout) {
+            clearTimeout(jsonpTimeout);
+            jsonpTimeout = null;
+        }
         if (script.parentNode) script.remove();
         activeJsonpScript = null;
         callback([]);
@@ -751,9 +759,10 @@ export default class SearchWidget extends BaseWidget {
             dropdown.style.display = 'flex';
             wrapper.classList.add('search-focused');
 
-            // Item clicks
+            // Item clicks (click preserves smooth touch scrolling without accidental triggers)
             dropdown.querySelectorAll('.search-suggest-item').forEach(el => {
-                el.addEventListener('mousedown', (e) => {
+                el.addEventListener('mousedown', (e) => e.preventDefault());
+                el.addEventListener('click', (e) => {
                     if (e.target.closest('.suggest-del-btn')) return;
                     const text = decodeURIComponent(el.getAttribute('data-text'));
                     executeSearch(text);
@@ -762,7 +771,8 @@ export default class SearchWidget extends BaseWidget {
 
             // Single item deletion
             dropdown.querySelectorAll('.suggest-del-btn').forEach(btn => {
-                btn.addEventListener('mousedown', (e) => {
+                btn.addEventListener('mousedown', (e) => e.preventDefault());
+                btn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     const query = decodeURIComponent(btn.getAttribute('data-query'));
                     removeSearchHistoryItem(query);
@@ -773,7 +783,8 @@ export default class SearchWidget extends BaseWidget {
             // Clear all history
             const clearAllBtn = dropdown.querySelector('.suggest-clear-history-btn');
             if (clearAllBtn) {
-                clearAllBtn.addEventListener('mousedown', (e) => {
+                clearAllBtn.addEventListener('mousedown', (e) => e.preventDefault());
+                clearAllBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     clearAllSearchHistory();
                     dropdown.style.display = 'none';
@@ -790,7 +801,7 @@ export default class SearchWidget extends BaseWidget {
             if (!q) {
                 const history = getSearchHistory();
                 if (history.length > 0) {
-                    renderDropdown(history.slice(0, 6), true);
+                    renderDropdown(history.slice(0, 15), true);
                 } else {
                     dropdown.style.display = 'none';
                     wrapper.classList.remove('search-focused');
@@ -799,14 +810,18 @@ export default class SearchWidget extends BaseWidget {
             }
 
             const matchedHistory = getSearchHistory().filter(h => h.toLowerCase().includes(q.toLowerCase()) && h.toLowerCase() !== q.toLowerCase());
+            if (matchedHistory.length > 0) {
+                renderDropdown(matchedHistory.slice(0, 6), false);
+            }
 
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(() => {
                 fetchGoogleSuggestions(q, (suggestions) => {
-                    const combined = Array.from(new Set([...matchedHistory.slice(0, 3), ...suggestions])).slice(0, 7);
+                    if (input.value.trim() !== q) return;
+                    const combined = Array.from(new Set([...matchedHistory.slice(0, 4), ...suggestions])).slice(0, 10);
                     if (combined.length > 0) {
                         renderDropdown(combined, false);
-                    } else {
+                    } else if (matchedHistory.length === 0) {
                         dropdown.style.display = 'none';
                         wrapper.classList.remove('search-focused');
                     }
@@ -881,6 +896,10 @@ export default class SearchWidget extends BaseWidget {
             dropdown.style.display = 'none';
             wrapper.classList.remove('search-focused');
         });
+
+        dropdown.addEventListener('pointerdown', (e) => e.stopPropagation());
+        dropdown.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+        dropdown.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
 
         const clickOutsideHandler = (e) => {
             if (!wrapper.contains(e.target)) {

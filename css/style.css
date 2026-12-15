@@ -261,49 +261,61 @@ body.edit-mode .resize-handle { display: block; }
 
 #delete-zone {
     position: fixed;
-    bottom: -100px;
+    bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
     left: max(16px, calc(env(safe-area-inset-left, 0px) + 14px));
     background: rgba(239, 68, 68, 0.18);
     border: 1px solid rgba(239, 68, 68, 0.35);
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     width: 38px; height: 38px; border-radius: 50%; color: white; font-size: 17px;
     display: flex; align-items: center; justify-content: center;
-    z-index: 2005; opacity: 0; pointer-events: none;
+    z-index: 2510; opacity: 0; pointer-events: none;
+    transform: translate3d(0, 120px, 0);
+    will-change: transform, opacity;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-    transition: bottom 0.35s cubic-bezier(0.25, 1, 0.5, 1), transform 0.2s, background 0.2s, opacity 0.3s;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background 0.15s, border-color 0.15s;
 }
 body.edit-mode #delete-zone {
     opacity: 1; pointer-events: auto;
-    bottom: calc(272px + max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px)) + 10px);
+    transform: translate3d(0, -294px, 0);
 }
 body.edit-mode.shelf-collapsed #delete-zone {
-    bottom: calc(52px + max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px)) + 10px) !important;
+    transform: translate3d(0, -62px, 0) !important;
+}
+body.edit-mode.shelf-expanded #delete-zone {
+    transform: translate3d(0, calc(-1 * min(700px, 76vh) - 10px), 0) !important;
 }
 body.edit-mode #delete-zone.hovered {
     background: rgba(239, 68, 68, 0.85);
     border-color: #ef4444;
-    transform: scale(1.18);
+    transform: translate3d(0, -294px, 0) scale(1.18);
     box-shadow: 0 0 18px rgba(239, 68, 68, 0.6);
 }
 
 #done-btn {
     position: fixed;
-    bottom: -100px;
+    bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
     right: max(16px, calc(env(safe-area-inset-right, 0px) + 14px));
     background: #3b82f6; border: none;
     color: white; height: 38px; padding: 0 16px; border-radius: 19px;
-    font-weight: 600; font-size: 13px; cursor: pointer; z-index: 2005;
+    font-weight: 600; font-size: 13px; cursor: pointer; z-index: 2510;
+    opacity: 0; pointer-events: none;
+    transform: translate3d(0, 120px, 0);
+    will-change: transform, opacity;
     box-shadow: 0 4px 16px rgba(59, 130, 246, 0.4);
     display: flex; align-items: center; gap: 6px;
-    transition: bottom 0.35s cubic-bezier(0.25, 1, 0.5, 1), transform 0.15s, background 0.15s;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background 0.15s;
 }
-#done-btn:hover { background: #2563eb; transform: scale(1.03); }
-#done-btn:active { transform: scale(0.97); }
+#done-btn:hover { background: #2563eb; }
+#done-btn:active { opacity: 0.9; }
 body.edit-mode #done-btn {
-    bottom: calc(272px + max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px)) + 10px);
+    opacity: 1; pointer-events: auto;
+    transform: translate3d(0, -294px, 0);
 }
 body.edit-mode.shelf-collapsed #done-btn {
-    bottom: calc(52px + max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px)) + 10px) !important;
+    transform: translate3d(0, -62px, 0) !important;
+}
+body.edit-mode.shelf-expanded #done-btn {
+    transform: translate3d(0, calc(-1 * min(700px, 76vh) - 10px), 0) !important;
 }
 
 #edit-panel {
@@ -398,8 +410,8 @@ body.edit-mode #edit-panel {
     transform: rotate(180deg);
 }
 #edit-panel.expanded {
-    height: min(520px, 68vh) !important;
-    max-height: 68vh !important;
+    height: min(700px, 76vh) !important;
+    max-height: 76vh !important;
     z-index: 2500 !important;
 }
 #edit-panel.expanded #panel-expand-btn,
@@ -436,11 +448,44 @@ body.edit-mode #edit-panel {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
 }
-#edit-panel.expanded #tab-appearance,
 #edit-panel.expanded #tab-workspaces {
+    overflow: hidden;
+    display: none;
+}
+#edit-panel.expanded #tab-workspaces.active {
+    display: flex;
+    flex-direction: column;
+}
+#edit-panel.expanded .workspaces-view-container {
+    overflow-y: auto;
+    touch-action: pan-y;
+    flex: 1;
+    min-height: 0;
+}
+#edit-panel.expanded .custom-workspaces-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px;
+    height: auto;
     overflow-y: auto;
     touch-action: pan-y;
     padding-bottom: 10px;
+}
+#edit-panel.expanded .custom-workspace-slot {
+    height: auto;
+    min-height: 104px;
+    flex-shrink: 0;
+    padding: 12px 14px;
+}
+#edit-panel.expanded #tab-appearance {
+    overflow: hidden;
+}
+#edit-panel.expanded #appearance-view-wallpapers.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
 }
 #edit-panel.expanded .wallpaper-gallery-scroll {
     display: grid !important;
@@ -449,24 +494,42 @@ body.edit-mode #edit-panel {
     overflow-x: hidden;
     overflow-y: auto;
     touch-action: pan-y;
-    flex: none;
-    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+    align-content: start;
+    padding-bottom: 8px;
 }
 #edit-panel.expanded .wallpaper-thumb-card {
     flex: none !important;
     width: 100% !important;
-    height: 86px !important;
+    height: 90px !important;
 }
-#edit-panel.expanded .custom-workspaces-grid {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+#edit-panel.expanded .appearance-controls-bar {
+    flex-shrink: 0;
+    margin-top: auto;
+}
+#edit-panel.expanded #appearance-view-themes.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+}
+#edit-panel.expanded .theme-cards-container {
+    grid-template-columns: 1fr !important;
     gap: 10px;
     height: auto;
     overflow-y: auto;
+    touch-action: pan-y;
+    padding-bottom: 10px;
 }
-#edit-panel.expanded .custom-workspace-slot {
-    height: auto;
-    min-height: 92px;
+#edit-panel.expanded .theme-option-card {
+    min-height: 110px;
+    padding: 14px;
+}
+#edit-panel.expanded .theme-card-desc {
+    display: block !important;
 }
 
 .panel-content {

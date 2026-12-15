@@ -67,5 +67,53 @@ export const WALLPAPER_COLLECTION = [
         gradient: 'linear-gradient(135deg, #7c2d12 0%, #9a3412 40%, #1c1917 100%)',
         thumb: 'https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=200&q=60',
         full: 'https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'midnight-ocean',
+        name: 'Midnight Ocean',
+        category: 'nature',
+        gradient: 'radial-gradient(circle at 40% 20%, #0e7490 0%, #0f172a 65%, #020617 100%)',
+        thumb: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'tokyo-neon',
+        name: 'Tokyo Dusk',
+        category: 'cyber',
+        gradient: 'linear-gradient(145deg, #312e81 0%, #1e1b4b 55%, #09090b 100%)',
+        thumb: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'abstract-prism',
+        name: 'Chromatic Prism',
+        category: 'gradient',
+        gradient: 'linear-gradient(135deg, #1d4ed8 0%, #6d28d9 45%, #0f172a 100%)',
+        thumb: 'https://images.unsplash.com/photo-1618005198919-d3d4b5a92ead?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1618005198919-d3d4b5a92ead?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'nordic-forest',
+        name: 'Nordic Pine',
+        category: 'nature',
+        gradient: 'linear-gradient(160deg, #14532d 0%, #064e3b 45%, #090d0b 100%)',
+        thumb: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'velvet-nebula',
+        name: 'Velvet Nebula',
+        category: 'cyber',
+        gradient: 'radial-gradient(circle at 60% 30%, #701a75 0%, #3b0764 45%, #09090b 100%)',
+        thumb: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'minimal-slate',
+        name: 'Minimal Slate',
+        category: 'gradient',
+        gradient: 'linear-gradient(145deg, #334155 0%, #1e293b 50%, #0f172a 100%)',
+        thumb: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=1920&q=80'
     }
 ];

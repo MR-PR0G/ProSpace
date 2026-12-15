@@ -151,7 +151,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.3';
+        const runningVer = '0.7.4';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -203,7 +203,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.3') {
+            if (targetClean === '0.7.4') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -1109,12 +1109,16 @@ function lockGridContainerForKeyboard() {
         appEl.style.minHeight = lockedAppHeight;
     }
     if (bgEl && !bgEl.dataset.kbLocked) {
+        const bgRect = bgEl.getBoundingClientRect();
         bgEl.dataset.kbLocked = '1';
-        bgEl.style.height = `${Math.max(window.innerHeight, baseViewportHeight) + 48}px`;
+        bgEl.style.width = `${bgRect.width}px`;
+        bgEl.style.height = `${bgRect.height}px`;
     }
     if (blurEl && !blurEl.dataset.kbLocked) {
+        const blurRect = blurEl.getBoundingClientRect();
         blurEl.dataset.kbLocked = '1';
-        blurEl.style.height = `${Math.max(window.innerHeight, baseViewportHeight)}px`;
+        blurEl.style.width = `${blurRect.width}px`;
+        blurEl.style.height = `${blurRect.height}px`;
     }
 }
 
@@ -1129,20 +1133,31 @@ function unlockGridContainerForKeyboard() {
     }
     if (bgEl && bgEl.dataset.kbLocked) {
         delete bgEl.dataset.kbLocked;
+        bgEl.style.width = '';
         bgEl.style.height = '';
     }
     if (blurEl && blurEl.dataset.kbLocked) {
         delete blurEl.dataset.kbLocked;
+        blurEl.style.width = '';
         blurEl.style.height = '';
     }
 }
 
+function resetKeyboardContainerScroll() {
+    window.scrollTo(0, 0);
+    const appEl = document.getElementById('app-container');
+    if (appEl && appEl.scrollTop !== 0) appEl.scrollTop = 0;
+    const scaleEl = document.getElementById('grid-scale-wrapper');
+    if (scaleEl && scaleEl.scrollTop !== 0) scaleEl.scrollTop = 0;
+}
+
 function updateKeyboardWidgetLift() {
     if (!activeKeyboardWrapper) return;
+    resetKeyboardContainerScroll();
     const vv = window.visualViewport;
     const vh = vv ? vv.height : window.innerHeight;
     const vTop = vv ? vv.offsetTop : 0;
-    const refFullHeight = Math.max(baseViewportHeight, window.innerHeight);
+    const refFullHeight = Math.max(baseViewportHeight, window.innerHeight, document.documentElement.clientHeight);
     const keyboardHeight = refFullHeight - vh;
 
     // Only lift if soft keyboard is visibly open (> 90px)
@@ -1180,7 +1195,7 @@ function resetKeyboardWidgetLift() {
 if (window.visualViewport) {
     const onVvChange = () => {
         if (isInputActive) {
-            window.scrollTo(0, 0);
+            resetKeyboardContainerScroll();
             updateKeyboardWidgetLift();
         } else {
             baseViewportHeight = Math.max(baseViewportHeight, window.visualViewport.height);
@@ -1202,11 +1217,11 @@ document.addEventListener('focusin', (e) => {
                 resetKeyboardWidgetLift();
             }
             activeKeyboardWrapper = wrapper;
-            window.scrollTo(0, 0);
-            [120, 280, 450].forEach(delay => {
+            resetKeyboardContainerScroll();
+            [60, 140, 280, 450].forEach(delay => {
                 setTimeout(() => {
                     if (!isInputActive) return;
-                    window.scrollTo(0, 0);
+                    resetKeyboardContainerScroll();
                     updateKeyboardWidgetLift();
                 }, delay);
             });
@@ -1221,12 +1236,12 @@ document.addEventListener('focusout', (e) => {
             if (!activeEl || !activeEl.matches('input, textarea, select')) {
                 isInputActive = false;
                 resetKeyboardWidgetLift();
-                window.scrollTo(0, 0);
+                resetKeyboardContainerScroll();
                 if (kbUnlockTimer) clearTimeout(kbUnlockTimer);
                 kbUnlockTimer = setTimeout(() => {
                     if (!isInputActive) {
                         requestAnimationFrame(() => {
-                            window.scrollTo(0, 0);
+                            resetKeyboardContainerScroll();
                             unlockGridContainerForKeyboard();
                         });
                     }
@@ -1298,6 +1313,7 @@ function setupGlobalEvents() {
             editPanel.classList.remove('collapsed');
             document.body.classList.remove('shelf-collapsed');
             editPanel.classList.add('expanded');
+            document.body.classList.add('shelf-expanded');
         });
     }
     if (collapseBtn) {
@@ -1306,6 +1322,7 @@ function setupGlobalEvents() {
             if (!editPanel) return;
             if (editPanel.classList.contains('expanded')) {
                 editPanel.classList.remove('expanded');
+                document.body.classList.remove('shelf-expanded');
                 return;
             }
             const willCollapse = !editPanel.classList.contains('collapsed');
@@ -1315,6 +1332,18 @@ function setupGlobalEvents() {
             updateEditModeScale();
         });
     }
+
+    // Tap outside expanded edit panel on workspace returns panel to normal height
+    document.addEventListener('pointerdown', (e) => {
+        if (!state.editMode) return;
+        const editPanel = document.getElementById('edit-panel');
+        if (!editPanel || !editPanel.classList.contains('expanded')) return;
+        if (e.target.closest('#edit-panel, #done-btn, #delete-zone, #hidden-widgets-pill, #modal-overlay, #about-modal, .widget-info-overlay')) {
+            return;
+        }
+        editPanel.classList.remove('expanded');
+        document.body.classList.remove('shelf-expanded');
+    });
 
     document.querySelectorAll('.panel-tab').forEach(tab => {
         tab.addEventListener('click', (e) => {
@@ -1724,7 +1753,7 @@ window.toggleEditMode = function(forceState = null) {
         closeModal();
         const editPanel = document.getElementById('edit-panel');
         if (editPanel) editPanel.classList.remove('collapsed', 'expanded');
-        document.body.classList.remove('shelf-collapsed');
+        document.body.classList.remove('shelf-collapsed', 'shelf-expanded');
         const collapseBtn = document.getElementById('panel-collapse-btn');
         if (collapseBtn) collapseBtn.setAttribute('title', 'Collapse Shelf');
         grid.resolveAllFinalOverlaps(state.widgets);
@@ -2730,8 +2759,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.3",
-                progridVersion: "0.7.3",
+                prospaceVersion: "0.7.4",
+                progridVersion: "0.7.4",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3995,7 +4024,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.3') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.4') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4090,10 +4119,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.3';
+            if (verBadge) verBadge.textContent = 'v0.7.4';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.3')) {
-                subTitle.textContent = 'Running official v0.7.3 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.4')) {
+                subTitle.textContent = 'Running official v0.7.4 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4116,7 +4145,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.3';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.4';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4133,7 +4162,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.3 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.4 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4141,7 +4170,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.3';
+                const currentVersion = '0.7.4';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4185,7 +4214,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.3.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.4.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4211,7 +4240,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.3 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.4 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4257,6 +4286,8 @@ function setupQuickMenuListeners() {
             const editPanel = document.getElementById('edit-panel');
             const collapseBtn = document.getElementById('panel-collapse-btn');
             if (editPanel) editPanel.classList.add('collapsed');
+            if (editPanel) editPanel.classList.remove('expanded');
+            document.body.classList.remove('shelf-expanded');
             document.body.classList.add('shelf-collapsed');
             if (collapseBtn) collapseBtn.setAttribute('title', 'Expand Shelf');
             updateEditModeScale();
