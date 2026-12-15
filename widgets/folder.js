@@ -1,5 +1,93 @@
 import { BaseWidget } from './base.js';
 
+const FOLDER_STYLES_CSS = `
+    .fw-container {
+        width: 100%; height: 100%;
+        box-sizing: border-box;
+        display: grid;
+        padding: 5px;
+        gap: 4px;
+        overflow: hidden;
+    }
+    .fw-direct-item {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        color: var(--text-primary);
+        transition: background 0.2s, transform 0.1s;
+        padding: 2px 3px;
+        box-sizing: border-box;
+        overflow: hidden;
+        min-height: 0; min-width: 0;
+    }
+    .fw-direct-item:hover {
+        background: rgba(255, 255, 255, 0.16);
+        transform: scale(1.02);
+    }
+    .fw-direct-icon {
+        width: 26px; height: 26px;
+        min-width: 26px; min-height: 26px;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 7px;
+        font-size: 16px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        overflow: hidden;
+        flex-shrink: 0;
+        margin-bottom: 2px;
+    }
+    .fw-direct-title {
+        font-size: 9px;
+        font-weight: 500;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        opacity: 0.95;
+        line-height: 1.1;
+        text-align: center;
+        display: block;
+    }
+    .fw-more-cell {
+        background: rgba(0, 0, 0, 0.18);
+        border-radius: 12px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: repeat(2, 1fr);
+        gap: 3px;
+        padding: 5px;
+        cursor: pointer;
+        transition: background 0.2s;
+        border: 1px solid rgba(255,255,255,0.06);
+        box-sizing: border-box;
+        min-height: 0; min-width: 0;
+    }
+    .fw-more-cell:hover { background: rgba(0, 0, 0, 0.28); }
+    .fw-mini-icon {
+        display: flex; align-items: center; justify-content: center;
+        font-size: 11px;
+        background: rgba(255,255,255,0.1);
+        border-radius: 5px;
+        width: 100%; height: 100%;
+        overflow: hidden;
+    }
+    .fw-layout-1x1 { padding: 0 !important; }
+    .fw-layout-1x1 .fw-more-cell { border-radius: inherit; border: none; padding: 8px; gap: 4px; }
+    .fw-layout-1x1 .fw-mini-icon { font-size: 16px; border-radius: 6px; }
+`;
+
+function ensureFolderStyles() {
+    if (document.getElementById('folder-internal-w-css')) return;
+    const style = document.createElement('style');
+    style.id = 'folder-internal-w-css';
+    style.textContent = FOLDER_STYLES_CSS;
+    document.head.appendChild(style);
+}
+
 export default class FolderWidget extends BaseWidget {
     static getMetadata() {
         return {
@@ -22,89 +110,7 @@ export default class FolderWidget extends BaseWidget {
         const totalCells = w * h;
         const folderId = this.config.id;
         
-        const injectStyles = !document.getElementById('folder-internal-w-css') ? `
-            <style id="folder-internal-w-css">
-                .fw-container {
-                    width: 100%; height: 100%;
-                    box-sizing: border-box;
-                    display: grid;
-                    padding: 5px;
-                    gap: 4px;
-                    overflow: hidden;
-                }
-                .fw-direct-item {
-                    background: rgba(255, 255, 255, 0.08);
-                    border: 1px solid rgba(255, 255, 255, 0.1);
-                    border-radius: 12px;
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    justify-content: center;
-                    text-decoration: none;
-                    color: var(--text-primary);
-                    transition: background 0.2s, transform 0.1s;
-                    padding: 2px 3px;
-                    box-sizing: border-box;
-                    overflow: hidden;
-                    min-height: 0; min-width: 0;
-                }
-                .fw-direct-item:hover {
-                    background: rgba(255, 255, 255, 0.16);
-                    transform: scale(1.02);
-                }
-                .fw-direct-icon {
-                    width: 26px; height: 26px;
-                    min-width: 26px; min-height: 26px;
-                    display: flex; align-items: center; justify-content: center;
-                    border-radius: 7px;
-                    font-size: 16px;
-                    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-                    overflow: hidden;
-                    flex-shrink: 0;
-                    margin-bottom: 2px;
-                }
-                .fw-direct-title {
-                    font-size: 9px;
-                    font-weight: 500;
-                    max-width: 100%;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                    opacity: 0.95;
-                    line-height: 1.1;
-                    text-align: center;
-                    display: block;
-                }
-                
-                .fw-more-cell {
-                    background: rgba(0, 0, 0, 0.18);
-                    border-radius: 12px;
-                    display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    grid-template-rows: repeat(2, 1fr);
-                    gap: 3px;
-                    padding: 5px;
-                    cursor: pointer;
-                    transition: background 0.2s;
-                    border: 1px solid rgba(255,255,255,0.06);
-                    box-sizing: border-box;
-                    min-height: 0; min-width: 0;
-                }
-                .fw-more-cell:hover { background: rgba(0, 0, 0, 0.28); }
-                .fw-mini-icon {
-                    display: flex; align-items: center; justify-content: center;
-                    font-size: 11px;
-                    background: rgba(255,255,255,0.1);
-                    border-radius: 5px;
-                    width: 100%; height: 100%;
-                    overflow: hidden;
-                }
-                
-                .fw-layout-1x1 { padding: 0 !important; }
-                .fw-layout-1x1 .fw-more-cell { border-radius: inherit; border: none; padding: 8px; gap: 4px; }
-                .fw-layout-1x1 .fw-mini-icon { font-size: 16px; border-radius: 6px; }
-            </style>
-        ` : '';
+        ensureFolderStyles();
 
         const getIconHtml = (ch) => {
             let uIcon = (ch.icon !== undefined ? ch.icon : '').trim();
@@ -125,7 +131,6 @@ export default class FolderWidget extends BaseWidget {
                 miniIcons += `<div class="fw-mini-icon" style="background: ${bg}">${getIconHtml(children[i])}</div>`;
             }
             return `
-                ${injectStyles}
                 <div class="fw-container fw-layout-1x1" style="${gridTemplate}" onclick="window.openFolderPopup('${folderId}')">
                     <div class="fw-more-cell">
                         ${miniIcons}
@@ -167,7 +172,6 @@ export default class FolderWidget extends BaseWidget {
         }
 
         return `
-            ${injectStyles}
             <div class="fw-container" style="${gridTemplate}">
                 ${contentHtml}
             </div>

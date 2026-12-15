@@ -151,7 +151,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.4';
+        const runningVer = '0.7.5';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -203,7 +203,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.4') {
+            if (targetClean === '0.7.5') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -2759,8 +2759,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.4",
-                progridVersion: "0.7.4",
+                prospaceVersion: "0.7.5",
+                progridVersion: "0.7.5",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -4024,7 +4024,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.4') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.5') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4119,10 +4119,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.4';
+            if (verBadge) verBadge.textContent = 'v0.7.5';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.4')) {
-                subTitle.textContent = 'Running official v0.7.4 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.5')) {
+                subTitle.textContent = 'Running official v0.7.5 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4145,7 +4145,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.4';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.5';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4162,7 +4162,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.4 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.5 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4170,7 +4170,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.4';
+                const currentVersion = '0.7.5';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4214,7 +4214,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.4.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.5.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4240,7 +4240,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.4 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.5 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

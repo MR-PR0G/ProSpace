@@ -1,5 +1,92 @@
 import { BaseWidget } from './base.js';
 
+const CLOCK_STYLES_CSS = `
+    .clock-w-container {
+        width: 100%; height: 100%;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        padding: 8px 12px; box-sizing: border-box;
+        color: var(--text-primary);
+        user-select: none;
+        text-align: center;
+        cursor: pointer;
+    }
+    .clock-w-time-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 3px;
+    }
+    .clock-w-time {
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    .clock-w-sec {
+        font-size: 14px;
+        font-weight: 600;
+        opacity: 0.65;
+        font-variant-numeric: tabular-nums;
+        margin-left: 2px;
+    }
+    .clock-w-date {
+        font-size: 11px;
+        font-weight: 500;
+        opacity: 0.8;
+        margin-top: 4px;
+        text-transform: capitalize;
+        letter-spacing: 0.2px;
+    }
+    .clock-w-ampm {
+        font-size: 11px;
+        font-weight: 700;
+        margin-left: 4px;
+        opacity: 0.7;
+        text-transform: uppercase;
+    }
+    .clock-w-tz-pill {
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        background: rgba(59, 130, 246, 0.18);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        border-radius: 6px;
+        padding: 1px 5px;
+        margin-left: 5px;
+    }
+    .clock-day-progress-wrap {
+        width: 82%; max-width: 180px; margin-top: 8px;
+        display: flex; flex-direction: column; gap: 3px;
+    }
+    .clock-day-progress-track {
+        width: 100%; height: 4px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1); overflow: hidden;
+    }
+    body.light-mode .clock-day-progress-track {
+        background: rgba(0, 0, 0, 0.08);
+    }
+    .clock-day-progress-fill {
+        height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        transition: width 0.5s ease;
+    }
+    .clock-day-progress-label {
+        font-size: 9px; font-weight: 600; opacity: 0.65;
+    }
+`;
+
+function ensureClockStyles() {
+    if (document.getElementById('clock-widget-css')) return;
+    const style = document.createElement('style');
+    style.id = 'clock-widget-css';
+    style.textContent = CLOCK_STYLES_CSS;
+    document.head.appendChild(style);
+}
+
 export default class ClockWidget extends BaseWidget {
     static getMetadata() {
         return {
@@ -41,70 +128,11 @@ export default class ClockWidget extends BaseWidget {
         };
         const tzShort = hasTz ? (tzLabelMap[this.config.timezone] || this.config.timezone.split('/').pop().toUpperCase()) : '';
 
-        const injectStyles = !document.getElementById('clock-widget-css') ? `
-            <style id="clock-widget-css">
-                .clock-w-container {
-                    width: 100%; height: 100%;
-                    display: flex; flex-direction: column;
-                    align-items: center; justify-content: center;
-                    padding: 8px 12px; box-sizing: border-box;
-                    color: var(--text-primary);
-                    user-select: none;
-                    text-align: center;
-                }
-                .clock-w-time-row {
-                    display: flex;
-                    align-items: baseline;
-                    justify-content: center;
-                    gap: 3px;
-                }
-                .clock-w-time {
-                    font-size: 28px;
-                    font-weight: 700;
-                    letter-spacing: -0.5px;
-                    line-height: 1.1;
-                    font-variant-numeric: tabular-nums;
-                    text-shadow: 0 2px 10px rgba(0,0,0,0.3);
-                }
-                .clock-w-sec {
-                    font-size: 14px;
-                    font-weight: 600;
-                    opacity: 0.65;
-                    font-variant-numeric: tabular-nums;
-                    margin-left: 2px;
-                }
-                .clock-w-date {
-                    font-size: 11px;
-                    font-weight: 500;
-                    opacity: 0.8;
-                    margin-top: 4px;
-                    text-transform: capitalize;
-                    letter-spacing: 0.2px;
-                }
-                .clock-w-ampm {
-                    font-size: 11px;
-                    font-weight: 700;
-                    margin-left: 4px;
-                    opacity: 0.7;
-                    text-transform: uppercase;
-                }
-                .clock-w-tz-pill {
-                    font-size: 9.5px;
-                    font-weight: 700;
-                    letter-spacing: 0.5px;
-                    background: rgba(59, 130, 246, 0.18);
-                    color: #60a5fa;
-                    border: 1px solid rgba(59, 130, 246, 0.3);
-                    border-radius: 6px;
-                    padding: 1px 5px;
-                    margin-left: 5px;
-                }
-            </style>
-        ` : '';
+        ensureClockStyles();
+        const isTall = (this.config.h || 1) >= 2;
 
         return `
-            ${injectStyles}
-            <div class="clock-w-container" id="clock-container-${id}">
+            <div class="clock-w-container" id="clock-container-${id}" title="Tap to copy time & date">
                 <div class="clock-w-time-row">
                     <span class="clock-w-time" id="clock-time-${id}">--:--</span>
                     <span class="clock-w-sec" id="clock-sec-${id}" style="${this.config.showSeconds ? '' : 'display:none;'}">:00</span>
@@ -112,6 +140,14 @@ export default class ClockWidget extends BaseWidget {
                     ${tzShort ? `<span class="clock-w-tz-pill">${tzShort}</span>` : ''}
                 </div>
                 ${showDate ? `<div class="clock-w-date" id="clock-date-${id}">---</div>` : ''}
+                ${isTall ? `
+                    <div class="clock-day-progress-wrap">
+                        <div class="clock-day-progress-track">
+                            <div class="clock-day-progress-fill" id="clock-day-fill-${id}" style="width:0%"></div>
+                        </div>
+                        <span class="clock-day-progress-label" id="clock-day-label-${id}">Day 0%</span>
+                    </div>
+                ` : ''}
             </div>
         `;
     }
@@ -189,10 +225,33 @@ export default class ClockWidget extends BaseWidget {
                     dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
                 }
             }
+            const dayFillEl = el.querySelector(`#clock-day-fill-${id}`);
+            const dayLabelEl = el.querySelector(`#clock-day-label-${id}`);
+            if (dayFillEl && dayLabelEl) {
+                const rawH = tz ? parseInt(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: tz }).format(now), 10) : now.getHours();
+                const pct = Math.min(100, Math.max(0, Math.round(((rawH * 60 + parseInt(minutes, 10)) / 1440) * 100)));
+                dayFillEl.style.width = `${pct}%`;
+                dayLabelEl.textContent = `Day ${pct}% elapsed`;
+            }
         };
 
         update();
+        if (this.timer) clearInterval(this.timer);
         this.timer = setInterval(update, 1000);
+
+        const containerEl = el.querySelector(`#clock-container-${id}`);
+        if (containerEl) {
+            containerEl.addEventListener('click', (e) => {
+                if (document.body.classList.contains('edit-mode')) return;
+                e.stopPropagation();
+                const text = `${timeEl?.textContent || ''}${ampmEl?.textContent || ''}${dateEl ? ' • ' + dateEl.textContent : ''}`;
+                if (navigator.clipboard && text.trim()) {
+                    navigator.clipboard.writeText(text.trim()).then(() => {
+                        if (window.showToast) window.showToast(`Copied: ${text.trim()}`);
+                    }).catch(() => {});
+                }
+            });
+        }
     }
 
     onDestroy() {

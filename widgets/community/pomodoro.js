@@ -21,6 +21,163 @@ function playChimeAlert() {
     }
 }
 
+const POMODORO_STYLES_CSS = `
+    .pomo-m3-box {
+        width: 100%; height: 100%; box-sizing: border-box;
+        padding: 9px 12px; display: flex; flex-direction: column;
+        justify-content: space-between; position: relative;
+        user-select: none; overflow: hidden;
+    }
+    .pomo-m3-header {
+        display: flex; align-items: center; justify-content: space-between;
+        min-height: 20px;
+    }
+    .pomo-m3-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 2.5px 7px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .pomo-m3-dot {
+        width: 6.5px; height: 6.5px; border-radius: 50%;
+        transition: background 0.3s;
+    }
+    .pomo-m3-label {
+        font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+        color: var(--text-secondary); text-transform: uppercase;
+    }
+    .pomo-m3-target-tag {
+        font-size: 10px; font-weight: 600; color: var(--text-secondary);
+        padding: 2px 6px; border-radius: 6px;
+        background: rgba(255, 255, 255, 0.04);
+    }
+    .pomo-m3-main {
+        display: flex; align-items: center; justify-content: space-between;
+        margin: 4px 0;
+    }
+    .pomo-m3-time-btn {
+        display: inline-flex; align-items: baseline; gap: 4px;
+        background: transparent; border: 1px dashed rgba(255, 255, 255, 0.12);
+        border-radius: 10px; padding: 3px 7px; cursor: pointer;
+        transition: background 0.15s, border-color 0.15s;
+    }
+    body.light-mode .pomo-m3-time-btn { border-color: rgba(0, 0, 0, 0.14); }
+    .pomo-m3-time-btn:hover {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(96, 165, 250, 0.4);
+    }
+    .pomo-m3-digits {
+        font-size: 26px; font-weight: 800; color: var(--text-primary);
+        letter-spacing: -0.5px; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    .pomo-m3-edit-hint {
+        color: var(--text-secondary); opacity: 0.6; display: flex; align-items: center;
+    }
+    .pomo-m3-controls {
+        display: flex; align-items: center; gap: 6px;
+    }
+    .pomo-m3-fab {
+        width: 34px; height: 34px; border-radius: 12px; border: none;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+    }
+    .pomo-m3-fab:active { transform: scale(0.92); }
+    .pomo-m3-reset {
+        width: 28px; height: 28px; border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: background 0.15s, color 0.15s;
+    }
+    .pomo-m3-reset:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .pomo-m3-track {
+        width: 100%; height: 4px; background: rgba(255, 255, 255, 0.08);
+        border-radius: 999px; overflow: hidden;
+    }
+    .pomo-m3-fill {
+        height: 100%; border-radius: 999px; transition: width 0.3s ease;
+    }
+    .pomo-m3-overlay {
+        position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(18, 18, 22, 0.94);
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        border-radius: inherit; z-index: 100;
+        display: none; flex-direction: column; justify-content: space-between;
+        padding: 8px 10px; box-sizing: border-box;
+        animation: pomoFadeIn 0.18s ease-out;
+    }
+    body.light-mode .pomo-m3-overlay {
+        background: rgba(248, 250, 252, 0.96);
+    }
+    @keyframes pomoFadeIn {
+        from { opacity: 0; transform: scale(0.96); }
+        to { opacity: 1; transform: scale(1); }
+    }
+    .pomo-m3-overlay.active { display: flex; }
+    .pomo-m3-box.is-compact .pomo-m3-overlay {
+        padding: 4px 8px; gap: 3px; justify-content: space-between;
+    }
+    .pomo-m3-box.is-compact .pomo-m3-chips-row { display: none; }
+    .pomo-m3-box.is-compact .pomo-m3-stepper-row { margin: 0; gap: 6px; }
+    .pomo-m3-box.is-compact .pomo-m3-step-btn { width: 22px; height: 22px; font-size: 13px; }
+    .pomo-m3-box.is-compact .pomo-m3-stepper-val { font-size: 15px; min-width: 42px; }
+    .pomo-m3-box.is-compact .pomo-m3-save-btn { padding: 4px 10px; font-size: 10.5px; }
+    .pomo-m3-dialog-top {
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .pomo-m3-dialog-title {
+        font-size: 11px; font-weight: 700; color: var(--text-primary);
+    }
+    .pomo-m3-close-btn {
+        width: 20px; height: 20px; border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08); border: none;
+        color: var(--text-secondary); display: flex; align-items: center;
+        justify-content: center; cursor: pointer;
+    }
+    .pomo-m3-stepper-row {
+        display: flex; align-items: center; justify-content: center;
+        gap: 10px; margin: 2px 0;
+    }
+    .pomo-m3-step-btn {
+        width: 28px; height: 28px; border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.06); color: var(--text-primary);
+        font-size: 14px; font-weight: 700; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .pomo-m3-stepper-val {
+        font-size: 20px; font-weight: 800; color: var(--text-primary);
+        min-width: 55px; text-align: center;
+    }
+    .pomo-m3-chips-row {
+        display: flex; gap: 4px; justify-content: center;
+    }
+    .pomo-m3-chip {
+        padding: 2.5px 6.5px; border-radius: 6px; font-size: 10px; font-weight: 600;
+        border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.05);
+        color: var(--text-secondary); cursor: pointer; transition: background 0.15s, color 0.15s;
+    }
+    .pomo-m3-chip:hover, .pomo-m3-chip.active {
+        background: rgba(56, 189, 248, 0.2);
+        color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);
+    }
+    .pomo-m3-save-btn {
+        width: 100%; height: 26px; border-radius: 8px; border: none;
+        background: #38bdf8; color: #0f172a; font-size: 11px; font-weight: 700;
+        cursor: pointer; display: flex; align-items: center; justify-content: center;
+        transition: background 0.15s;
+    }
+    .pomo-m3-save-btn:hover { background: #60a5fa; }
+`;
+
+function ensurePomodoroStyles() {
+    if (document.getElementById('pomodoro-widget-css')) return;
+    const style = document.createElement('style');
+    style.id = 'pomodoro-widget-css';
+    style.textContent = POMODORO_STYLES_CSS;
+    document.head.appendChild(style);
+}
+
 export default class PomodoroWidget extends BaseWidget {
     static getMetadata() {
         return {
@@ -49,157 +206,9 @@ export default class PomodoroWidget extends BaseWidget {
         const maxSec = targetMin * 60;
         const percent = Math.min(100, Math.max(0, Math.round(((maxSec - totalSec) / maxSec) * 100)));
 
-        const injectStyles = !document.getElementById('pomodoro-widget-css') ? `
-            <style id="pomodoro-widget-css">
-                .pomo-m3-box {
-                    width: 100%; height: 100%; box-sizing: border-box;
-                    padding: 9px 12px; display: flex; flex-direction: column;
-                    justify-content: space-between; position: relative;
-                    user-select: none; overflow: hidden;
-                }
-                .pomo-m3-header {
-                    display: flex; align-items: center; justify-content: space-between;
-                    min-height: 20px;
-                }
-                .pomo-m3-badge {
-                    display: inline-flex; align-items: center; gap: 6px;
-                    padding: 2.5px 7px; border-radius: 999px;
-                    background: rgba(255, 255, 255, 0.06);
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                }
-                .pomo-m3-dot {
-                    width: 6.5px; height: 6.5px; border-radius: 50%;
-                    transition: background 0.3s;
-                }
-                .pomo-m3-label {
-                    font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
-                    color: var(--text-secondary); text-transform: uppercase;
-                }
-                .pomo-m3-target-tag {
-                    font-size: 10px; font-weight: 600; color: var(--text-secondary);
-                    padding: 2px 6px; border-radius: 6px;
-                    background: rgba(255, 255, 255, 0.04);
-                }
-                .pomo-m3-main {
-                    display: flex; align-items: center; justify-content: space-between;
-                    margin: 4px 0;
-                }
-                .pomo-m3-time-btn {
-                    display: inline-flex; align-items: baseline; gap: 4px;
-                    background: transparent; border: 1px dashed rgba(255, 255, 255, 0.12);
-                    border-radius: 10px; padding: 3px 7px; cursor: pointer;
-                    transition: background 0.15s, border-color 0.15s;
-                }
-                .pomo-m3-time-btn:hover {
-                    background: rgba(255, 255, 255, 0.06);
-                    border-color: rgba(96, 165, 250, 0.4);
-                }
-                .pomo-m3-digits {
-                    font-size: 26px; font-weight: 800; color: var(--text-primary);
-                    letter-spacing: -0.5px; line-height: 1; font-variant-numeric: tabular-nums;
-                }
-                .pomo-m3-edit-hint {
-                    color: var(--text-secondary); opacity: 0.6; display: flex; align-items: center;
-                }
-                .pomo-m3-controls {
-                    display: flex; align-items: center; gap: 6px;
-                }
-                .pomo-m3-fab {
-                    width: 34px; height: 34px; border-radius: 12px; border: none;
-                    display: flex; align-items: center; justify-content: center;
-                    cursor: pointer; transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
-                }
-                .pomo-m3-fab:active { transform: scale(0.92); }
-                .pomo-m3-reset {
-                    width: 28px; height: 28px; border-radius: 10px;
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                    background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);
-                    display: flex; align-items: center; justify-content: center;
-                    cursor: pointer; transition: background 0.15s, color 0.15s;
-                }
-                .pomo-m3-reset:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
-                .pomo-m3-track {
-                    width: 100%; height: 4px; background: rgba(255, 255, 255, 0.08);
-                    border-radius: 999px; overflow: hidden;
-                }
-                .pomo-m3-fill {
-                    height: 100%; border-radius: 999px; transition: width 0.3s ease;
-                }
-
-                /* In-place Material 3 Setup Modal Overlay */
-                .pomo-m3-overlay {
-                    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-                    background: rgba(18, 18, 22, 0.94);
-                    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-                    border-radius: inherit; z-index: 100;
-                    display: none; flex-direction: column; justify-content: space-between;
-                    padding: 8px 10px; box-sizing: border-box;
-                    animation: pomoFadeIn 0.18s ease-out;
-                }
-                @keyframes pomoFadeIn {
-                    from { opacity: 0; transform: scale(0.96); }
-                    to { opacity: 1; transform: scale(1); }
-                }
-                .pomo-m3-overlay.active { display: flex; }
-                .pomo-m3-box.is-compact .pomo-m3-overlay {
-                    padding: 4px 8px; gap: 3px; justify-content: space-between;
-                }
-                .pomo-m3-box.is-compact .pomo-m3-chips-row { display: none; }
-                .pomo-m3-box.is-compact .pomo-m3-stepper-row { margin: 0; gap: 6px; }
-                .pomo-m3-box.is-compact .pomo-m3-step-btn { width: 22px; height: 22px; font-size: 13px; }
-                .pomo-m3-box.is-compact .pomo-m3-stepper-val { font-size: 15px; min-width: 42px; }
-                .pomo-m3-box.is-compact .pomo-m3-save-btn { padding: 4px 10px; font-size: 10.5px; }
-                .pomo-m3-dialog-top {
-                    display: flex; align-items: center; justify-content: space-between;
-                }
-                .pomo-m3-dialog-title {
-                    font-size: 11px; font-weight: 700; color: var(--text-primary);
-                }
-                .pomo-m3-close-btn {
-                    width: 20px; height: 20px; border-radius: 50%;
-                    background: rgba(255, 255, 255, 0.08); border: none;
-                    color: var(--text-secondary); display: flex; align-items: center;
-                    justify-content: center; cursor: pointer;
-                }
-                .pomo-m3-stepper-row {
-                    display: flex; align-items: center; justify-content: center;
-                    gap: 10px; margin: 2px 0;
-                }
-                .pomo-m3-step-btn {
-                    width: 28px; height: 28px; border-radius: 8px;
-                    border: 1px solid rgba(255, 255, 255, 0.1);
-                    background: rgba(255, 255, 255, 0.06); color: var(--text-primary);
-                    font-size: 14px; font-weight: 700; cursor: pointer;
-                    display: flex; align-items: center; justify-content: center;
-                }
-                .pomo-m3-stepper-val {
-                    font-size: 20px; font-weight: 800; color: var(--text-primary);
-                    min-width: 55px; text-align: center;
-                }
-                .pomo-m3-chips-row {
-                    display: flex; gap: 4px; justify-content: center;
-                }
-                .pomo-m3-chip {
-                    padding: 2.5px 6.5px; border-radius: 6px; font-size: 10px; font-weight: 600;
-                    border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.05);
-                    color: var(--text-secondary); cursor: pointer; transition: background 0.15s, color 0.15s;
-                }
-                .pomo-m3-chip:hover, .pomo-m3-chip.active {
-                    background: rgba(56, 189, 248, 0.2);
-                    color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);
-                }
-                .pomo-m3-save-btn {
-                    width: 100%; height: 26px; border-radius: 8px; border: none;
-                    background: #38bdf8; color: #0f172a; font-size: 11px; font-weight: 700;
-                    cursor: pointer; display: flex; align-items: center; justify-content: center;
-                    transition: background 0.15s;
-                }
-                .pomo-m3-save-btn:hover { background: #60a5fa; }
-            </style>
-        ` : '';
+        ensurePomodoroStyles();
 
         return `
-            ${injectStyles}
             <div class="pomo-m3-box ${(this.config.h || 2) === 1 ? 'is-compact' : ''}" id="pomo-${id}">
                 <div class="pomo-m3-header">
                     <div class="pomo-m3-badge">

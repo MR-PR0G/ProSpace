@@ -115,5 +115,53 @@ export const WALLPAPER_COLLECTION = [
         gradient: 'linear-gradient(145deg, #334155 0%, #1e293b 50%, #0f172a 100%)',
         thumb: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=200&q=60',
         full: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'golden-sahara',
+        name: 'Desert Dunes',
+        category: 'nature',
+        gradient: 'linear-gradient(150deg, #92400e 0%, #451a03 55%, #1c1917 100%)',
+        thumb: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'arctic-glacier',
+        name: 'Arctic Ice',
+        category: 'nature',
+        gradient: 'linear-gradient(155deg, #0c4a6e 0%, #082f49 55%, #020617 100%)',
+        thumb: 'https://images.unsplash.com/photo-1483664852095-d6cc6870702d?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1483664852095-d6cc6870702d?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'obsidian-waves',
+        name: 'Obsidian Waves',
+        category: 'cyber',
+        gradient: 'radial-gradient(circle at 50% 40%, #27272a 0%, #18181b 60%, #09090b 100%)',
+        thumb: 'https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'crimson-horizon',
+        name: 'Crimson Dusk',
+        category: 'gradient',
+        gradient: 'linear-gradient(140deg, #881337 0%, #4c0519 50%, #09090b 100%)',
+        thumb: 'https://images.unsplash.com/photo-1557682224-5b8590cd9ec5?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1557682224-5b8590cd9ec5?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'starlight-peak',
+        name: 'Starlight Ridge',
+        category: 'nature',
+        gradient: 'radial-gradient(circle at 50% 25%, #1e3a8a 0%, #0f172a 60%, #020617 100%)',
+        thumb: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=80'
+    },
+    {
+        id: 'emerald-cosmos',
+        name: 'Emerald Aura',
+        category: 'gradient',
+        gradient: 'radial-gradient(circle at 30% 40%, #0d9488 0%, #115e59 45%, #042f2e 100%)',
+        thumb: 'https://images.unsplash.com/photo-1579546929662-711aa81148cf?auto=format&fit=crop&w=200&q=60',
+        full: 'https://images.unsplash.com/photo-1579546929662-711aa81148cf?auto=format&fit=crop&w=1920&q=80'
     }
 ];

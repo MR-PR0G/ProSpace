@@ -96,7 +96,12 @@ export default class QuoteWidget extends BaseWidget {
                         <span style="width: 5px; height: 5px; border-radius: 50%; background: ${accent};"></span>
                         <span class="quote-cat-tag">${catName}</span>
                     </span>
-                    <span style="font-size: 9px; opacity: 0.6; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.06); font-weight: 600;">${isFa ? 'FA' : 'EN'}</span>
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <button type="button" class="quote-copy-btn" title="Copy quote" style="background: rgba(255,255,255,0.06); border: none; color: var(--text-secondary); border-radius: 5px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;">
+                            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        </button>
+                        <span class="quote-lang-badge" style="font-size: 9px; opacity: 0.6; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.06); font-weight: 600;">${isFa ? 'FA' : 'EN'}</span>
+                    </div>
                 </div>
 
                 <div class="quote-text" dir="${isFa ? 'rtl' : 'ltr'}" style="font-size: 11.5px; font-weight: 500; line-height: 1.38; color: var(--text-primary); ${isFa ? '' : 'font-style: italic;'} overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin: 3px 0; transition: opacity 0.15s ease;">“${current.text}”</div>
@@ -110,6 +115,22 @@ export default class QuoteWidget extends BaseWidget {
         const box = el.querySelector(`#quote-${this.config.id}`);
         if (!box) return;
 
+        const copyBtn = box.querySelector('.quote-copy-btn');
+        if (copyBtn) {
+            copyBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            copyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const textEl = box.querySelector('.quote-text');
+                const authorEl = box.querySelector('.quote-author');
+                const copyText = `${textEl?.textContent || ''} ${authorEl?.textContent || ''}`.trim();
+                if (navigator.clipboard && copyText) {
+                    navigator.clipboard.writeText(copyText).then(() => {
+                        if (window.showToast) window.showToast('Quote copied to clipboard');
+                    }).catch(() => {});
+                }
+            });
+        }
+
         box.addEventListener('click', (e) => {
             e.stopPropagation();
             const quotes = this.getFilteredQuotes();
@@ -121,7 +142,7 @@ export default class QuoteWidget extends BaseWidget {
             const textEl = box.querySelector('.quote-text');
             const authorEl = box.querySelector('.quote-author');
             const catEl = box.querySelector('.quote-cat-tag');
-            const badgeEl = box.querySelector('.quote-widget-box span:last-child');
+            const badgeEl = box.querySelector('.quote-lang-badge');
             const nextQuote = safeQuotes[nextIndex];
             const isFa = nextQuote.lang === 'fa';
 

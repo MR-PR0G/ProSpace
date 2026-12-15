@@ -1,5 +1,119 @@
 import { BaseWidget } from './base.js';
 
+const NOTES_STYLES_CSS = `
+    .notes-w-container {
+        width: 100%; height: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        display: flex; flex-direction: column;
+        gap: 6px;
+    }
+    .notes-w-tabs-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 5px; user-select: none;
+        min-height: 24px;
+    }
+    .notes-tabs-scroll {
+        display: flex; align-items: center; gap: 4px;
+        overflow-x: auto; scrollbar-width: none;
+        flex: 1; min-width: 0;
+    }
+    .notes-tabs-scroll::-webkit-scrollbar { display: none; }
+    .note-tab-pill {
+        padding: 2.5px 8px; border-radius: 8px;
+        font-size: 11px; font-weight: 600;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: var(--text-secondary);
+        cursor: pointer; white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+    .note-tab-pill:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: var(--text-primary);
+    }
+    .note-tab-pill.active {
+        background: rgba(139, 92, 246, 0.25);
+        border-color: rgba(139, 92, 246, 0.45);
+        color: #c4b5fd;
+    }
+    body.light-mode .note-tab-pill {
+        background: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.08);
+    }
+    body.light-mode .note-tab-pill.active {
+        background: rgba(124, 58, 237, 0.14); color: #6d28d9; border-color: rgba(124, 58, 237, 0.35);
+    }
+    .note-add-btn {
+        width: 22px; height: 22px; border-radius: 7px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: var(--text-secondary);
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+    .note-add-btn:hover {
+        background: rgba(139, 92, 246, 0.3);
+        color: #fff;
+    }
+    .note-copy-btn, .note-del-btn {
+        width: 20px; height: 20px; border-radius: 6px;
+        background: transparent; border: none;
+        color: var(--text-secondary);
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; flex-shrink: 0; opacity: 0.65;
+        transition: all 0.15s ease;
+    }
+    .note-copy-btn:hover {
+        opacity: 1; color: #60a5fa; background: rgba(59, 130, 246, 0.15);
+    }
+    .note-del-btn:hover {
+        opacity: 1; color: #ef4444; background: rgba(239, 68, 68, 0.15);
+    }
+    .notes-w-body-box {
+        flex: 1; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.22);
+        border: 1px solid var(--panel-border);
+        border-radius: 10px;
+        padding: 7px 9px 5px;
+        box-sizing: border-box;
+        display: flex; flex-direction: column;
+        min-height: 0;
+    }
+    body.light-mode .notes-w-body-box {
+        background: rgba(0, 0, 0, 0.04);
+    }
+    .notes-w-textarea {
+        flex: 1; width: 100%; height: 100%;
+        background: transparent; border: none;
+        outline: none; resize: none;
+        color: var(--text-primary);
+        font-size: 12.5px; line-height: 1.55;
+        font-family: inherit;
+        direction: auto;
+        text-align: start;
+        unicode-bidi: plaintext;
+        box-sizing: border-box;
+    }
+    .notes-w-textarea::placeholder {
+        color: var(--text-secondary);
+        opacity: 0.5;
+    }
+    .notes-meta-bar {
+        display: flex; align-items: center; justify-content: flex-end;
+        font-size: 9px; color: var(--text-secondary); opacity: 0.6;
+        padding-top: 2px; flex-shrink: 0; user-select: none;
+    }
+`;
+
+function ensureNotesStyles() {
+    if (document.getElementById('notes-widget-css')) return;
+    const style = document.createElement('style');
+    style.id = 'notes-widget-css';
+    style.textContent = NOTES_STYLES_CSS;
+    document.head.appendChild(style);
+}
+
 export default class NotesWidget extends BaseWidget {
     static getMetadata() {
         return {
@@ -39,96 +153,7 @@ export default class NotesWidget extends BaseWidget {
         if (activeIdx < 0 || activeIdx >= notes.length) activeIdx = 0;
         const activeNote = notes[activeIdx] || { content: '' };
 
-        const injectStyles = !document.getElementById('notes-widget-css') ? `
-            <style id="notes-widget-css">
-                .notes-w-container {
-                    width: 100%; height: 100%;
-                    box-sizing: border-box;
-                    padding: 8px 10px;
-                    display: flex; flex-direction: column;
-                    gap: 6px;
-                }
-                .notes-w-tabs-row {
-                    display: flex; align-items: center; justify-content: space-between;
-                    gap: 6px; user-select: none;
-                    min-height: 24px;
-                }
-                .notes-tabs-scroll {
-                    display: flex; align-items: center; gap: 4px;
-                    overflow-x: auto; scrollbar-width: none;
-                    flex: 1; min-width: 0;
-                }
-                .notes-tabs-scroll::-webkit-scrollbar { display: none; }
-                .note-tab-pill {
-                    padding: 2.5px 8px; border-radius: 8px;
-                    font-size: 11px; font-weight: 600;
-                    background: rgba(255, 255, 255, 0.06);
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                    color: var(--text-secondary);
-                    cursor: pointer; white-space: nowrap;
-                    transition: all 0.15s ease;
-                }
-                .note-tab-pill:hover {
-                    background: rgba(255, 255, 255, 0.12);
-                    color: var(--text-primary);
-                }
-                .note-tab-pill.active {
-                    background: rgba(139, 92, 246, 0.25);
-                    border-color: rgba(139, 92, 246, 0.45);
-                    color: #c4b5fd;
-                }
-                .note-add-btn {
-                    width: 22px; height: 22px; border-radius: 7px;
-                    background: rgba(255, 255, 255, 0.08);
-                    border: 1px solid rgba(255, 255, 255, 0.12);
-                    color: var(--text-secondary);
-                    display: flex; align-items: center; justify-content: center;
-                    cursor: pointer; flex-shrink: 0;
-                    transition: all 0.15s ease;
-                }
-                .note-add-btn:hover {
-                    background: rgba(139, 92, 246, 0.3);
-                    color: #fff;
-                }
-                .note-del-btn {
-                    width: 20px; height: 20px; border-radius: 6px;
-                    background: transparent; border: none;
-                    color: var(--text-secondary);
-                    display: flex; align-items: center; justify-content: center;
-                    cursor: pointer; flex-shrink: 0; opacity: 0.6;
-                    transition: all 0.15s ease;
-                }
-                .note-del-btn:hover {
-                    opacity: 1; color: #ef4444; background: rgba(239, 68, 68, 0.15);
-                }
-                .notes-w-body-box {
-                    flex: 1; width: 100%; height: 100%;
-                    background: rgba(0, 0, 0, 0.22);
-                    border: 1px solid var(--panel-border);
-                    border-radius: 10px;
-                    padding: 8px 10px;
-                    box-sizing: border-box;
-                    display: flex; flex-direction: column;
-                    min-height: 0;
-                }
-                .notes-w-textarea {
-                    flex: 1; width: 100%; height: 100%;
-                    background: transparent; border: none;
-                    outline: none; resize: none;
-                    color: var(--text-primary);
-                    font-size: 12.5px; line-height: 1.55;
-                    font-family: inherit;
-                    direction: auto;
-                    text-align: start;
-                    unicode-bidi: plaintext;
-                    box-sizing: border-box;
-                }
-                .notes-w-textarea::placeholder {
-                    color: var(--text-secondary);
-                    opacity: 0.5;
-                }
-            </style>
-        ` : '';
+        ensureNotesStyles();
 
         let tabsHtml = '';
         notes.forEach((n, idx) => {
@@ -141,9 +166,10 @@ export default class NotesWidget extends BaseWidget {
         });
 
         const showDel = notes.length > 1;
+        const contentStr = activeNote.content || '';
+        const wordCount = contentStr.trim() ? contentStr.trim().split(/\s+/).length : 0;
 
         return `
-            ${injectStyles}
             <div class="notes-w-container" id="notes-container-${id}">
                 <div class="notes-w-tabs-row">
                     <div class="notes-tabs-scroll">
@@ -152,6 +178,9 @@ export default class NotesWidget extends BaseWidget {
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         </button>
                     </div>
+                    <button type="button" class="note-copy-btn" id="notes-copy-btn-${id}" title="Copy note" aria-label="Copy note">
+                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
                     ${showDel ? `
                         <button type="button" class="note-del-btn" id="notes-del-btn-${id}" title="Delete active note" aria-label="Delete note">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -159,7 +188,8 @@ export default class NotesWidget extends BaseWidget {
                     ` : ''}
                 </div>
                 <div class="notes-w-body-box">
-                    <textarea class="notes-w-textarea" placeholder="Type notes here..." id="notes-text-${id}" dir="auto">${activeNote.content || ''}</textarea>
+                    <textarea class="notes-w-textarea" placeholder="Type notes here..." id="notes-text-${id}" dir="auto">${contentStr}</textarea>
+                    <div class="notes-meta-bar" id="notes-meta-${id}">${wordCount}w • ${contentStr.length}c</div>
                 </div>
             </div>
         `;
@@ -172,11 +202,16 @@ export default class NotesWidget extends BaseWidget {
         let activeIdx = typeof this.config.activeNoteIndex === 'number' ? this.config.activeNoteIndex : 0;
         if (activeIdx < 0 || activeIdx >= notes.length) activeIdx = 0;
 
+        const metaEl = el.querySelector(`#notes-meta-${id}`);
         if (textarea) {
-            let saveTimeout = null;
             textarea.addEventListener('input', () => {
-                clearTimeout(saveTimeout);
-                saveTimeout = setTimeout(() => {
+                const val = textarea.value;
+                if (metaEl) {
+                    const wc = val.trim() ? val.trim().split(/\s+/).length : 0;
+                    metaEl.textContent = `${wc}w • ${val.length}c`;
+                }
+                if (this._saveTimeout) clearTimeout(this._saveTimeout);
+                this._saveTimeout = setTimeout(() => {
                     notes[activeIdx].content = textarea.value;
                     this.config.notes = notes;
                     this.config.content = textarea.value;
@@ -223,6 +258,21 @@ export default class NotesWidget extends BaseWidget {
             });
         }
 
+        // Copy active note listener
+        const copyBtn = el.querySelector(`#notes-copy-btn-${id}`);
+        if (copyBtn) {
+            copyBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            copyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const val = textarea ? textarea.value : (notes[activeIdx]?.content || '');
+                if (navigator.clipboard && val) {
+                    navigator.clipboard.writeText(val).then(() => {
+                        if (window.showToast) window.showToast('Note copied to clipboard');
+                    }).catch(() => {});
+                }
+            });
+        }
+
         // Delete active note listener
         const delBtn = el.querySelector(`#notes-del-btn-${id}`);
         if (delBtn) {
@@ -236,6 +286,13 @@ export default class NotesWidget extends BaseWidget {
                 this.config.activeNoteIndex = nextIdx;
                 window.updateWidgetConfigDirectly(this.config.id, { notes, activeNoteIndex: nextIdx }, true);
             });
+        }
+    }
+
+    onDestroy() {
+        if (this._saveTimeout) {
+            clearTimeout(this._saveTimeout);
+            this._saveTimeout = null;
         }
     }
 }
