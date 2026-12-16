@@ -748,6 +748,43 @@ const FINANCE_STYLES_CSS = `
         font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .fin-quad-sparkline { width: 100%; height: 22px; display: block; }
+
+    /* Responsive Pro Chart Modal */
+    .fin-modal-card {
+        width: 100%; max-width: 880px; height: min(90dvh, 640px);
+        border-radius: 20px; padding: 14px; gap: 9px;
+        display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
+    }
+    .fin-modal-head {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 8px; flex-shrink: 0; flex-wrap: nowrap; min-width: 0;
+    }
+    .fin-modal-head-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; overflow: hidden; }
+    .fin-modal-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; flex-wrap: nowrap; }
+    .fin-modal-toolbar {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 6px; flex-wrap: nowrap; flex-shrink: 0; position: relative; min-width: 0;
+    }
+    .fin-modal-search-wrap { position: relative; flex: 1 1 120px; min-width: 96px; max-width: 260px; }
+    #fin-tv-search {
+        width: 100%; box-sizing: border-box; padding: 6px 9px; border-radius: 10px;
+        font-size: 12px !important; outline: none; min-width: 0;
+    }
+    .fin-modal-tf-bar {
+        display: flex; align-items: center; gap: 1px; background: rgba(127, 127, 127, 0.14);
+        padding: 2px; border-radius: 9px; flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
+    }
+    .fin-modal-tf-bar::-webkit-scrollbar { display: none; }
+    @media (max-width: 540px) {
+        #fin-tv-modal { padding: 6px !important; }
+        .fin-modal-card { height: min(94dvh, 660px); border-radius: 16px; padding: 10px; gap: 6px; }
+        .fin-modal-actions button { padding: 4px 7px !important; font-size: 10px !important; border-radius: 8px !important; }
+        #fin-tv-close { width: 26px !important; height: 26px !important; padding: 0 !important; font-size: 15px !important; }
+        #fin-tv-feed-status { display: none; }
+        .fin-modal-search-wrap { flex: 1 1 92px; min-width: 84px; }
+        #fin-tv-search { padding: 5px 7px !important; font-size: 11px !important; }
+        .fin-tv-tf { padding: 3.5px 6px !important; font-size: 10px !important; }
+    }
 `;
 
 function ensureFinanceStyles() {
@@ -770,7 +807,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.4.0',
+            version: '3.4.1',
             downloads: '11.2k',
             description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
             defaultConfig: {
@@ -2801,36 +2838,36 @@ export default class FinanceWidget extends BaseWidget {
                 : '';
 
             modal.innerHTML = `
-                <div style="width:100%; max-width:880px; height:min(90dvh, 640px); background:${cardBg}; border:1px solid ${cardBorder}; border-radius:20px; padding:14px; box-shadow:0 24px 60px rgba(0,0,0,0.65); color:${textMain}; display:flex; flex-direction:column; gap:9px; box-sizing:border-box; overflow:hidden;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; flex-wrap:wrap;">
-                        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <div class="fin-modal-card" style="background:${cardBg}; border:1px solid ${cardBorder}; box-shadow:0 24px 60px rgba(0,0,0,0.65); color:${textMain};">
+                    <div class="fin-modal-head">
+                        <div class="fin-modal-head-left">
                             <span class="fin-asset-icon">${asset.icon}</span>
-                            <div style="display:flex; flex-direction:column; min-width:0;">
-                                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                    <span style="font-size:14.5px; font-weight:800;">${asset.symbol}</span>
-                                    <span id="fin-tv-live-price" style="font-size:13px; font-weight:800; font-variant-numeric:tabular-nums;">${this.formatPrice(asset.price, asset)}</span>
+                            <div style="display:flex; flex-direction:column; min-width:0; overflow:hidden;">
+                                <div style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap; min-width:0;">
+                                    <span style="font-size:13.5px; font-weight:800; white-space:nowrap;">${asset.symbol}</span>
+                                    <span id="fin-tv-live-price" style="font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${this.formatPrice(asset.price, asset)}</span>
                                     <span id="fin-tv-live-chg" class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%</span>
                                 </div>
-                                <span id="fin-tv-feed-status" style="font-size:10px; color:${textMuted};">${useTv ? `TradingView Real-Time • ${tvSym} (${activeTfKey})` : `Pro Scrollable OHLC • ${activeTfKey}`}</span>
+                                <span id="fin-tv-feed-status" style="font-size:10px; color:${textMuted}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${useTv ? `TradingView Real-Time • ${tvSym} (${activeTfKey})` : `Pro Scrollable OHLC • ${activeTfKey}`}</span>
                             </div>
                         </div>
 
-                        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0; flex-wrap:wrap;">
-                            ${!useTv ? `<button type="button" id="fin-pro-jump-live" style="display:none; padding:5px 10px; border-radius:9px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.22); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer;">Live &rsaquo;|</button>` : ''}
-                            ${!isTracked ? `<button type="button" id="fin-tv-pin-btn" style="padding:5px 10px; border-radius:9px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.16); color:#34d399; font-size:11px; font-weight:700; cursor:pointer;">+ Track in Widget</button>` : ''}
-                            ${asset.id !== 'USDIRR' ? `<button type="button" id="fin-tv-cur-btn" style="padding:5px 9px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.06); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">${isIRT ? 'TMN' : 'USD'}</button>` : ''}
-                            ${canUseTv ? `<button type="button" id="fin-tv-mode-btn" style="padding:5px 10px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(59,130,246,0.16); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer;">${useTv ? 'Scrollable OHLC' : 'TradingView'}</button>` : ''}
-                            <button type="button" id="fin-tv-close" style="width:30px; height:30px; border-radius:50%; border:none; background:rgba(255,255,255,0.08); color:${textMuted}; font-size:17px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
+                        <div class="fin-modal-actions">
+                            ${!useTv ? `<button type="button" id="fin-pro-jump-live" style="display:none; padding:5px 9px; border-radius:9px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.22); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">Live &rsaquo;|</button>` : ''}
+                            ${!isTracked ? `<button type="button" id="fin-tv-pin-btn" style="padding:5px 9px; border-radius:9px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.16); color:#34d399; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">+ Add</button>` : ''}
+                            ${asset.id !== 'USDIRR' ? `<button type="button" id="fin-tv-cur-btn" style="padding:5px 8px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.06); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">${isIRT ? 'TMN' : 'USD'}</button>` : ''}
+                            ${canUseTv ? `<button type="button" id="fin-tv-mode-btn" style="padding:5px 9px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(59,130,246,0.16); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">${useTv ? 'OHLC' : 'TV'}</button>` : ''}
+                            <button type="button" id="fin-tv-close" style="width:28px; height:28px; border-radius:50%; border:none; background:rgba(255,255,255,0.08); color:${textMuted}; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;">&times;</button>
                         </div>
                     </div>
 
-                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; flex-shrink:0; position:relative;">
-                        <div style="position:relative; min-width:190px; flex:1; max-width:260px;">
-                            <input type="text" id="fin-tv-search" placeholder="Search any coin (DOGE, XRP, SUI...)" autocomplete="off" style="width:100%; box-sizing:border-box; padding:6px 10px; border-radius:10px; border:1px solid ${cardBorder}; background:${isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)'}; color:${textMain}; font-size:12px; outline:none;">
+                    <div class="fin-modal-toolbar">
+                        <div class="fin-modal-search-wrap">
+                            <input type="text" id="fin-tv-search" placeholder="Search coin..." autocomplete="off" style="border:1px solid ${cardBorder}; background:${isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)'}; color:${textMain};">
                             <div id="fin-tv-search-drop" style="display:none; position:absolute; top:calc(100% + 4px); left:0; right:0; max-height:220px; overflow-y:auto; background:${cardBg}; border:1px solid ${cardBorder}; border-radius:12px; box-shadow:0 14px 36px rgba(0,0,0,0.55); z-index:20; padding:4px;"></div>
                         </div>
 
-                        <div style="display:flex; align-items:center; gap:2px; background:rgba(127,127,127,0.14); padding:2px; border-radius:9px; flex-shrink:0;">
+                        <div class="fin-modal-tf-bar">
                             ${tfPillsHtml}
                         </div>
                     </div>
