@@ -566,7 +566,7 @@ function attachInteractionEngine(el, w, instance) {
         meta.minW = 2; meta.maxH = 1; meta.minH = 1; meta.maxW = 99;
     }
     if (w.type === 'finance') {
-        meta.minW = 3; meta.minH = 1;
+        meta.minW = 2; meta.minH = 1;
     }
     const minW = Math.min(meta.minW || 1, grid.columns);
     const minH = meta.minH || 1;

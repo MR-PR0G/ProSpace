@@ -496,6 +496,35 @@ const FINANCE_STYLES_CSS = `
         justify-content: space-between; overflow: hidden; position: relative;
         user-select: none; gap: 4px;
     }
+    .fin-w-box.fin-is-h1 {
+        padding: 5px 8px; flex-direction: row; align-items: center; gap: 6px;
+    }
+    .fin-h1-strip {
+        flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px;
+        height: 100%; overflow: hidden;
+    }
+    .fin-h1-item {
+        flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between;
+        gap: 5px; padding: 4px 7px; border-radius: 9px;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+        cursor: pointer; height: 100%; max-height: 46px; box-sizing: border-box; overflow: hidden;
+    }
+    body.light-mode .fin-h1-item {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
+    }
+    .fin-h1-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .fin-h1-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; }
+    .fin-h1-actions { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0; }
+    .fin-w-box.fin-is-2x2 .fin-asset-fullname { display: none; }
+    .fin-w-box.fin-is-2x2 .fin-price-large { font-size: 15px; }
+    .fin-w-box.fin-is-2x2 .fin-dual-grid { grid-template-columns: 1fr; gap: 5px; }
+    .fin-list-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        padding: 6px 8px; border-radius: 10px;
+        background: rgba(0, 0, 0, 0.16); border: 1px solid var(--panel-border);
+        cursor: pointer; min-width: 0; overflow: hidden;
+    }
+    body.light-mode .fin-list-row { background: rgba(15, 23, 42, 0.035); }
     .fin-top-bar {
         display: flex; align-items: center; justify-content: space-between;
         min-height: 22px; width: 100%; flex-shrink: 0; gap: 4px;
@@ -738,12 +767,12 @@ export default class FinanceWidget extends BaseWidget {
             label: 'Markets & Crypto',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>`,
             defaultW: 3, defaultH: 2,
-            minW: 3, minH: 1, maxW: 4, maxH: 4,
+            minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.3.0',
+            version: '3.4.0',
             downloads: '11.2k',
-            description: 'Live TradingView & scrollable OHLC candlestick terminal with multi-timeframe candles (1m–1M), timeline scrollbar, and 15s background sync.',
+            description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
             defaultConfig: {
                 assets: ['USDIRR', 'GOLD_18K'],
                 primaryAsset: 'USDIRR',
@@ -763,9 +792,11 @@ export default class FinanceWidget extends BaseWidget {
         super(config);
         this.assets = this.loadCachedAssets();
         this.historyCache = this.loadCachedHistory();
-        this.ohlcCache = this.loadCachedOhlc();
         this.ohlcMeta = {};
         this._ohlcFetchedAt = {};
+        const loadedOhlc = this.loadCachedOhlc();
+        this.ohlcCache = loadedOhlc.data;
+        Object.assign(this._ohlcFetchedAt, loadedOhlc.fetchedAt);
         this._pendingKlines = new Map();
         this.isLoading = false;
         this._lastKlinesSyncTs = 0;
@@ -855,26 +886,40 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     loadCachedOhlc() {
-        if (typeof localStorage === 'undefined') return {};
+        if (typeof localStorage === 'undefined') return { data: {}, fetchedAt: {} };
         try {
             const raw = localStorage.getItem(MARKET_OHLC_KEY);
-            return raw ? JSON.parse(raw) : {};
-        } catch { return {}; }
+            if (!raw) return { data: {}, fetchedAt: {} };
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object') {
+                return { data: parsed.data, fetchedAt: parsed.fetchedAt || {} };
+            }
+            return { data: (parsed && typeof parsed === 'object') ? parsed : {}, fetchedAt: {} };
+        } catch { return { data: {}, fetchedAt: {} }; }
     }
 
     saveCachedOhlc() {
         if (typeof localStorage === 'undefined') return;
         try {
-            const keys = Object.keys(this.ohlcCache || {});
-            const compact = {};
-            // Keep up to 14 most-recent series cleanly trimmed for weak-device speed
-            keys.slice(-14).forEach(k => {
-                const arr = this.ohlcCache[k];
-                if (Array.isArray(arr) && arr.length > 0) {
-                    compact[k] = arr.length > 360 ? arr.slice(-360) : arr;
-                }
+            const cache = this.ohlcCache || {};
+            const tsMap = this._ohlcFetchedAt || {};
+            // Prioritize _1D base series and most recently updated keys so tracked offline history is preserved
+            const keys = Object.keys(cache).filter(k => Array.isArray(cache[k]) && cache[k].length > 0);
+            keys.sort((a, b) => {
+                const aBase = a.endsWith('_1D') ? 1 : 0;
+                const bBase = b.endsWith('_1D') ? 1 : 0;
+                if (aBase !== bBase) return bBase - aBase;
+                return (tsMap[b] || 0) - (tsMap[a] || 0);
             });
-            localStorage.setItem(MARKET_OHLC_KEY, JSON.stringify(compact));
+            const compactData = {};
+            const compactTs = {};
+            keys.slice(0, 16).forEach(k => {
+                const arr = cache[k];
+                const cap = k.endsWith('_1D') || k.endsWith('_3M') || k.endsWith('_1Y') ? 360 : 180;
+                compactData[k] = arr.length > cap ? arr.slice(-cap) : arr;
+                if (tsMap[k]) compactTs[k] = tsMap[k];
+            });
+            localStorage.setItem(MARKET_OHLC_KEY, JSON.stringify({ data: compactData, fetchedAt: compactTs }));
         } catch {}
     }
 
@@ -1164,6 +1209,18 @@ export default class FinanceWidget extends BaseWidget {
                 } catch (_) {}
             }
 
+            // Preserve existing cached historical data instead of overwriting with synthetic waves if network fails
+            const existingCached = this.ohlcCache?.[key];
+            if (Array.isArray(existingCached) && existingCached.length >= 12) {
+                this.ohlcMeta[key] = { source: 'Offline Cached History', isReal: true };
+                return existingCached;
+            }
+            if (tf.agg && Array.isArray(this.ohlcCache?.[`${assetId}_1D`]) && this.ohlcCache[`${assetId}_1D`].length >= 12) {
+                const aggBars = aggregateOhlcBars(this.ohlcCache[`${assetId}_1D`], tf.agg);
+                this.ohlcMeta[key] = { source: 'Offline Cached History', isReal: true };
+                return aggBars;
+            }
+
             const derived = this.generateOhlcSeries(asset, effKey);
             this.ohlcCache[key] = derived;
             this.ohlcMeta[key] = { source: 'Offline Estimated Baseline', isReal: false };
@@ -1356,13 +1413,19 @@ export default class FinanceWidget extends BaseWidget {
             } catch {}
         })();
 
-        // Fetch heavy 240-bar history only on initial load, cache miss, or every 3 minutes to keep weak devices smooth
+        // Fetch historical OHLC on initial load, cache miss, or every 3 minutes + ensure _1D base offline cache is populated
         const needFullKlines = !this._lastKlinesSyncTs
             || (Date.now() - this._lastKlinesSyncTs > 180000)
-            || trackedIds.some(aid => !Array.isArray(this.ohlcCache?.[`${aid}_${activeRange}`]) || this.ohlcCache[`${aid}_${activeRange}`].length < 16);
+            || trackedIds.some(aid => {
+                const effR = this.resolveValidRange(this.getAsset(aid), activeRange, false);
+                return !Array.isArray(this.ohlcCache?.[`${aid}_${effR}`]) || this.ohlcCache[`${aid}_${effR}`].length < 12;
+            });
+        const needBase1dIds = trackedIds.filter(aid => !Array.isArray(this.ohlcCache?.[`${aid}_1D`]) || this.ohlcCache[`${aid}_1D`].length < 12);
         const klinesTask = needFullKlines
-            ? Promise.allSettled(trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, activeRange)))
-                .then(() => { this._lastKlinesSyncTs = Date.now(); })
+            ? Promise.allSettled([
+                ...trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, activeRange)),
+                ...needBase1dIds.map(aid => this.fetchKlinesForTimeframe(aid, '1D'))
+            ]).then(() => { this._lastKlinesSyncTs = Date.now(); })
             : Promise.resolve();
 
         const CDN_ENDPOINTS = [
@@ -1787,22 +1850,25 @@ export default class FinanceWidget extends BaseWidget {
         const showChart = this.config.showChart !== false;
         const count = trackedAssets.length;
         const isIRT = this.config.baseCurrency === 'IRT';
+        const coordsW = (this.config.w !== undefined) ? this.config.w : (this.config.defaultW || 3);
         const coordsH = (this.config.h !== undefined) ? this.config.h : (this.config.defaultH || 2);
         const isCompact = (coordsH === 1);
+        const isNarrow2x2 = (!isCompact && coordsW <= 2);
         const primaryForRange = trackedAssets[0];
-        const quickRanges = this.getSupportedRanges(primaryForRange, false);
+        const allQuick = this.getSupportedRanges(primaryForRange, false);
+        const quickRanges = isNarrow2x2 ? (this.supportsIntradayOhlc(primaryForRange) ? ['15m', '1H', '1D'] : ['1D', '1W', '1M']) : allQuick;
         const activeRange = this.resolveValidRange(primaryForRange, this.config.chartRange, false);
         const conn = this.getUiConnectionStatus();
         ensureFinanceStyles();
 
-        const topBarHtml = `
+        const topBarHtml = isCompact ? '' : `
             <div class="fin-top-bar">
                 <div class="fin-asset-badge">
                     <span class="fin-asset-icon">
                         ${count === 1 ? trackedAssets[0].icon : `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>`}
                     </span>
                     <span class="fin-asset-sym">${count === 1 ? trackedAssets[0].symbol : (count === 2 ? `${trackedAssets[0].symbol} & ${trackedAssets[1].symbol}` : `Markets (${count})`)}</span>
-                    ${count === 1 ? `<span class="fin-asset-fullname">${trackedAssets[0].name}</span>` : ''}
+                    ${(count === 1 && !isNarrow2x2) ? `<span class="fin-asset-fullname">${trackedAssets[0].name}</span>` : ''}
                     <span class="fin-currency-indicator">${isIRT ? 'TMN' : 'USD'}</span>
                 </div>
                 <div class="fin-controls-right">
@@ -1815,13 +1881,15 @@ export default class FinanceWidget extends BaseWidget {
                             <line x1="14.5" y1="4" x2="14.5" y2="6"></line>
                         </svg>
                     </button>
-                    <button type="button" class="fin-icon-btn" id="fin-refresh-${id}" title="Refresh Live Rates" aria-label="Refresh">
-                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <polyline points="1 20 1 14 7 14"></polyline>
-                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                        </svg>
-                    </button>
+                    ${isNarrow2x2 ? '' : `
+                        <button type="button" class="fin-icon-btn" id="fin-refresh-${id}" title="Refresh Live Rates" aria-label="Refresh">
+                            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    `}
                     <button type="button" class="fin-icon-btn" id="fin-diag-${id}" title="${conn.label} — Tap for Feed Diagnostics" aria-label="Connection Status">
                         <span class="fin-diag-dot ${conn.dotClass}" id="fin-diag-dot-${id}"></span>
                     </button>
@@ -1832,37 +1900,34 @@ export default class FinanceWidget extends BaseWidget {
         let bodyHtml = '';
 
         if (isCompact) {
-            if (count === 1) {
-                const asset = trackedAssets[0];
+            const maxH1 = coordsW <= 2 ? 2 : 3;
+            const shownH1 = trackedAssets.slice(0, maxH1);
+            const stripItems = shownH1.map(asset => {
                 const isUp = (asset.change || 0) >= 0;
-                bodyHtml = `
-                    <div class="fin-compact-single" data-tv-asset="${asset.id}" style="cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:6px;">
+                return `
+                    <div class="fin-h1-item" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
+                        <div class="fin-h1-left">
                             <span class="fin-asset-icon">${asset.icon}</span>
-                            <span style="font-size:12px; font-weight:700; color:var(--text-primary);">${asset.symbol}</span>
-                            <span class="fin-change-chip ${isUp ? 'up' : 'down'}" style="font-size:9px; padding:1px 4.5px;">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                            <span style="font-size:10.5px; font-weight:800; color:var(--text-primary); white-space:nowrap;">${asset.symbol}</span>
                         </div>
-                        <div style="font-size:14px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;" id="fin-hero-price-${id}">
-                            ${this.formatPrice(asset.price, asset)}
+                        <div class="fin-h1-right">
+                            <span style="font-size:10.5px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; white-space:nowrap;" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset, true)}</span>
+                            <span class="fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                         </div>
                     </div>
                 `;
-            } else {
-                const cardsHtml = trackedAssets.map(asset => {
-                    const isUp = (asset.change || 0) >= 0;
-                    return `
-                        <div class="fin-compact-card" data-tv-asset="${asset.id}" style="cursor:pointer;" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
-                            <div class="fin-compact-head">
-                                <span class="fin-asset-icon">${asset.icon}</span>
-                                <span class="fin-compact-sym">${asset.symbol}</span>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
-                            </div>
-                            <div class="fin-compact-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset, true)}</div>
-                        </div>
-                    `;
-                }).join('');
-                bodyHtml = `<div class="fin-compact-row">${cardsHtml}</div>`;
-            }
+            }).join('');
+            bodyHtml = `
+                <div class="fin-h1-strip">${stripItems}</div>
+                <div class="fin-h1-actions">
+                    <button type="button" class="fin-icon-btn" id="fin-diag-${id}" style="width:18px; height:18px;" title="${conn.label} — Tap for Feed Diagnostics" aria-label="Connection Status">
+                        <span class="fin-diag-dot ${conn.dotClass}" id="fin-diag-dot-${id}"></span>
+                    </button>
+                    <button type="button" class="fin-icon-btn" id="fin-tv-${id}" style="width:18px; height:18px;" title="Open Pro Terminal" aria-label="Chart">
+                        <svg viewBox="0 0 24 24" width="9.5" height="9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+                    </button>
+                </div>
+            `;
         } else {
             if (count === 1) {
                 const asset = trackedAssets[0];
@@ -1893,6 +1958,26 @@ export default class FinanceWidget extends BaseWidget {
                         </div>
                     ` : ''}
                 `;
+            } else if (isNarrow2x2) {
+                const rowsHtml = trackedAssets.map(asset => {
+                    const isUp = (asset.change || 0) >= 0;
+                    const fullPriceStr = this.formatPrice(asset.price, asset);
+                    const curBtn = asset.id === 'USDIRR' ? '' : `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
+                    return `
+                        <div class="fin-list-row" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${fullPriceStr}">
+                            <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                                <span class="fin-asset-icon">${asset.icon}</span>
+                                <span class="fin-asset-sym">${asset.symbol}</span>
+                                ${curBtn}
+                            </div>
+                            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px; min-width:0;">
+                                <div style="font-size:11.5px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
+                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                bodyHtml = `<div style="flex:1; display:flex; flex-direction:column; justify-content:${count <= 2 ? 'space-evenly' : 'flex-start'}; gap:5px; min-height:0; overflow-y:auto;">${rowsHtml}</div>`;
             } else if (count === 2) {
                 const chartStyle = this.config.chartStyle || 'candles';
                 const dualRanges = trackedAssets.some(a => this.supportsIntradayOhlc(a)) ? WIDGET_QUICK_RANGES : DAILY_QUICK_RANGES;
@@ -2010,7 +2095,7 @@ export default class FinanceWidget extends BaseWidget {
         }
 
         return `
-            <div class="fin-w-box" id="fin-w-${id}">
+            <div class="fin-w-box ${isCompact ? 'fin-is-h1' : (isNarrow2x2 ? 'fin-is-2x2' : '')}" id="fin-w-${id}">
                 ${topBarHtml}
                 ${bodyHtml}
             </div>
