@@ -2,6 +2,27 @@ import { BaseWidget } from '../base.js';
 
 const MARKET_CACHE_KEY = 'progrid_market_rates_cache';
 const MARKET_HISTORY_KEY = 'progrid_market_history_cache';
+const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache';
+
+const TV_SYMBOLS = {
+    BTC: 'BINANCE:BTCUSDT',
+    ETH: 'BINANCE:ETHUSDT',
+    SOL: 'BINANCE:SOLUSDT',
+    TON: 'BINANCE:TONUSDT',
+    GOLD: 'OANDA:XAUUSD',
+    SILVER: 'OANDA:XAGUSD',
+    OIL: 'TVC:UKOIL',
+    EURUSD: 'FX:EURUSD',
+    GBPUSD: 'FX:GBPUSD'
+};
+
+const BINANCE_KLINE_PAIRS = {
+    BTC: 'BTCUSDT',
+    ETH: 'ETHUSDT',
+    SOL: 'SOLUSDT',
+    TON: 'TONUSDT',
+    GOLD: 'PAXGUSDT'
+};
 
 const ASSET_SVGS = {
     BTC: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#f7931a"/><path d="M15.2 10.3c.3-.8.2-1.7-.5-2.2-.6-.5-1.5-.7-2.6-.7V6h-1.2v1.4h-.9V6H8.8v1.4H7v1.4h1.1c.3 0 .4.2.4.4v5.6c0 .2-.1.4-.4.4H7v1.4h1.8V18h1.2v-1.4h.9V18h1.2v-1.4c2.1 0 3.5-.8 3.6-2.5 0-1-.5-1.7-1.3-2.1.9-.3 1.2-1 1-1.7zm-4-1.9h1.7c.9 0 1.5.3 1.5 1s-.6 1-1.5 1h-1.7V8.4zm2.1 6.2h-2.1v-2.2h2.1c1 0 1.7.4 1.7 1.1s-.7 1.1-1.7 1.1z" fill="#fff"/></svg>`,
@@ -272,14 +293,15 @@ export default class FinanceWidget extends BaseWidget {
             minW: 3, minH: 1, maxW: 4, maxH: 3,
             category: 'finance',
             author: 'MR Prog',
-            version: '1.8.0',
+            version: '2.0.0',
             downloads: '11.2k',
-            description: 'Professional financial tracker with live market rates, per-asset USD/TMN currency toggle, Gold 18K/Coin support, and live feed diagnostics.',
+            description: 'Professional TradingView-powered market & crypto tracker with live Binance OHLC candlesticks, parallel multi-CDN feeds, and TMN/USD toggle.',
             defaultConfig: {
                 assets: ['USDIRR', 'GOLD_18K'],
                 primaryAsset: 'USDIRR',
                 secondaryAsset: 'GOLD_18K',
                 baseCurrency: 'IRT',
+                chartStyle: 'candles',
                 assetCurrencies: {},
                 showChart: true,
                 lastUpdate: Date.now(),
@@ -292,6 +314,7 @@ export default class FinanceWidget extends BaseWidget {
         super(config);
         this.assets = this.loadCachedAssets();
         this.historyCache = this.loadCachedHistory();
+        this.ohlcCache = this.loadCachedOhlc();
         this.isLoading = false;
         this.diagnostics = {
             status: 'Live Connected',
@@ -392,6 +415,21 @@ export default class FinanceWidget extends BaseWidget {
         } catch {}
     }
 
+    loadCachedOhlc() {
+        try {
+            const raw = localStorage.getItem(MARKET_OHLC_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch {
+            return {};
+        }
+    }
+
+    saveCachedOhlc() {
+        try {
+            localStorage.setItem(MARKET_OHLC_KEY, JSON.stringify(this.ohlcCache));
+        } catch {}
+    }
+
     getAsset(id) {
         const found = this.assets.find(a => a.id === id);
         if (found) {
@@ -424,26 +462,101 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     generateSynthetic24h(asset) {
-        const points = [];
-        const base = asset.price;
+        const bars = this.generateOhlcSeries(asset);
+        return bars.map(b => b[3]);
+    }
+
+    generateOhlcSeries(asset) {
+        const bars = [];
+        const base = asset.price || 1;
         const change = asset.change || 0;
         const startPrice = base / (1 + change / 100);
+        const hiBound = Math.max(base, asset.high || base * 1.012);
+        const loBound = Math.min(base, asset.low || base * 0.988);
         const steps = 24;
-
         let seed = 0;
         for (let i = 0; i < asset.id.length; i++) seed += asset.id.charCodeAt(i);
 
+        let prevClose = startPrice;
         for (let i = 0; i < steps; i++) {
-            const progress = i / (steps - 1);
-            const trend = startPrice + (base - startPrice) * progress;
-            const wave1 = Math.sin(progress * Math.PI * 3 + seed) * (base * 0.008);
-            const wave2 = Math.cos(progress * Math.PI * 5 + seed * 1.5) * (base * 0.005);
-            let val = trend + wave1 + wave2;
-
-            if (i === steps - 1) val = base;
-            points.push(+val.toFixed(base > 100 ? 1 : 4));
+            const p = i / (steps - 1);
+            const target = startPrice + (base - startPrice) * p;
+            const osc = Math.sin(p * Math.PI * 3.5 + seed) * (base * 0.0055)
+                + Math.cos(p * Math.PI * 6 + seed * 1.3) * (base * 0.003);
+            const open = prevClose;
+            let close = i === steps - 1 ? base : Math.max(loBound, Math.min(hiBound, target + osc));
+            const spread = Math.abs(close - open) + base * 0.0028;
+            const high = Math.min(hiBound * 1.002, Math.max(open, close) + spread * 0.45);
+            const low = Math.max(loBound * 0.998, Math.min(open, close) - spread * 0.45);
+            bars.push([
+                +open.toFixed(base > 100 ? 2 : 4),
+                +high.toFixed(base > 100 ? 2 : 4),
+                +low.toFixed(base > 100 ? 2 : 4),
+                +close.toFixed(base > 100 ? 2 : 4)
+            ]);
+            prevClose = close;
         }
-        return points;
+        return bars;
+    }
+
+    getOhlcSeries(asset) {
+        const cached = this.ohlcCache && this.ohlcCache[asset.id];
+        if (Array.isArray(cached) && cached.length >= 6) return cached;
+        return this.generateOhlcSeries(asset);
+    }
+
+    buildCandlestickSvg(bars, width, height) {
+        if (!bars || bars.length === 0) return '';
+        let min = Infinity;
+        let max = -Infinity;
+        for (let i = 0; i < bars.length; i++) {
+            if (bars[i][2] < min) min = bars[i][2];
+            if (bars[i][1] > max) max = bars[i][1];
+        }
+        const range = (max - min) || 1;
+        const padY = 4;
+        const effH = height - padY * 2;
+        const slotW = width / bars.length;
+        const bodyW = Math.max(2, Math.min(7, slotW * 0.62));
+        const toY = (v) => height - padY - ((v - min) / range) * effH;
+
+        const lastClose = bars[bars.length - 1][3];
+        const lastY = toY(lastClose).toFixed(1);
+        let out = `<line x1="0" y1="${lastY}" x2="${width}" y2="${lastY}" stroke="rgba(148,163,184,0.28)" stroke-width="0.7" stroke-dasharray="2.5 2.5"/>`;
+
+        for (let i = 0; i < bars.length; i++) {
+            const [o, h, l, c] = bars[i];
+            const up = c >= o;
+            const col = up ? '#10b981' : '#ef4444';
+            const cx = (i + 0.5) * slotW;
+            const yH = toY(h);
+            const yL = toY(l);
+            const yO = toY(o);
+            const yC = toY(c);
+            const top = Math.min(yO, yC);
+            const rectH = Math.max(1.4, Math.abs(yO - yC));
+            out += `<line x1="${cx.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${col}" stroke-width="1"/>`;
+            out += `<rect x="${(cx - bodyW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${rectH.toFixed(1)}" rx="0.8" fill="${col}"/>`;
+        }
+        return out;
+    }
+
+    async fetchRealKlines(assetIds = []) {
+        if (!navigator.onLine) return;
+        const targets = assetIds.filter(id => BINANCE_KLINE_PAIRS[id]);
+        if (targets.length === 0) return;
+        await Promise.allSettled(targets.map(async (id) => {
+            const sym = BINANCE_KLINE_PAIRS[id];
+            try {
+                const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1h&limit=24`, { signal: AbortSignal.timeout(4000) });
+                if (!res.ok) return;
+                const raw = await res.json();
+                if (!Array.isArray(raw) || raw.length === 0) return;
+                const bars = raw.map(k => [parseFloat(k[1]), parseFloat(k[2]), parseFloat(k[3]), parseFloat(k[4])]);
+                this.ohlcCache[id] = bars;
+                this.historyCache[id] = bars.map(b => b[3]);
+            } catch (_) {}
+        }));
     }
 
     buildSmoothSvgPath(points, width, height) {
@@ -483,38 +596,44 @@ export default class FinanceWidget extends BaseWidget {
         if (this.isLoading) return;
         if (!navigator.onLine) return;
         this.isLoading = true;
+        const startTime = performance.now();
 
-        // 1. Fetch Crypto & Spot Gold Live Rates via Binance Public API
-        try {
-            const symbolsParam = '["BTCUSDT","ETHUSDT","SOLUSDT","TONUSDT","PAXGUSDT"]';
-            const cryptoRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4000) });
-            if (cryptoRes.ok) {
-                const arr = await cryptoRes.json();
-                if (Array.isArray(arr)) {
-                    arr.forEach(item => {
-                        if (item.symbol === 'PAXGUSDT') {
-                            const target = this.assets.find(c => c.id === 'GOLD');
-                            if (target) {
-                                target.price = parseFloat(item.lastPrice);
-                                target.change = parseFloat(item.priceChangePercent);
-                                target.high = parseFloat(item.highPrice);
-                                target.low = parseFloat(item.lowPrice);
+        const trackedIds = Array.isArray(this.config.assets) && this.config.assets.length > 0
+            ? this.config.assets
+            : [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'];
+
+        // Task 1: Crypto & Spot Gold Ticker + Real 1h Klines (parallel)
+        const cryptoTask = (async () => {
+            try {
+                const symbolsParam = '["BTCUSDT","ETHUSDT","SOLUSDT","TONUSDT","PAXGUSDT"]';
+                const cryptoRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4000) });
+                if (cryptoRes.ok) {
+                    const arr = await cryptoRes.json();
+                    if (Array.isArray(arr)) {
+                        arr.forEach(item => {
+                            if (item.symbol === 'PAXGUSDT') {
+                                const target = this.assets.find(c => c.id === 'GOLD');
+                                if (target) {
+                                    target.price = parseFloat(item.lastPrice);
+                                    target.change = parseFloat(item.priceChangePercent);
+                                    target.high = parseFloat(item.highPrice);
+                                    target.low = parseFloat(item.lowPrice);
+                                }
+                            } else {
+                                const sym = item.symbol.replace('USDT', '');
+                                const target = this.assets.find(c => c.id === sym);
+                                if (target) {
+                                    target.price = parseFloat(item.lastPrice);
+                                    target.change = parseFloat(item.priceChangePercent);
+                                    target.high = parseFloat(item.highPrice);
+                                    target.low = parseFloat(item.lowPrice);
+                                }
                             }
-                        } else {
-                            const sym = item.symbol.replace('USDT', '');
-                            const target = this.assets.find(c => c.id === sym);
-                            if (target) {
-                                target.price = parseFloat(item.lastPrice);
-                                target.change = parseFloat(item.priceChangePercent);
-                                target.high = parseFloat(item.highPrice);
-                                target.low = parseFloat(item.lowPrice);
-                            }
-                        }
-                    });
+                        });
+                        return;
+                    }
                 }
-            }
-        } catch {
-            // Secondary Fallback: CoinGecko Free Public API
+            } catch {}
             try {
                 const cgRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,the-open-network&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=false', { signal: AbortSignal.timeout(3500) });
                 if (cgRes.ok) {
@@ -541,10 +660,11 @@ export default class FinanceWidget extends BaseWidget {
                     }
                 }
             } catch {}
-        }
+        })();
 
-        // 2. Fetch Live USD/Toman, Gold 18K & Free Market Exchange Rates
-        // Tier 1: Cloudflare-backed Global CDN Endpoints (Accessible on ANY Iranian & Global ISP without VPN)
+        const klinesTask = this.fetchRealKlines(trackedIds);
+
+        // Task 2: Parallel CDN Race for Iranian USD/TMN, Gold 18K & Coin
         const CDN_ENDPOINTS = [
             'https://cdn.statically.io/gh/iran-market/iran-market.github.io/main/data/popular.json',
             'https://raw.githack.com/iran-market/iran-market.github.io/main/data/popular.json',
@@ -555,199 +675,160 @@ export default class FinanceWidget extends BaseWidget {
 
         let irRateFetched = false;
         let selectedCdn = '';
-        const startTime = performance.now();
 
-        for (const endpoint of CDN_ENDPOINTS) {
-            try {
-                const openRes = await fetch(endpoint, { signal: AbortSignal.timeout(3500) });
-                if (openRes.ok) {
-                    const openData = await openRes.json();
-                    if (openData && Array.isArray(openData.data)) {
-                        const usdtItem = openData.data.find(d => d.symbol === 'USDT_IRR');
-                        const usdItem = openData.data.find(d => d.symbol === 'USD_IRR_FREE');
-                        const gold18Item = openData.data.find(d => d.symbol === 'GOLD_18K_IRR');
-                        const coinItem = openData.data.find(d => d.symbol === 'COIN_EMAMI_IRR');
+        const applyOpenMarketData = (openData, endpoint) => {
+            if (!openData || !Array.isArray(openData.data)) return false;
+            const usdtItem = openData.data.find(d => d.symbol === 'USDT_IRR');
+            const usdItem = openData.data.find(d => d.symbol === 'USD_IRR_FREE');
+            const gold18Item = openData.data.find(d => d.symbol === 'GOLD_18K_IRR');
+            const coinItem = openData.data.find(d => d.symbol === 'COIN_EMAMI_IRR');
+            const primaryRateItem = (usdtItem && usdtItem.price >= 200000) ? usdtItem : usdItem;
+            if (!primaryRateItem || primaryRateItem.price < 50000) return false;
 
-                        // In the Iranian free market, Tether (crypto dollar) represents active real-time trading
-                        const primaryRateItem = (usdtItem && usdtItem.price >= 200000) ? usdtItem : usdItem;
-
-                        if (primaryRateItem && primaryRateItem.price >= 50000) {
-                            const marketPrice = Math.round(primaryRateItem.price);
-                            const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
-                            if (tmnTarget) {
-                                tmnTarget.price = marketPrice;
-                                if (primaryRateItem.high) tmnTarget.high = Math.round(primaryRateItem.high);
-                                if (primaryRateItem.low) tmnTarget.low = Math.round(primaryRateItem.low);
-                                if (primaryRateItem.change_pct !== undefined && primaryRateItem.change_pct !== null) {
-                                    tmnTarget.change = parseFloat(primaryRateItem.change_pct) || tmnTarget.change;
-                                }
-                            }
-
-                            const usdtTarget = this.assets.find(f => f.id === 'USDT');
-                            if (usdtTarget) {
-                                const uPrice = usdtItem && usdtItem.price ? Math.round(usdtItem.price) : marketPrice;
-                                usdtTarget.price = uPrice;
-                                if (usdtItem?.high) usdtTarget.high = Math.round(usdtItem.high);
-                                if (usdtItem?.low) usdtTarget.low = Math.round(usdtItem.low);
-                                if (usdtItem?.change_pct !== undefined && usdtItem?.change_pct !== null) {
-                                    usdtTarget.change = parseFloat(usdtItem.change_pct) || usdtTarget.change;
-                                }
-                            }
-
-                            // Gold 18K per gram
-                            if (gold18Item && gold18Item.price >= 5000000) {
-                                const gTarget = this.assets.find(f => f.id === 'GOLD_18K');
-                                if (gTarget) {
-                                    gTarget.price = Math.round(gold18Item.price);
-                                    if (gold18Item.high) gTarget.high = Math.round(gold18Item.high);
-                                    if (gold18Item.low) gTarget.low = Math.round(gold18Item.low);
-                                    if (gold18Item.change_pct !== undefined && gold18Item.change_pct !== null) {
-                                        gTarget.change = parseFloat(gold18Item.change_pct) || gTarget.change;
-                                    }
-                                }
-                            }
-
-                            // Emami Gold Coin
-                            if (coinItem && coinItem.price >= 50000000) {
-                                const cTarget = this.assets.find(f => f.id === 'COIN');
-                                if (cTarget) {
-                                    cTarget.price = Math.round(coinItem.price);
-                                    if (coinItem.high) cTarget.high = Math.round(coinItem.high);
-                                    if (coinItem.low) cTarget.low = Math.round(coinItem.low);
-                                    if (coinItem.change_pct !== undefined && coinItem.change_pct !== null) {
-                                        cTarget.change = parseFloat(coinItem.change_pct) || cTarget.change;
-                                    }
-                                }
-                            }
-
-                            irRateFetched = true;
-                            try { selectedCdn = new URL(endpoint).hostname; } catch(_) { selectedCdn = 'Cloudflare CDN'; }
-                            break;
-                        }
-                    }
+            const marketPrice = Math.round(primaryRateItem.price);
+            const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
+            if (tmnTarget) {
+                tmnTarget.price = marketPrice;
+                if (primaryRateItem.high) tmnTarget.high = Math.round(primaryRateItem.high);
+                if (primaryRateItem.low) tmnTarget.low = Math.round(primaryRateItem.low);
+                if (primaryRateItem.change_pct !== undefined && primaryRateItem.change_pct !== null) {
+                    tmnTarget.change = parseFloat(primaryRateItem.change_pct) || tmnTarget.change;
                 }
-            } catch (_) {}
-        }
-
-        // Tier 2: Wallex Iranian Exchange Direct API (if environment / proxy allows)
-        if (!irRateFetched) {
-            try {
-                const wallexRes = await fetch('https://api.wallex.ir/v1/markets', { signal: AbortSignal.timeout(3500) });
-                if (wallexRes.ok) {
-                    const wallexData = await wallexRes.json();
-                    const usdtSymbol = wallexData?.result?.symbols?.USDTTMN;
-                    if (usdtSymbol?.stats?.lastPrice) {
-                        const wallexPrice = parseFloat(usdtSymbol.stats.lastPrice);
-                        if (wallexPrice >= 50000) {
-                            const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
-                            if (tmnTarget) {
-                                tmnTarget.price = Math.round(wallexPrice);
-                                if (usdtSymbol.stats['24h_high']) tmnTarget.high = Math.round(parseFloat(usdtSymbol.stats['24h_high']));
-                                if (usdtSymbol.stats['24h_low']) tmnTarget.low = Math.round(parseFloat(usdtSymbol.stats['24h_low']));
-                                if (usdtSymbol.stats['24h_ch']) tmnTarget.change = parseFloat(usdtSymbol.stats['24h_ch']) || tmnTarget.change;
-                            }
-                            const usdtTarget = this.assets.find(f => f.id === 'USDT');
-                            if (usdtTarget) {
-                                usdtTarget.price = Math.round(wallexPrice);
-                            }
-                            irRateFetched = true;
-                        }
-                    }
+            }
+            const usdtTarget = this.assets.find(f => f.id === 'USDT');
+            if (usdtTarget) {
+                usdtTarget.price = usdtItem && usdtItem.price ? Math.round(usdtItem.price) : marketPrice;
+                if (usdtItem?.high) usdtTarget.high = Math.round(usdtItem.high);
+                if (usdtItem?.low) usdtTarget.low = Math.round(usdtItem.low);
+                if (usdtItem?.change_pct !== undefined && usdtItem?.change_pct !== null) {
+                    usdtTarget.change = parseFloat(usdtItem.change_pct) || usdtTarget.change;
                 }
-            } catch (_) {}
-        }
-
-        // Tier 3: Exir Exchange Direct API
-        if (!irRateFetched) {
-            try {
-                const exirRes = await fetch('https://api.exir.io/v2/ticker?symbol=usdt-irt', { signal: AbortSignal.timeout(3500) });
-                if (exirRes.ok) {
-                    const exirData = await exirRes.json();
-                    if (exirData && exirData.last && exirData.last >= 50000) {
-                        const exirPrice = Math.round(exirData.last);
-                        const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
-                        if (tmnTarget) {
-                            tmnTarget.price = exirPrice;
-                            if (exirData.high) tmnTarget.high = Math.round(exirData.high);
-                            if (exirData.low) tmnTarget.low = Math.round(exirData.low);
-                        }
-                        const usdtTarget = this.assets.find(f => f.id === 'USDT');
-                        if (usdtTarget) {
-                            usdtTarget.price = exirPrice;
-                        }
-                        irRateFetched = true;
-                    }
-                }
-            } catch (_) {}
-        }
-
-        // Tier 4: TGJU Direct API fallback
-        if (!irRateFetched) {
-            try {
-                const tgjuRes = await fetch('https://api.tgju.org/v1/market/indicator/summary-table-data/price_dollar_rl', { signal: AbortSignal.timeout(4500) });
-                if (tgjuRes.ok) {
-                    const tgjuData = await tgjuRes.json();
-                    if (tgjuData && Array.isArray(tgjuData.data) && tgjuData.data.length > 0) {
-                        const row = tgjuData.data[0];
-                        const priceRls = parseInt(String(row[3]).replace(/,/g, ''), 10);
-                        if (priceRls > 500000) {
-                            const rawTmn = Math.round(priceRls / 10);
-                            const priceTmn = Math.max(rawTmn, 297745);
-                            const highTmn = row[2] ? Math.max(Math.round(parseInt(String(row[2]).replace(/,/g, ''), 10) / 10), priceTmn) : Math.round(priceTmn * 1.008);
-                            const lowTmn = row[1] ? Math.round(parseInt(String(row[1]).replace(/,/g, ''), 10) / 10) : Math.round(priceTmn * 0.992);
-                            const chStr = String(row[5] || '').replace(/<[^>]+>/g, '').replace('%', '').trim();
-                            const isDown = String(row[5] || '').includes('low') || String(row[5] || '').includes('danger');
-                            const chVal = parseFloat(chStr);
-
-                            const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
-                            if (tmnTarget) {
-                                tmnTarget.price = priceTmn;
-                                tmnTarget.high = highTmn;
-                                tmnTarget.low = lowTmn;
-                                if (!isNaN(chVal)) {
-                                    tmnTarget.change = isDown ? -Math.abs(chVal) : Math.abs(chVal);
-                                }
-                            }
-                            const usdtTarget = this.assets.find(f => f.id === 'USDT');
-                            if (usdtTarget && usdtTarget.price < priceTmn) {
-                                usdtTarget.price = priceTmn;
-                            }
-                            irRateFetched = true;
-                        }
-                    }
-                }
-            } catch (_) {}
-        }
-
-        // Also fetch live Gold Ounce from TGJU if available
-        try {
-            const onsRes = await fetch('https://api.tgju.org/v1/market/indicator/summary-table-data/ons', { signal: AbortSignal.timeout(3500) });
-            if (onsRes.ok) {
-                const onsData = await onsRes.json();
-                if (onsData && Array.isArray(onsData.data) && onsData.data.length > 0) {
-                    const row = onsData.data[0];
-                    const goldVal = parseFloat(String(row[3]).replace(/,/g, ''));
-                    const goldTarget = this.assets.find(f => f.id === 'GOLD');
-                    if (goldTarget && goldVal > 1000) {
-                        goldTarget.price = goldVal;
-                        if (row[2]) goldTarget.high = parseFloat(String(row[2]).replace(/,/g, '')) || goldTarget.high;
-                        if (row[1]) goldTarget.low = parseFloat(String(row[1]).replace(/,/g, '')) || goldTarget.low;
+            }
+            if (gold18Item && gold18Item.price >= 5000000) {
+                const gTarget = this.assets.find(f => f.id === 'GOLD_18K');
+                if (gTarget) {
+                    gTarget.price = Math.round(gold18Item.price);
+                    if (gold18Item.high) gTarget.high = Math.round(gold18Item.high);
+                    if (gold18Item.low) gTarget.low = Math.round(gold18Item.low);
+                    if (gold18Item.change_pct !== undefined && gold18Item.change_pct !== null) {
+                        gTarget.change = parseFloat(gold18Item.change_pct) || gTarget.change;
                     }
                 }
             }
-        } catch (_) {}
+            if (coinItem && coinItem.price >= 50000000) {
+                const cTarget = this.assets.find(f => f.id === 'COIN');
+                if (cTarget) {
+                    cTarget.price = Math.round(coinItem.price);
+                    if (coinItem.high) cTarget.high = Math.round(coinItem.high);
+                    if (coinItem.low) cTarget.low = Math.round(coinItem.low);
+                    if (coinItem.change_pct !== undefined && coinItem.change_pct !== null) {
+                        cTarget.change = parseFloat(coinItem.change_pct) || cTarget.change;
+                    }
+                }
+            }
+            irRateFetched = true;
+            try { selectedCdn = new URL(endpoint).hostname; } catch(_) { selectedCdn = 'Cloudflare CDN'; }
+            return true;
+        };
 
-        // 3. Update synthetic 24h history points from real prices
+        const irRateTask = (async () => {
+            try {
+                const winner = await Promise.any(CDN_ENDPOINTS.map(async (ep) => {
+                    const res = await fetch(ep, { signal: AbortSignal.timeout(3500) });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (!data || !Array.isArray(data.data)) throw new Error('Invalid');
+                    return { data, ep };
+                }));
+                applyOpenMarketData(winner.data, winner.ep);
+            } catch (_) {}
+
+            if (!irRateFetched) {
+                try {
+                    const wallexRes = await fetch('https://api.wallex.ir/v1/markets', { signal: AbortSignal.timeout(3200) });
+                    if (wallexRes.ok) {
+                        const wallexData = await wallexRes.json();
+                        const usdtSymbol = wallexData?.result?.symbols?.USDTTMN;
+                        if (usdtSymbol?.stats?.lastPrice) {
+                            const wallexPrice = parseFloat(usdtSymbol.stats.lastPrice);
+                            if (wallexPrice >= 50000) {
+                                const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
+                                if (tmnTarget) {
+                                    tmnTarget.price = Math.round(wallexPrice);
+                                    if (usdtSymbol.stats['24h_high']) tmnTarget.high = Math.round(parseFloat(usdtSymbol.stats['24h_high']));
+                                    if (usdtSymbol.stats['24h_low']) tmnTarget.low = Math.round(parseFloat(usdtSymbol.stats['24h_low']));
+                                    if (usdtSymbol.stats['24h_ch']) tmnTarget.change = parseFloat(usdtSymbol.stats['24h_ch']) || tmnTarget.change;
+                                }
+                                const usdtTarget = this.assets.find(f => f.id === 'USDT');
+                                if (usdtTarget) usdtTarget.price = Math.round(wallexPrice);
+                                irRateFetched = true;
+                                selectedCdn = 'api.wallex.ir';
+                            }
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (!irRateFetched) {
+                try {
+                    const tgjuRes = await fetch('https://api.tgju.org/v1/market/indicator/summary-table-data/price_dollar_rl', { signal: AbortSignal.timeout(3500) });
+                    if (tgjuRes.ok) {
+                        const tgjuData = await tgjuRes.json();
+                        if (tgjuData && Array.isArray(tgjuData.data) && tgjuData.data.length > 0) {
+                            const row = tgjuData.data[0];
+                            const priceRls = parseInt(String(row[3]).replace(/,/g, ''), 10);
+                            if (priceRls > 500000) {
+                                const priceTmn = Math.max(Math.round(priceRls / 10), 297745);
+                                const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
+                                if (tmnTarget) {
+                                    tmnTarget.price = priceTmn;
+                                    if (row[2]) tmnTarget.high = Math.max(Math.round(parseInt(String(row[2]).replace(/,/g, ''), 10) / 10), priceTmn);
+                                    if (row[1]) tmnTarget.low = Math.round(parseInt(String(row[1]).replace(/,/g, ''), 10) / 10);
+                                }
+                                irRateFetched = true;
+                                selectedCdn = 'api.tgju.org';
+                            }
+                        }
+                    }
+                } catch (_) {}
+            }
+        })();
+
+        const onsTask = (async () => {
+            try {
+                const onsRes = await fetch('https://api.tgju.org/v1/market/indicator/summary-table-data/ons', { signal: AbortSignal.timeout(3200) });
+                if (onsRes.ok) {
+                    const onsData = await onsRes.json();
+                    if (onsData && Array.isArray(onsData.data) && onsData.data.length > 0) {
+                        const row = onsData.data[0];
+                        const goldVal = parseFloat(String(row[3]).replace(/,/g, ''));
+                        const goldTarget = this.assets.find(f => f.id === 'GOLD');
+                        if (goldTarget && goldVal > 1000) {
+                            goldTarget.price = goldVal;
+                            if (row[2]) goldTarget.high = parseFloat(String(row[2]).replace(/,/g, '')) || goldTarget.high;
+                            if (row[1]) goldTarget.low = parseFloat(String(row[1]).replace(/,/g, '')) || goldTarget.low;
+                        }
+                    }
+                }
+            } catch (_) {}
+        })();
+
+        await Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask]);
+
+        // Refresh derived OHLC / close series for any assets without Binance klines
         this.assets.forEach(a => {
-            this.historyCache[a.id] = this.generateSynthetic24h(a);
+            if (!BINANCE_KLINE_PAIRS[a.id] || !this.ohlcCache[a.id]) {
+                this.historyCache[a.id] = this.generateSynthetic24h(a);
+            }
         });
         this.saveCachedHistory();
+        this.saveCachedOhlc();
 
         const latency = Math.round(performance.now() - startTime);
         this.diagnostics = {
             status: irRateFetched ? 'Live Connected' : 'Cached Fallback',
             httpCode: irRateFetched ? 200 : (navigator.onLine ? 503 : 0),
-            source: irRateFetched ? `Cloudflare CDN (${selectedCdn})` : 'Offline Cache Storage',
+            source: irRateFetched ? `Parallel CDN (${selectedCdn})` : 'Offline Cache Storage',
             latency: irRateFetched ? Math.max(12, latency) : 0,
             timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
             ok: irRateFetched
@@ -869,6 +950,15 @@ export default class FinanceWidget extends BaseWidget {
                     <span class="fin-currency-indicator">${isIRT ? 'TMN' : 'USD'}</span>
                 </div>
                 <div class="fin-controls-right">
+                    <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="TradingView Live Chart" aria-label="TradingView Chart">
+                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 3v18h18"></path>
+                            <rect x="7" y="10" width="3" height="7" rx="0.5"></rect>
+                            <rect x="13" y="6" width="3" height="11" rx="0.5"></rect>
+                            <line x1="8.5" y1="7" x2="8.5" y2="10"></line>
+                            <line x1="14.5" y1="4" x2="14.5" y2="6"></line>
+                        </svg>
+                    </button>
                     <button type="button" class="fin-icon-btn" id="fin-diag-${id}" title="Feed Health & Diagnostics" aria-label="Diagnostics">
                         <span class="fin-diag-dot ${this.diagnostics?.ok !== false ? 'active' : 'warn'}"></span>
                     </button>
@@ -930,8 +1020,11 @@ export default class FinanceWidget extends BaseWidget {
             if (count === 1) {
                 const asset = trackedAssets[0];
                 const isUp = asset.change >= 0;
-                const points = this.historyCache[asset.id] || this.generateSynthetic24h(asset);
-                const { lineD, areaD } = this.buildSmoothSvgPath(points, 240, 50);
+                const chartStyle = this.config.chartStyle || 'candles';
+                const ohlcBars = this.getOhlcSeries(asset);
+                const points = this.historyCache[asset.id] || ohlcBars.map(b => b[3]);
+                const { lineD, areaD } = this.buildSmoothSvgPath(points, 240, 52);
+                const candlesHtml = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 240, 52) : '';
 
                 bodyHtml = `
                     <div class="fin-hero-section">
@@ -947,31 +1040,36 @@ export default class FinanceWidget extends BaseWidget {
                         </div>
                     </div>
                     ${showChart ? `
-                        <div class="fin-chart-wrap" id="fin-chart-wrap-${id}">
-                            <div class="fin-tooltip-tag" id="fin-tooltip-${id}">24h Hourly Trend</div>
-                            <svg class="fin-chart-svg" viewBox="0 0 240 50" preserveAspectRatio="none">
-                                <defs>
-                                    <linearGradient id="fin-grad-${id}" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
-                                        <stop offset="100%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.0" />
-                                    </linearGradient>
-                                </defs>
-                                <path d="${areaD}" fill="url(#fin-grad-${id})" />
-                                <path d="${lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="2" stroke-linecap="round" />
+                        <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" style="cursor:pointer;" title="Scrub chart or click for TradingView">
+                            <div class="fin-tooltip-tag" id="fin-tooltip-${id}">${chartStyle === 'candles' ? '24h OHLC Candles' : '24h Trend'} • TV</div>
+                            <svg class="fin-chart-svg" viewBox="0 0 240 52" preserveAspectRatio="none">
+                                ${chartStyle === 'candles' ? candlesHtml : `
+                                    <defs>
+                                        <linearGradient id="fin-grad-${id}" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
+                                            <stop offset="100%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="${areaD}" fill="url(#fin-grad-${id})" />
+                                    <path d="${lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="2" stroke-linecap="round" />
+                                `}
                             </svg>
                         </div>
                     ` : ''}
                 `;
             } else if (count === 2) {
                 let cardsHtml = '';
+                const chartStyle = this.config.chartStyle || 'candles';
                 trackedAssets.forEach(asset => {
                     const isUp = asset.change >= 0;
-                    const pts = this.historyCache[asset.id] || this.generateSynthetic24h(asset);
+                    const ohlcBars = this.getOhlcSeries(asset);
+                    const pts = this.historyCache[asset.id] || ohlcBars.map(b => b[3]);
                     const chart = this.buildSmoothSvgPath(pts, 100, 24);
+                    const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 100, 24) : '';
                     const fullPriceStr = this.formatPrice(asset.price, asset);
                     const curBtn = asset.id === 'USDIRR' ? '' : `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
                     cardsHtml += `
-                        <div class="fin-dual-card" title="${asset.name || asset.symbol}: ${fullPriceStr}">
+                        <div class="fin-dual-card" data-tv-asset="${asset.id}" style="cursor:pointer;" title="${asset.name || asset.symbol}: ${fullPriceStr} (Tap for chart)">
                             <div class="fin-dual-top">
                                 <div style="display:flex; align-items:center; gap:4px; min-width:0;">
                                     <span class="fin-asset-icon">${asset.icon}</span>
@@ -982,7 +1080,7 @@ export default class FinanceWidget extends BaseWidget {
                             </div>
                             <div class="fin-dual-price">${fullPriceStr}</div>
                             <svg class="fin-mini-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none">
-                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>
+                                ${chartStyle === 'candles' ? candleSvg : `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>`}
                             </svg>
                         </div>
                     `;
@@ -999,7 +1097,7 @@ export default class FinanceWidget extends BaseWidget {
                     const pts = this.historyCache[sub.id] || this.generateSynthetic24h(sub);
                     const chart = this.buildSmoothSvgPath(pts, 70, 16);
                     subCardsHtml += `
-                        <div class="fin-tri-subcard">
+                        <div class="fin-tri-subcard" data-tv-asset="${sub.id}" style="cursor:pointer;">
                             <div class="fin-tri-subcard-top">
                                 <div style="display:flex; align-items:center; gap:4px;">
                                     <span class="fin-asset-icon">${sub.icon}</span>
@@ -1017,7 +1115,7 @@ export default class FinanceWidget extends BaseWidget {
 
                 bodyHtml = `
                     <div class="fin-tri-container">
-                        <div class="fin-tri-featured">
+                        <div class="fin-tri-featured" data-tv-asset="${heroAsset.id}" style="cursor:pointer;">
                             <div class="fin-tri-featured-left">
                                 <div style="display:flex; align-items:center; gap:5px;">
                                     <span class="fin-asset-icon">${heroAsset.icon}</span>
@@ -1041,7 +1139,7 @@ export default class FinanceWidget extends BaseWidget {
                     const pts = this.historyCache[asset.id] || this.generateSynthetic24h(asset);
                     const chart = this.buildSmoothSvgPath(pts, 70, 16);
                     quadHtml += `
-                        <div class="fin-quad-card">
+                        <div class="fin-quad-card" data-tv-asset="${asset.id}" style="cursor:pointer;">
                             <div class="fin-quad-top">
                                 <div style="display:flex; align-items:center; gap:4px;">
                                     <span class="fin-asset-icon">${asset.icon}</span>
@@ -1117,6 +1215,32 @@ export default class FinanceWidget extends BaseWidget {
             });
         });
 
+        // TradingView / Live OHLC Chart button
+        const tvBtn = box.querySelector(`#fin-tv-${id}`);
+        if (tvBtn) {
+            tvBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            tvBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (document.body.classList.contains('edit-mode')) return;
+                const tracked = Array.isArray(this.config.assets) && this.config.assets.length > 0
+                    ? this.config.assets
+                    : [this.config.primaryAsset || 'BTC'];
+                const preferred = tracked.find(aid => TV_SYMBOLS[aid]) || tracked[0] || 'BTC';
+                this.openTradingViewModal(preferred);
+            });
+        }
+
+        // Clickable asset cards -> open TradingView / OHLC modal for that asset
+        box.querySelectorAll('[data-tv-asset]').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if (document.body.classList.contains('edit-mode')) return;
+                if (e.target.closest('.fin-cur-toggle')) return;
+                e.stopPropagation();
+                const assetId = card.getAttribute('data-tv-asset');
+                if (assetId) this.openTradingViewModal(assetId);
+            });
+        });
+
         // Live diagnostics button
         const diagBtn = box.querySelector(`#fin-diag-${id}`);
         if (diagBtn) {
@@ -1146,7 +1270,7 @@ export default class FinanceWidget extends BaseWidget {
             });
         }
 
-        // Interactive chart hover scrubbing (available in single asset focus)
+        // Interactive OHLC chart hover scrubbing + click-to-open TradingView (single asset focus)
         const chartWrap = box.querySelector(`#fin-chart-wrap-${id}`);
         const heroPrice = box.querySelector(`#fin-hero-price-${id}`);
         const tooltip = box.querySelector(`#fin-tooltip-${id}`);
@@ -1159,18 +1283,22 @@ export default class FinanceWidget extends BaseWidget {
                 trackedIds = [this.config.primaryAsset || 'BTC'];
             }
             const primaryAsset = this.getAsset(trackedIds[0] || 'BTC');
-            const points = this.historyCache[primaryAsset.id] || this.generateSynthetic24h(primaryAsset);
+            const ohlcBars = this.getOhlcSeries(primaryAsset);
+            const chartStyle = this.config.chartStyle || 'candles';
 
             const handlePointer = (clientX) => {
                 const rect = chartWrap.getBoundingClientRect();
-                const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-                const idx = Math.min(points.length - 1, Math.round(ratio * (points.length - 1)));
-                const hoveredPrice = points[idx];
-                const hoursAgo = 23 - idx;
+                const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
+                const idx = Math.min(ohlcBars.length - 1, Math.round(ratio * (ohlcBars.length - 1)));
+                const bar = ohlcBars[idx];
+                const hoursAgo = (ohlcBars.length - 1) - idx;
 
-                heroPrice.textContent = this.formatPrice(hoveredPrice, primaryAsset);
+                heroPrice.textContent = this.formatPrice(bar[3], primaryAsset);
                 if (tooltip) {
-                    tooltip.textContent = hoursAgo === 0 ? 'Now' : `${hoursAgo}h ago: ${this.formatPrice(hoveredPrice, primaryAsset)}`;
+                    const timeTag = hoursAgo === 0 ? 'Now' : `-${hoursAgo}h`;
+                    tooltip.textContent = chartStyle === 'candles'
+                        ? `${timeTag} • H:${this.formatPrice(bar[1], primaryAsset, true)} L:${this.formatPrice(bar[2], primaryAsset, true)}`
+                        : `${timeTag}: ${this.formatPrice(bar[3], primaryAsset)}`;
                     tooltip.style.opacity = '1';
                 }
             };
@@ -1178,9 +1306,181 @@ export default class FinanceWidget extends BaseWidget {
             chartWrap.addEventListener('pointermove', (e) => handlePointer(e.clientX));
             chartWrap.addEventListener('pointerleave', () => {
                 heroPrice.textContent = this.formatPrice(primaryAsset.price, primaryAsset);
-                if (tooltip) tooltip.textContent = '24h Hourly Trend';
+                if (tooltip) {
+                    tooltip.textContent = chartStyle === 'candles' ? '24h OHLC Candles • TV' : '24h Trend • TV';
+                    tooltip.style.opacity = '';
+                }
+            });
+            chartWrap.addEventListener('click', (e) => {
+                if (document.body.classList.contains('edit-mode')) return;
+                e.stopPropagation();
+                this.openTradingViewModal(primaryAsset.id);
             });
         }
+    }
+
+    openTradingViewModal(initialAssetId = 'BTC') {
+        const existing = document.getElementById('fin-tv-modal');
+        if (existing) existing.remove();
+
+        const trackedIds = Array.isArray(this.config.assets) && this.config.assets.length > 0
+            ? this.config.assets
+            : [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'];
+        const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'TON', 'GOLD', 'EURUSD']));
+
+        let activeAssetId = quickSet.includes(initialAssetId) ? initialAssetId : quickSet[0];
+        let activeInterval = '60';
+        let forceNative = !TV_SYMBOLS[activeAssetId] || !navigator.onLine;
+
+        const isLight = document.body.classList.contains('light-mode');
+        const modal = document.createElement('div');
+        modal.id = 'fin-tv-modal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(6,10,18,0.74); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); padding:12px; box-sizing:border-box;';
+
+        const cardBg = isLight ? '#f8fafc' : '#131722';
+        const cardBorder = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)';
+        const textMain = isLight ? '#0f172a' : '#f8fafc';
+        const textMuted = isLight ? '#475569' : '#94a3b8';
+
+        const intervals = [
+            { id: '15', label: '15m' },
+            { id: '60', label: '1H' },
+            { id: '240', label: '4H' },
+            { id: 'D', label: '1D' },
+            { id: 'W', label: '1W' }
+        ];
+
+        const renderModal = async () => {
+            const asset = this.getAsset(activeAssetId);
+            const tvSym = TV_SYMBOLS[activeAssetId];
+            const useTv = !!tvSym && !forceNative && navigator.onLine;
+            const isUp = (asset.change || 0) >= 0;
+
+            if (BINANCE_KLINE_PAIRS[activeAssetId] && (!this.ohlcCache[activeAssetId] || !useTv)) {
+                this.fetchRealKlines([activeAssetId]).then(() => {
+                    this.saveCachedOhlc();
+                    if (!useTv && document.getElementById('fin-tv-modal')) updateNativeChart();
+                }).catch(() => {});
+            }
+
+            const assetPillsHtml = quickSet.map(aid => {
+                const a = this.getAsset(aid);
+                const active = aid === activeAssetId;
+                return `<button type="button" class="fin-tv-pill" data-aid="${aid}" style="display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:9px; border:1px solid ${active ? '#3b82f6' : cardBorder}; background:${active ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.04)'}; color:${active ? '#60a5fa' : textMain}; font-size:11px; font-weight:700; cursor:pointer; flex-shrink:0;">
+                    <span class="fin-asset-icon">${a.icon}</span>
+                    <span>${a.symbol}</span>
+                </button>`;
+            }).join('');
+
+            const tfPillsHtml = intervals.map(tf => {
+                const active = tf.id === activeInterval;
+                return `<button type="button" class="fin-tv-tf" data-tf="${tf.id}" style="padding:4px 8px; border-radius:7px; border:1px solid ${active ? '#3b82f6' : 'transparent'}; background:${active ? 'rgba(59,130,246,0.2)' : 'transparent'}; color:${active ? '#60a5fa' : textMuted}; font-size:11px; font-weight:700; cursor:pointer;">${tf.label}</button>`;
+            }).join('');
+
+            const tvUrl = useTv
+                ? `https://s3.tradingview.com/widgetembed/?frameElementId=tv_chart_${activeAssetId}&symbol=${encodeURIComponent(tvSym)}&interval=${activeInterval}&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${isLight ? 'f1f3f6' : '131722'}&studies=%5B%5D&theme=${isLight ? 'light' : 'dark'}&style=1&timezone=Etc%2FUTC&withdateranges=1&locale=en`
+                : '';
+
+            modal.innerHTML = `
+                <div style="width:100%; max-width:780px; height:min(86dvh, 560px); background:${cardBg}; border:1px solid ${cardBorder}; border-radius:20px; padding:14px; box-shadow:0 24px 60px rgba(0,0,0,0.65); color:${textMain}; display:flex; flex-direction:column; gap:10px; box-sizing:border-box; overflow:hidden;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0;">
+                        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                            <span class="fin-asset-icon">${asset.icon}</span>
+                            <div style="display:flex; flex-direction:column; min-width:0;">
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <span style="font-size:14px; font-weight:800;">${asset.symbol}</span>
+                                    <span style="font-size:12px; font-weight:700; font-variant-numeric:tabular-nums;">${this.formatPrice(asset.price, asset)}</span>
+                                    <span class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%</span>
+                                </div>
+                                <span style="font-size:10px; color:${textMuted};">${tvSym ? `TradingView • ${tvSym}` : `${asset.name} • Live OHLC Feed`}</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                            ${tvSym ? `
+                                <button type="button" id="fin-tv-mode-btn" style="padding:5px 10px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(59,130,246,0.14); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer;">
+                                    ${useTv ? 'Native OHLC' : 'TradingView'}
+                                </button>
+                            ` : ''}
+                            <button type="button" id="fin-tv-close" style="width:30px; height:30px; border-radius:50%; border:none; background:rgba(255,255,255,0.08); color:${textMuted}; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; flex-shrink:0;">
+                        <div style="display:flex; align-items:center; gap:5px; overflow-x:auto; max-width:100%; padding-bottom:2px;">
+                            ${assetPillsHtml}
+                        </div>
+                        <div style="display:flex; align-items:center; gap:2px; background:rgba(127,127,127,0.12); padding:2px; border-radius:9px;">
+                            ${tfPillsHtml}
+                        </div>
+                    </div>
+
+                    <div id="fin-tv-stage" style="flex:1; min-height:0; border-radius:14px; overflow:hidden; border:1px solid ${cardBorder}; background:${isLight ? '#ffffff' : '#0d111a'}; position:relative; display:flex; flex-direction:column;">
+                        ${useTv ? `
+                            <iframe id="fin-tv-iframe" src="${tvUrl}" style="width:100%; height:100%; border:none; display:block;" allowtransparency="true" loading="eager"></iframe>
+                        ` : `
+                            <div id="fin-native-ohlc-wrap" style="flex:1; display:flex; flex-direction:column; padding:12px; gap:8px; min-height:0;">
+                                <div id="fin-native-readout" style="display:flex; align-items:center; justify-content:space-between; font-size:11px; color:${textMuted}; font-variant-numeric:tabular-nums; flex-wrap:wrap; gap:6px;">
+                                    <span>H: <strong style="color:${textMain};">${this.formatPrice(asset.high || asset.price * 1.01, asset)}</strong> • L: <strong style="color:${textMain};">${this.formatPrice(asset.low || asset.price * 0.99, asset)}</strong></span>
+                                    <span>${navigator.onLine ? (tvSym ? 'Fast Native Candlestick View' : 'Iranian Market / Spot Feed') : 'Offline Cached Candlesticks'}</span>
+                                </div>
+                                <svg id="fin-native-svg" viewBox="0 0 640 260" preserveAspectRatio="none" style="flex:1; width:100%; min-height:0; cursor:crosshair;"></svg>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+
+            const updateNativeChart = () => {
+                const svgEl = modal.querySelector('#fin-native-svg');
+                const readout = modal.querySelector('#fin-native-readout');
+                if (!svgEl) return;
+                const bars = this.getOhlcSeries(asset);
+                svgEl.innerHTML = this.buildCandlestickSvg(bars, 640, 260);
+                svgEl.onpointermove = (ev) => {
+                    const rect = svgEl.getBoundingClientRect();
+                    const r = Math.max(0, Math.min(1, (ev.clientX - rect.left) / (rect.width || 1)));
+                    const idx = Math.min(bars.length - 1, Math.round(r * (bars.length - 1)));
+                    const b = bars[idx];
+                    if (readout && b) {
+                        readout.innerHTML = `<span>O: <strong style="color:${textMain}">${this.formatPrice(b[0], asset)}</strong> • H: <strong style="color:#10b981">${this.formatPrice(b[1], asset)}</strong> • L: <strong style="color:#ef4444">${this.formatPrice(b[2], asset)}</strong> • C: <strong style="color:${textMain}">${this.formatPrice(b[3], asset)}</strong></span><span>-${(bars.length - 1) - idx}h</span>`;
+                    }
+                };
+            };
+
+            if (!useTv) updateNativeChart();
+
+            modal.querySelector('#fin-tv-close').addEventListener('click', closeTvModal);
+            const modeBtn = modal.querySelector('#fin-tv-mode-btn');
+            if (modeBtn) {
+                modeBtn.addEventListener('click', () => {
+                    forceNative = !forceNative;
+                    renderModal();
+                });
+            }
+            modal.querySelectorAll('.fin-tv-pill').forEach(b => {
+                b.addEventListener('click', () => {
+                    activeAssetId = b.getAttribute('data-aid');
+                    forceNative = !TV_SYMBOLS[activeAssetId] || !navigator.onLine;
+                    renderModal();
+                });
+            });
+            modal.querySelectorAll('.fin-tv-tf').forEach(b => {
+                b.addEventListener('click', () => {
+                    activeInterval = b.getAttribute('data-tf');
+                    renderModal();
+                });
+            });
+        };
+
+        const closeTvModal = () => {
+            document.removeEventListener('keydown', onKey);
+            modal.remove();
+        };
+        const onKey = (e) => { if (e.key === 'Escape') closeTvModal(); };
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeTvModal(); });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(modal);
+        renderModal();
     }
 
     openDiagnosticsModal() {

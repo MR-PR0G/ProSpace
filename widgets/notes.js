@@ -132,6 +132,8 @@ export default class NotesWidget extends BaseWidget {
             defaultConfig: {
                 notes: [{ id: '1', title: 'Note 1', content: '' }],
                 activeNoteIndex: 0,
+                fontSize: 'normal',
+                showMeta: true,
                 bg: '#ffffff'
             }
         };
@@ -168,6 +170,9 @@ export default class NotesWidget extends BaseWidget {
         const showDel = notes.length > 1;
         const contentStr = activeNote.content || '';
         const wordCount = contentStr.trim() ? contentStr.trim().split(/\s+/).length : 0;
+        const fontSizeMap = { compact: '11.5px', normal: '12.5px', large: '14px' };
+        const fontPx = fontSizeMap[this.config.fontSize] || '12.5px';
+        const showMeta = this.config.showMeta !== false;
 
         return `
             <div class="notes-w-container" id="notes-container-${id}">
@@ -188,8 +193,8 @@ export default class NotesWidget extends BaseWidget {
                     ` : ''}
                 </div>
                 <div class="notes-w-body-box">
-                    <textarea class="notes-w-textarea" placeholder="Type notes here..." id="notes-text-${id}" dir="auto">${contentStr}</textarea>
-                    <div class="notes-meta-bar" id="notes-meta-${id}">${wordCount}w • ${contentStr.length}c</div>
+                    <textarea class="notes-w-textarea" placeholder="Type notes here..." id="notes-text-${id}" dir="auto" style="font-size: ${fontPx};">${contentStr}</textarea>
+                    ${showMeta ? `<div class="notes-meta-bar" id="notes-meta-${id}">${wordCount}w • ${contentStr.length}c</div>` : ''}
                 </div>
             </div>
         `;

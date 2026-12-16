@@ -99,12 +99,11 @@ const POMODORO_STYLES_CSS = `
     }
     .pomo-m3-overlay {
         position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(18, 18, 22, 0.94);
-        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        background: rgba(18, 20, 26, 0.96);
         border-radius: inherit; z-index: 100;
         display: none; flex-direction: column; justify-content: space-between;
         padding: 8px 10px; box-sizing: border-box;
-        animation: pomoFadeIn 0.18s ease-out;
+        animation: pomoFadeIn 0.16s ease-out;
     }
     body.light-mode .pomo-m3-overlay {
         background: rgba(248, 250, 252, 0.96);
@@ -191,13 +190,14 @@ export default class PomodoroWidget extends BaseWidget {
             version: '1.5.0',
             downloads: '7.4k',
             description: 'Minimalist Material 3 focus session timer with tap-to-set duration modal and chime notifications.',
-            defaultConfig: { targetMinutes: 25, timeLeft: 1500, isRunning: false, bg: '#ffffff' }
+            defaultConfig: { label: 'Focus', targetMinutes: 25, soundEnabled: true, timeLeft: 1500, isRunning: false, bg: '#ffffff' }
         };
     }
 
     render() {
         const id = this.config.id;
         const targetMin = this.config.targetMinutes || 25;
+        const label = this.config.label || 'Focus';
         const totalSec = this.config.timeLeft !== undefined ? this.config.timeLeft : (targetMin * 60);
         const m = Math.floor(totalSec / 60);
         const s = totalSec % 60;
@@ -213,7 +213,7 @@ export default class PomodoroWidget extends BaseWidget {
                 <div class="pomo-m3-header">
                     <div class="pomo-m3-badge">
                         <span class="pomo-m3-dot" style="background: ${isRunning ? '#ef4444' : '#38bdf8'}; box-shadow: 0 0 6px ${isRunning ? '#ef4444' : '#38bdf8'};"></span>
-                        <span class="pomo-m3-label">${isRunning ? 'Focusing' : 'Focus'}</span>
+                        <span class="pomo-m3-label">${isRunning ? 'Focusing' : label}</span>
                     </div>
                     <span class="pomo-m3-target-tag" id="pomo-tag-${id}">${targetMin}m goal</span>
                 </div>
@@ -321,7 +321,8 @@ export default class PomodoroWidget extends BaseWidget {
             } else {
                 this.config.isRunning = false;
                 if (this._interval) clearInterval(this._interval);
-                playChimeAlert();
+                if (this.config.soundEnabled !== false) playChimeAlert();
+                if (window.showToast) window.showToast(`${this.config.label || 'Focus'} session complete!`);
                 if (navigator.vibrate) navigator.vibrate([150, 100, 150]);
                 if (toggleBtn) {
                     toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';

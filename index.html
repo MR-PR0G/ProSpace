@@ -16,9 +16,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.7" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.7">
-    <link rel="stylesheet" href="css/style.css?v=0.7.7">
+    <link rel="preload" href="css/style.css?v=0.7.8" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.8">
+    <link rel="stylesheet" href="css/style.css?v=0.7.8">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -48,7 +48,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.7').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.8').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -376,304 +376,437 @@
         </div>
     </div>
 
-    <div id="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center;">
-        <div id="edit-modal" style="background: var(--modal-bg); padding: 24px; border-radius: 16px; width: 340px; border: 1px solid var(--panel-border); display: flex; flex-direction: column; gap: 16px; color: var(--text-primary);">
-            <h3 style="margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 700;" id="modal-header-title">Configure Widget</h3>
-            <input type="hidden" id="edit-w-id">
-            
-            <div class="modal-field id-shortcut-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Title</label>
-                <input type="text" class="modal-input" id="edit-w-title" dir="auto">
-            </div>
-            
-            <div class="modal-field id-shortcut-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">URL</label>
-                <input type="text" class="modal-input" id="edit-w-url">
-            </div>
-
-            <div class="modal-field id-shortcut-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Icon URL (Image / Web Icon)</label>
-                <input type="url" class="modal-input" id="edit-w-icon-url" placeholder="https://example.com/logo.png or leave empty">
-            </div>
-            
-            <div class="modal-field id-shortcut-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Custom Letter / Text Icon</label>
-                <input type="text" class="modal-input" id="edit-w-icon" placeholder="Letter/Symbol (leave empty for auto favicon)">
-            </div>
-
-            <div class="modal-field id-shortcut-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Icon Shape</label>
-                <div class="shape-options" style="display: flex; gap: 8px;">
-                    <button class="shape-btn" data-shape="4px" style="flex:1; padding:8px 0; background:var(--panel-border); border:2px solid transparent; border-radius:8px; cursor:pointer;"><div style="width:20px;height:20px;border:2px solid var(--text-primary);border-radius:2px;margin:auto;"></div></button>
-                    <button class="shape-btn" data-shape="20px" style="flex:1; padding:8px 0; background:var(--panel-border); border:2px solid transparent; border-radius:8px; cursor:pointer;"><div style="width:20px;height:20px;border:2px solid var(--text-primary);border-radius:8px;margin:auto;"></div></button>
-                    <button class="shape-btn" data-shape="50%" style="flex:1; padding:8px 0; background:var(--panel-border); border:2px solid transparent; border-radius:8px; cursor:pointer;"><div style="width:20px;height:20px;border:2px solid var(--text-primary);border-radius:50%;margin:auto;"></div></button>
-                </div>
-            </div>
-
-            <div class="modal-field id-folder-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Folder Name</label>
-                <input type="text" class="modal-input" id="edit-folder-title" dir="auto">
-            </div>
-
-            <div class="modal-field id-search-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Search Engine</label>
-                <select class="modal-input" id="edit-search-engine">
-                    <option value="google">Google</option>
-                    <option value="bing">Bing</option>
-                    <option value="duckduckgo">DuckDuckGo</option>
-                    <option value="brave">Brave</option>
-                    <option value="yandex">Yandex</option>
-                    <option value="ecosia">Ecosia</option>
-                </select>
-            </div>
-            <div class="modal-field id-search-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Placeholder</label>
-                <input type="text" class="modal-input" id="edit-search-placeholder" dir="auto">
-            </div>
-            <div class="modal-field id-search-only" style="display: flex; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Bar Aesthetic Layout & Theme</label>
-                <div class="search-shape-options" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;">
-                    <button type="button" class="search-shape-btn" data-shape="pill" title="Rounded Capsule Pill (Default)">
-                        <span style="display:block; width:26px; height:13px; border:1.5px solid var(--text-primary); border-radius:10px; margin:auto;"></span>
-                        <span style="font-size:10px; color:var(--text-secondary); margin-top:4px; display:block;">Pill</span>
-                    </button>
-                    <button type="button" class="search-shape-btn" data-shape="spotlight" title="Cyber Glow & Neon">
-                        <span style="display:block; width:26px; height:13px; border:1.5px solid #38bdf8; box-shadow:0 0 6px rgba(56,189,248,0.7); border-radius:5px; margin:auto;"></span>
-                        <span style="font-size:10px; color:#38bdf8; margin-top:4px; display:block; font-weight:600;">Cyber</span>
-                    </button>
-                    <button type="button" class="search-shape-btn" data-shape="minimal" title="Clean Floating Zen">
-                        <span style="display:block; width:26px; height:13px; border:1px solid rgba(255,255,255,0.3); border-radius:4px; margin:auto;"></span>
-                        <span style="font-size:10px; color:var(--text-secondary); margin-top:4px; display:block;">Minimal</span>
-                    </button>
-                    <button type="button" class="search-shape-btn" data-shape="prism" title="Liquid Chromatic Squircle">
-                        <span style="display:block; width:26px; height:13px; border:1.5px solid #a855f7; box-shadow:0 0 6px rgba(168,85,247,0.7); border-radius:7px; margin:auto;"></span>
-                        <span style="font-size:10px; color:#c084fc; margin-top:4px; display:block; font-weight:600;">Liquid</span>
-                    </button>
-                </div>
-            </div>
-            <div class="modal-field id-search-only" style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Live Suggestions & History</label>
-                <label class="glass-toggle-switch">
-                    <input type="checkbox" id="edit-search-suggestions" checked>
-                    <span class="toggle-slider"></span>
-                </label>
-            </div>
-
-            <!-- Clock Widget Customization Options -->
-            <div class="modal-field id-clock-only" style="display: none; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Calendar System & Date</label>
-                <select class="modal-input" id="edit-clock-calendar">
-                    <option value="gregorian">Gregorian (میلادی)</option>
-                    <option value="jalali">Solar Hijri / Shamsi (خورشیدی شمسی)</option>
-                    <option value="islamic">Lunar Hijri (هجری قمری)</option>
-                    <option value="none">Hide Date (مخفی کردن تاریخ)</option>
-                </select>
-            </div>
-            <div class="modal-field id-clock-only" style="display: none; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Time Zone / منطقه زمانی</label>
-                <select class="modal-input" id="edit-clock-timezone">
-                    <option value="local">Local Device Time (زمان محلی دستگاه)</option>
-                    <option value="Asia/Tehran">Tehran, Iran (تهران +03:30)</option>
-                    <option value="UTC">UTC / GMT (جهانی)</option>
-                    <option value="Europe/London">London (لندن)</option>
-                    <option value="America/New_York">New York (نیویورک)</option>
-                    <option value="Asia/Tokyo">Tokyo (توکیو)</option>
-                    <option value="Asia/Dubai">Dubai (دبی)</option>
-                </select>
-            </div>
-            <div class="modal-field id-clock-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px;">24-Hour Format</label>
-                <label class="glass-toggle-switch">
-                    <input type="checkbox" id="edit-clock-24h" checked>
-                    <span class="toggle-slider"></span>
-                </label>
-            </div>
-            <div class="modal-field id-clock-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px;">Show Seconds</label>
-                <label class="glass-toggle-switch">
-                    <input type="checkbox" id="edit-clock-seconds">
-                    <span class="toggle-slider"></span>
-                </label>
-            </div>
-
-            <!-- Finance / Markets Widget Configuration Options -->
-            <div class="modal-field id-finance-only" style="display: none; flex-direction: column; gap: 8px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                    <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Tracked Assets (Max 4)</label>
-                    <span id="finance-asset-count" style="font-size: 11px; color: #60a5fa; font-weight: 600;">2 / 4</span>
-                </div>
-                
-                <div id="finance-asset-chips" class="finance-asset-chips-container"></div>
-                <input type="hidden" id="edit-finance-assets" value='["USDIRR","GOLD"]'>
-
-                <div id="finance-add-row" style="display: flex; gap: 8px; align-items: center; width: 100%; margin-top: 2px;">
-                    <select class="modal-input" id="edit-finance-add-select" style="flex: 1; height: 36px;">
-                        <option value="USDIRR">US Dollar (USD) - 💵</option>
-                        <option value="GOLD">Gold Ounce (GOLD) - 🟡</option>
-                        <option value="BTC">Bitcoin (BTC) - ₿</option>
-                        <option value="ETH">Ethereum (ETH) - Ξ</option>
-                        <option value="SOL">Solana (SOL) - ◎</option>
-                        <option value="TON">Toncoin (TON) - 💎</option>
-                        <option value="OIL">Brent Crude (OIL) - 🛢️</option>
-                        <option value="SILVER">Silver (SILVER) - ⚪</option>
-                        <option value="EURUSD">Euro / Dollar (EUR) - 💶</option>
-                        <option value="GBPUSD">British Pound (GBP) - 💷</option>
-                    </select>
-                    <button type="button" id="edit-finance-add-btn" class="finance-add-btn" title="Add Asset">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                        <span>Add</span>
-                    </button>
-                </div>
-            </div>
-            <div class="modal-field id-finance-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Show 24h Hourly Chart</label>
-                <label class="glass-toggle-switch">
-                    <input type="checkbox" id="edit-finance-chart" checked>
-                    <span class="toggle-slider"></span>
-                </label>
-            </div>
-            <div class="modal-field id-finance-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Base Currency</label>
-                <select class="modal-input" id="edit-finance-currency" style="width: 140px; height: 34px;">
-                    <option value="IRT">Toman (TMN)</option>
-                    <option value="USD">USD ($)</option>
-                </select>
-            </div>
-
-            <!-- Daily Wisdom (Quote) Widget Configuration Options -->
-            <div class="modal-field id-quote-only" style="display: none; flex-direction: column; gap: 8px;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Wisdom Category</label>
-                <select class="modal-input" id="edit-quote-category" style="width: 100%; height: 36px;">
-                    <option value="all">All Topics (همه‌ موضوعات)</option>
-                    <option value="science">Science & Knowledge (علم و دانش)</option>
-                    <option value="history">History & Wisdom (تاریخ و عبرت)</option>
-                    <option value="philosophy">Philosophy & Life (فلسفه و زندگی)</option>
-                </select>
-            </div>
-            <div class="modal-field id-quote-only" style="display: none; flex-direction: column; gap: 8px;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Language Preference</label>
-                <select class="modal-input" id="edit-quote-lang" style="width: 100%; height: 36px;">
-                    <option value="all">Bilingual (هر دو زبان)</option>
-                    <option value="fa">Persian Only (فقط فارسی)</option>
-                    <option value="en">English Only (Only English)</option>
-                </select>
-            </div>
-            <div class="modal-field id-quote-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Card Accent Color</label>
-                <select class="modal-input" id="edit-quote-theme" style="width: 140px; height: 34px;">
-                    <option value="default">Default Cyan</option>
-                    <option value="amber">Warm Amber</option>
-                    <option value="emerald">Emerald</option>
-                    <option value="violet">Violet</option>
-                </select>
-            </div>
-
-            <!-- Live Weather Widget Configuration Options -->
-            <div class="modal-field id-weather-only" style="display: none; flex-direction: column; gap: 8px; position: relative;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Worldwide Location Search</label>
-                <div style="position: relative; width: 100%;">
-                    <input type="text" id="edit-weather-city-search" class="modal-input" placeholder="Search any city worldwide (e.g. Tehran, London, Tokyo)..." autocomplete="off" style="width: 100%; padding-right: 32px;">
-                    <div id="edit-weather-search-spinner" style="position: absolute; right: 10px; top: 9px; display: none; opacity: 0.7;">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" class="spinning"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+    <div id="modal-overlay" style="display: none; position: fixed; inset: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.62); z-index: 10000; align-items: center; justify-content: center;">
+        <div id="edit-modal">
+            <div class="cfg-modal-header">
+                <div class="cfg-modal-head-left">
+                    <div class="cfg-modal-icon-badge" id="modal-widget-icon">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    </div>
+                    <div class="cfg-modal-titles">
+                        <h3 class="cfg-modal-title" id="modal-header-title">Configure Widget</h3>
+                        <span class="cfg-modal-sub" id="modal-widget-subtitle">Customize settings &amp; appearance</span>
                     </div>
                 </div>
-                <div id="edit-weather-city-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--panel-bg); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); border: 1px solid var(--panel-border); border-radius: 12px; max-height: 180px; overflow-y: auto; z-index: 1000; box-shadow: 0 12px 32px rgba(0,0,0,0.36); padding: 4px;">
-                </div>
-                <div id="edit-weather-selected-badge" style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-secondary); padding: 6px 10px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid var(--panel-border);">
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                        <span id="edit-weather-city-label" style="font-weight: 500; color: var(--text-primary);">Tehran, Iran</span>
+                <button type="button" class="cfg-modal-close-x" id="modal-close-x" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="cfg-modal-body">
+                <input type="hidden" id="edit-w-id">
+
+                <!-- Shortcut Options -->
+                <div class="cfg-section-card id-shortcut-only" style="display: none;">
+                    <span class="cfg-section-heading">Shortcut Details</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Title</label>
+                        <input type="text" class="modal-input" id="edit-w-title" dir="auto">
                     </div>
-                    <span id="edit-weather-coords-label" style="font-size: 10.5px; opacity: 0.6; font-family: monospace;">35.69°N, 51.39°E</span>
-                </div>
-                <input type="hidden" id="edit-weather-city" value="Tehran">
-                <input type="hidden" id="edit-weather-country" value="Iran">
-                <input type="hidden" id="edit-weather-country-code" value="IR">
-                <input type="hidden" id="edit-weather-lat" value="35.6892">
-                <input type="hidden" id="edit-weather-lon" value="51.3890">
-            </div>
-            <div class="modal-field id-weather-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Temperature Unit</label>
-                <select class="modal-input" id="edit-weather-unit" style="width: 140px; height: 34px;">
-                    <option value="C">Celsius (°C)</option>
-                    <option value="F">Fahrenheit (°F)</option>
-                </select>
-            </div>
-            <div class="modal-field id-weather-only" style="display: none; align-items: center; justify-content: space-between; padding: 4px 0;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Show 7-Day Forecast</label>
-                <label class="glass-toggle-switch">
-                    <input type="checkbox" id="edit-weather-forecast" checked>
-                    <span class="toggle-slider"></span>
-                </label>
-            </div>
-
-            <!-- Live News Widget Configuration Options -->
-            <div class="modal-field id-news-only" style="display: none; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">News Language</label>
-                <select class="modal-input" id="edit-news-lang" style="width: 100%; height: 36px;">
-                    <option value="en">English (Global)</option>
-                    <option value="fa">فارسی (Persian / Iran)</option>
-                </select>
-            </div>
-            <div class="modal-field id-news-only" style="display: none; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Region / Category</label>
-                <select class="modal-input" id="edit-news-region" style="width: 100%; height: 36px;">
-                    <option value="World">World (جهان)</option>
-                    <option value="US">United States</option>
-                    <option value="Technology">Technology (فناوری)</option>
-                    <option value="Business">Business (اقتصاد)</option>
-                    <option value="Science">Science (علم)</option>
-                    <option value="Sports">Sports (ورزش)</option>
-                </select>
-            </div>
-            <div class="modal-field id-news-only" style="display: none; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Custom Topic / Country Search (Optional)</label>
-                <input type="text" class="modal-input" id="edit-news-query" dir="auto" placeholder="e.g. Iran, AI, Germany, اقتصاد...">
-            </div>
-
-            <!-- Calendar & Events Widget Configuration Options -->
-            <div class="modal-field id-calendar-only" style="display: none; flex-direction: column; gap: 6px;">
-                <label style="color: var(--text-secondary); font-size: 12px; font-weight: 600;">Calendar System</label>
-                <select class="modal-input" id="edit-calendar-type" style="width: 100%; height: 36px;">
-                    <option value="gregorian">Gregorian (میلادی)</option>
-                    <option value="jalali">Solar Hijri / Shamsi (هجری شمسی)</option>
-                </select>
-            </div>
-
-            <div style="width: 100%; height: 1px; background: var(--panel-border); margin: 4px 0;"></div>
-
-            <!-- Compact 1-line Color Configuration Row -->
-            <div style="display: flex; gap: 12px; width: 100%; box-sizing: border-box; align-items: flex-start;">
-                <div class="id-shortcut-only" style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
-                    <label style="color: var(--text-secondary); font-size: 12px;">Icon Color</label>
-                    <div class="color-swatch-container">
-                        <div class="color-swatch-btn" data-target="iconBg" data-color="transparent" style="background:#333; color:white; display:flex; align-items:center; justify-content:center;" title="Transparent">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><line x1="5.7" y1="5.7" x2="18.3" y2="18.3"></line></svg>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">URL</label>
+                        <input type="text" class="modal-input" id="edit-w-url">
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Icon URL (Image / Web Icon)</label>
+                        <input type="url" class="modal-input" id="edit-w-icon-url" placeholder="https://example.com/logo.png or leave empty">
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Custom Letter / Text Icon</label>
+                        <input type="text" class="modal-input" id="edit-w-icon" placeholder="Letter/Symbol (leave empty for auto favicon)">
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Icon Shape</label>
+                        <div class="shape-options" style="display: flex; gap: 8px;">
+                            <button type="button" class="shape-btn" data-shape="4px" style="flex:1; padding:8px 0; background:var(--panel-border); border:2px solid transparent; border-radius:8px; cursor:pointer;"><div style="width:20px;height:20px;border:2px solid var(--text-primary);border-radius:2px;margin:auto;"></div></button>
+                            <button type="button" class="shape-btn" data-shape="20px" style="flex:1; padding:8px 0; background:var(--panel-border); border:2px solid transparent; border-radius:8px; cursor:pointer;"><div style="width:20px;height:20px;border:2px solid var(--text-primary);border-radius:8px;margin:auto;"></div></button>
+                            <button type="button" class="shape-btn" data-shape="50%" style="flex:1; padding:8px 0; background:var(--panel-border); border:2px solid transparent; border-radius:8px; cursor:pointer;"><div style="width:20px;height:20px;border:2px solid var(--text-primary);border-radius:50%;margin:auto;"></div></button>
                         </div>
-                        <div class="color-swatch-btn" data-target="iconBg" data-color="#ffffff" style="background:#ffffff;"></div>
-                        <div class="color-swatch-btn" data-target="iconBg" data-color="#3b82f6" style="background:#3b82f6;"></div>
-                        <div class="color-picker-wrapper" data-target="iconBg" title="Custom Icon Color"><input type="color"></div>
                     </div>
                 </div>
 
-                <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
-                    <label style="color: var(--text-secondary); font-size: 12px;">Card Color</label>
-                    <div class="color-swatch-container">
-                        <div class="color-swatch-btn" data-target="widgetBg" data-color="#ffffff" style="background:#ffffff;"></div>
-                        <div class="color-swatch-btn" data-target="widgetBg" data-color="#1e1e2e" style="background:#1e1e2e;"></div>
-                        <div class="color-swatch-btn" data-target="widgetBg" data-color="#3b82f6" style="background:#3b82f6;"></div>
-                        <div class="color-picker-wrapper" data-target="widgetBg" title="Custom Card Color"><input type="color"></div>
+                <!-- Folder Options -->
+                <div class="cfg-section-card id-folder-only" style="display: none;">
+                    <span class="cfg-section-heading">Folder Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Folder Name</label>
+                        <input type="text" class="modal-input" id="edit-folder-title" dir="auto">
+                    </div>
+                </div>
+
+                <!-- Search Bar Options -->
+                <div class="cfg-section-card id-search-only" style="display: none;">
+                    <span class="cfg-section-heading">Search Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Search Engine</label>
+                        <select class="modal-input" id="edit-search-engine">
+                            <option value="google">Google</option>
+                            <option value="bing">Bing</option>
+                            <option value="duckduckgo">DuckDuckGo</option>
+                            <option value="brave">Brave</option>
+                            <option value="yandex">Yandex</option>
+                            <option value="ecosia">Ecosia</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Placeholder</label>
+                        <input type="text" class="modal-input" id="edit-search-placeholder" dir="auto">
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Bar Aesthetic Layout &amp; Theme</label>
+                        <div class="search-shape-options" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;">
+                            <button type="button" class="search-shape-btn" data-shape="pill" title="Rounded Capsule Pill (Default)">
+                                <span style="display:block; width:26px; height:13px; border:1.5px solid var(--text-primary); border-radius:10px; margin:auto;"></span>
+                                <span style="font-size:10px; color:var(--text-secondary); margin-top:4px; display:block;">Pill</span>
+                            </button>
+                            <button type="button" class="search-shape-btn" data-shape="spotlight" title="Cyber Glow & Neon">
+                                <span style="display:block; width:26px; height:13px; border:1.5px solid #38bdf8; box-shadow:0 0 6px rgba(56,189,248,0.7); border-radius:5px; margin:auto;"></span>
+                                <span style="font-size:10px; color:#38bdf8; margin-top:4px; display:block; font-weight:600;">Cyber</span>
+                            </button>
+                            <button type="button" class="search-shape-btn" data-shape="minimal" title="Clean Floating Zen">
+                                <span style="display:block; width:26px; height:13px; border:1px solid rgba(255,255,255,0.3); border-radius:4px; margin:auto;"></span>
+                                <span style="font-size:10px; color:var(--text-secondary); margin-top:4px; display:block;">Minimal</span>
+                            </button>
+                            <button type="button" class="search-shape-btn" data-shape="prism" title="Liquid Chromatic Squircle">
+                                <span style="display:block; width:26px; height:13px; border:1.5px solid #a855f7; box-shadow:0 0 6px rgba(168,85,247,0.7); border-radius:7px; margin:auto;"></span>
+                                <span style="font-size:10px; color:#c084fc; margin-top:4px; display:block; font-weight:600;">Liquid</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Live Suggestions &amp; History</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-search-suggestions" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Open Results in New Tab</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-search-newtab" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Clock Options -->
+                <div class="cfg-section-card id-clock-only" style="display: none;">
+                    <span class="cfg-section-heading">Clock &amp; Date Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Calendar System &amp; Date</label>
+                        <select class="modal-input" id="edit-clock-calendar">
+                            <option value="gregorian">Gregorian (میلادی)</option>
+                            <option value="jalali">Solar Hijri / Shamsi (خورشیدی شمسی)</option>
+                            <option value="islamic">Lunar Hijri (هجری قمری)</option>
+                            <option value="none">Hide Date (مخفی کردن تاریخ)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Time Zone / منطقه زمانی</label>
+                        <select class="modal-input" id="edit-clock-timezone">
+                            <option value="local">Local Device Time (زمان محلی دستگاه)</option>
+                            <option value="Asia/Tehran">Tehran, Iran (تهران +03:30)</option>
+                            <option value="UTC">UTC / GMT (جهانی)</option>
+                            <option value="Europe/London">London (لندن)</option>
+                            <option value="America/New_York">New York (نیویورک)</option>
+                            <option value="Asia/Tokyo">Tokyo (توکیو)</option>
+                            <option value="Asia/Dubai">Dubai (دبی)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">24-Hour Format</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-clock-24h" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Show Seconds</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-clock-seconds">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Finance / Markets Options -->
+                <div class="cfg-section-card id-finance-only" style="display: none;">
+                    <span class="cfg-section-heading">Markets &amp; TradingView</span>
+                    <div class="modal-field cfg-field-col">
+                        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                            <label class="cfg-field-label">Tracked Assets (Max 4)</label>
+                            <span id="finance-asset-count" style="font-size: 11px; color: #60a5fa; font-weight: 700;">2 / 4</span>
+                        </div>
+                        <div id="finance-asset-chips" class="finance-asset-chips-container"></div>
+                        <input type="hidden" id="edit-finance-assets" value='["USDIRR","GOLD"]'>
+                        <div id="finance-add-row" style="display: flex; gap: 8px; align-items: center; width: 100%; margin-top: 2px;">
+                            <select class="modal-input" id="edit-finance-add-select" style="flex: 1; height: 36px;">
+                                <option value="USDIRR">US Dollar (USD TMN)</option>
+                                <option value="USDT">Tether (USDT TMN)</option>
+                                <option value="GOLD_18K">Gold 18K (Gram TMN)</option>
+                                <option value="COIN">Emami Gold Coin (TMN)</option>
+                                <option value="GOLD">Gold Ounce (XAU/USD)</option>
+                                <option value="BTC">Bitcoin (BTC)</option>
+                                <option value="ETH">Ethereum (ETH)</option>
+                                <option value="SOL">Solana (SOL)</option>
+                                <option value="TON">Toncoin (TON)</option>
+                                <option value="OIL">Brent Crude (OIL)</option>
+                                <option value="SILVER">Silver Ounce (XAG)</option>
+                                <option value="EURUSD">Euro / Dollar (EUR)</option>
+                                <option value="GBPUSD">British Pound (GBP)</option>
+                            </select>
+                            <button type="button" id="edit-finance-add-btn" class="finance-add-btn" title="Add Asset">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                <span>Add</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Show 24h Chart</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-finance-chart" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Chart Mode</label>
+                        <select class="modal-input" id="edit-finance-chart-style" style="width: 155px; height: 34px; padding: 4px 8px;">
+                            <option value="candles">Candlesticks (OHLC)</option>
+                            <option value="area">Area Trend</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Base Currency</label>
+                        <select class="modal-input" id="edit-finance-currency" style="width: 155px; height: 34px; padding: 4px 8px;">
+                            <option value="IRT">Toman (TMN)</option>
+                            <option value="USD">USD ($)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Daily Wisdom (Quote) Options -->
+                <div class="cfg-section-card id-quote-only" style="display: none;">
+                    <span class="cfg-section-heading">Wisdom Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Wisdom Category</label>
+                        <select class="modal-input" id="edit-quote-category">
+                            <option value="all">All Topics (همه موضوعات)</option>
+                            <option value="science">Science &amp; Knowledge (علم و دانش)</option>
+                            <option value="history">History &amp; Wisdom (تاریخ و عبرت)</option>
+                            <option value="philosophy">Philosophy &amp; Life (فلسفه و زندگی)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Language Preference</label>
+                        <select class="modal-input" id="edit-quote-lang">
+                            <option value="all">Bilingual (هر دو زبان)</option>
+                            <option value="fa">Persian Only (فقط فارسی)</option>
+                            <option value="en">English Only (Only English)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Card Accent Color</label>
+                        <select class="modal-input" id="edit-quote-theme" style="width: 150px; height: 34px; padding: 4px 8px;">
+                            <option value="default">Default Cyan</option>
+                            <option value="amber">Warm Amber</option>
+                            <option value="emerald">Emerald</option>
+                            <option value="violet">Violet</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Weather Options -->
+                <div class="cfg-section-card id-weather-only" style="display: none; position: relative;">
+                    <span class="cfg-section-heading">Location &amp; Forecast</span>
+                    <div class="modal-field cfg-field-col" style="position: relative;">
+                        <label class="cfg-field-label">Worldwide Location Search</label>
+                        <div style="position: relative; width: 100%;">
+                            <input type="text" id="edit-weather-city-search" class="modal-input" placeholder="Search any city worldwide (e.g. Tehran, London, Tokyo)..." autocomplete="off" style="padding-right: 32px;">
+                            <div id="edit-weather-search-spinner" style="position: absolute; right: 10px; top: 10px; display: none; opacity: 0.7;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" class="spinning"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+                            </div>
+                        </div>
+                        <div id="edit-weather-city-dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--modal-bg); border: 1px solid var(--panel-border); border-radius: 12px; max-height: 180px; overflow-y: auto; z-index: 1000; box-shadow: 0 12px 32px rgba(0,0,0,0.45); padding: 4px;"></div>
+                        <div id="edit-weather-selected-badge" style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-secondary); padding: 7px 10px; background: rgba(255,255,255,0.05); border-radius: 9px; border: 1px solid var(--panel-border);">
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                <span id="edit-weather-city-label" style="font-weight: 600; color: var(--text-primary);">Tehran, Iran</span>
+                            </div>
+                            <span id="edit-weather-coords-label" style="font-size: 10.5px; opacity: 0.65; font-family: monospace;">35.69°N, 51.39°E</span>
+                        </div>
+                        <input type="hidden" id="edit-weather-city" value="Tehran">
+                        <input type="hidden" id="edit-weather-country" value="Iran">
+                        <input type="hidden" id="edit-weather-country-code" value="IR">
+                        <input type="hidden" id="edit-weather-lat" value="35.6892">
+                        <input type="hidden" id="edit-weather-lon" value="51.3890">
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Temperature Unit</label>
+                        <select class="modal-input" id="edit-weather-unit" style="width: 145px; height: 34px; padding: 4px 8px;">
+                            <option value="C">Celsius (°C)</option>
+                            <option value="F">Fahrenheit (°F)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Show 7-Day Forecast</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-weather-forecast" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Live News Options -->
+                <div class="cfg-section-card id-news-only" style="display: none;">
+                    <span class="cfg-section-heading">News Feed Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">News Language</label>
+                        <select class="modal-input" id="edit-news-lang">
+                            <option value="en">English (Global)</option>
+                            <option value="fa">فارسی (Persian / Iran)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Region / Category</label>
+                        <select class="modal-input" id="edit-news-region">
+                            <option value="World">World (جهان)</option>
+                            <option value="US">United States</option>
+                            <option value="Technology">Technology (فناوری)</option>
+                            <option value="Business">Business (اقتصاد)</option>
+                            <option value="Science">Science (علم)</option>
+                            <option value="Sports">Sports (ورزش)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Custom Topic / Country Search (Optional)</label>
+                        <input type="text" class="modal-input" id="edit-news-query" dir="auto" placeholder="e.g. Iran, AI, Germany, اقتصاد...">
+                    </div>
+                </div>
+
+                <!-- Calendar & Events Options -->
+                <div class="cfg-section-card id-calendar-only" style="display: none;">
+                    <span class="cfg-section-heading">Calendar Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Calendar System</label>
+                        <select class="modal-input" id="edit-calendar-type">
+                            <option value="gregorian">Gregorian (میلادی)</option>
+                            <option value="jalali">Solar Hijri / Shamsi (هجری شمسی)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Event Time Reminders</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-calendar-reminders" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Tasks & Checklist Options -->
+                <div class="cfg-section-card id-checklist-only" style="display: none;">
+                    <span class="cfg-section-heading">Checklist Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">List Title</label>
+                        <input type="text" class="modal-input" id="edit-checklist-title" dir="auto" placeholder="Tasks">
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Hide Completed Tasks</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-checklist-hide-done">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Show Progress Bar</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-checklist-progress" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <button type="button" id="edit-checklist-clear-done-btn" class="cfg-btn cfg-btn-secondary" style="height: 32px; font-size: 11.5px; width: 100%;">Clear Completed Tasks</button>
+                </div>
+
+                <!-- Smart Notepad Options -->
+                <div class="cfg-section-card id-notes-only" style="display: none;">
+                    <span class="cfg-section-heading">Notepad Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Active Tab Title</label>
+                        <input type="text" class="modal-input" id="edit-notes-active-title" dir="auto" placeholder="Note 1">
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Text Size</label>
+                        <select class="modal-input" id="edit-notes-fontsize" style="width: 145px; height: 34px; padding: 4px 8px;">
+                            <option value="compact">Compact (11.5px)</option>
+                            <option value="normal">Normal (12.5px)</option>
+                            <option value="large">Large (14px)</option>
+                        </select>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Show Word &amp; Char Counter</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-notes-meta" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Focus Timer (Pomodoro) Options -->
+                <div class="cfg-section-card id-pomodoro-only" style="display: none;">
+                    <span class="cfg-section-heading">Focus Timer Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Session Label</label>
+                        <input type="text" class="modal-input" id="edit-pomodoro-label" dir="auto" placeholder="Focus">
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Focus Duration (Minutes)</label>
+                        <input type="number" class="modal-input" id="edit-pomodoro-minutes" min="1" max="180" value="25">
+                        <div class="cfg-preset-pills" id="edit-pomodoro-presets">
+                            <button type="button" class="cfg-chip-btn" data-pomo-min="15">15m</button>
+                            <button type="button" class="cfg-chip-btn" data-pomo-min="25">25m</button>
+                            <button type="button" class="cfg-chip-btn" data-pomo-min="45">45m</button>
+                            <button type="button" class="cfg-chip-btn" data-pomo-min="60">60m</button>
+                        </div>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Sound Chime Alert</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-pomodoro-sound" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Card & Icon Color Appearance -->
+                <div class="cfg-section-card">
+                    <span class="cfg-section-heading">Card Appearance</span>
+                    <div style="display: flex; gap: 14px; width: 100%; box-sizing: border-box; align-items: flex-start; flex-wrap: wrap;">
+                        <div class="id-shortcut-only" style="flex: 1; min-width: 120px; display: none; flex-direction: column; gap: 6px;">
+                            <label class="cfg-field-label">Icon Color</label>
+                            <div class="color-swatch-container">
+                                <div class="color-swatch-btn" data-target="iconBg" data-color="transparent" style="background:#333; color:white; display:flex; align-items:center; justify-content:center;" title="Transparent">
+                                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><line x1="5.7" y1="5.7" x2="18.3" y2="18.3"></line></svg>
+                                </div>
+                                <div class="color-swatch-btn" data-target="iconBg" data-color="#ffffff" style="background:#ffffff;"></div>
+                                <div class="color-swatch-btn" data-target="iconBg" data-color="#3b82f6" style="background:#3b82f6;"></div>
+                                <div class="color-picker-wrapper" data-target="iconBg" title="Custom Icon Color"><input type="color"></div>
+                            </div>
+                        </div>
+
+                        <div style="flex: 1; min-width: 120px; display: flex; flex-direction: column; gap: 6px;">
+                            <label class="cfg-field-label">Card Color</label>
+                            <div class="color-swatch-container">
+                                <div class="color-swatch-btn" data-target="widgetBg" data-color="#ffffff" style="background:#ffffff;"></div>
+                                <div class="color-swatch-btn" data-target="widgetBg" data-color="#1e1e2e" style="background:#1e1e2e;"></div>
+                                <div class="color-swatch-btn" data-target="widgetBg" data-color="#3b82f6" style="background:#3b82f6;"></div>
+                                <div class="color-picker-wrapper" data-target="widgetBg" title="Custom Card Color"><input type="color"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="modal-actions" style="display: flex; gap: 8px; margin-top: 8px;">
-                <button class="modal-btn" id="modal-save-btn" style="flex:1; padding: 10px; background: #3b82f6; border: none; color: white; border-radius: 8px; cursor: pointer;">Save</button>
-                <button class="modal-btn" id="modal-cancel-btn" style="flex:1; padding: 10px; background: var(--panel-border); border: none; color: var(--text-primary); border-radius: 8px; cursor: pointer;">Cancel</button>
-                <button class="modal-btn" id="modal-delete-btn" style="padding: 10px; background: #ef4444; border: none; color: white; border-radius: 8px; cursor: pointer;">Delete</button>
+            <div class="cfg-modal-footer">
+                <button type="button" class="cfg-btn cfg-btn-primary" id="modal-save-btn">Save</button>
+                <button type="button" class="cfg-btn cfg-btn-secondary" id="modal-cancel-btn">Cancel</button>
+                <button type="button" class="cfg-btn cfg-btn-danger" id="modal-delete-btn">Delete</button>
             </div>
         </div>
     </div>
@@ -758,7 +891,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.7</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.8</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -792,7 +925,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.7 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.8 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -996,7 +1129,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.7</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.8</span>
         </div>
     </div>
 
@@ -1005,7 +1138,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.7 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.8 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1029,6 +1162,6 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.7"></script>
+    <script type="module" src="js/app.js?v=0.7.8"></script>
 </body>
 </html>

@@ -242,8 +242,8 @@ const WEATHER_STYLES_CSS = `
     .wtr-modal-head {
         display: flex; align-items: center; justify-content: space-between;
         padding: 16px 18px 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        position: sticky; top: 0; background: rgba(20, 25, 42, 0.96);
-        backdrop-filter: blur(12px); z-index: 2;
+        position: sticky; top: 0; background: rgba(20, 25, 42, 0.98);
+        z-index: 2;
     }
     .wtr-modal-hero {
         display: flex; align-items: center; justify-content: space-between;

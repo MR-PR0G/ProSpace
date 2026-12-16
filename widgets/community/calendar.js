@@ -376,6 +376,7 @@ export default class CalendarWidget extends BaseWidget {
             defaultConfig: {
                 events: [],
                 calendarType: 'gregorian',
+                remindersEnabled: true,
                 bg: '#ffffff'
             }
         };
@@ -666,6 +667,7 @@ export default class CalendarWidget extends BaseWidget {
     }
 
     checkDueReminders() {
+        if (this.config.remindersEnabled === false) return;
         const events = Array.isArray(this.config.events) ? this.config.events : [];
         if (events.length === 0) return;
         const now = new Date();

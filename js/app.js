@@ -172,7 +172,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.7';
+        const runningVer = '0.7.8';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -224,7 +224,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.7') {
+            if (targetClean === '0.7.8') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -1478,6 +1478,16 @@ function setupGlobalEvents() {
 
     const cancelBtn = document.getElementById('modal-cancel-btn');
     if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+    const closeXBtn = document.getElementById('modal-close-x');
+    if (closeXBtn) closeXBtn.addEventListener('click', closeModal);
+
+    const modalOverlayEl = document.getElementById('modal-overlay');
+    if (modalOverlayEl) {
+        modalOverlayEl.addEventListener('click', (e) => {
+            if (e.target === modalOverlayEl) closeModal();
+        });
+    }
     
     const saveBtn = document.getElementById('modal-save-btn');
     if (saveBtn) saveBtn.addEventListener('click', saveWidgetSettings);
@@ -2898,8 +2908,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.7",
-                progridVersion: "0.7.7",
+                prospaceVersion: "0.7.8",
+                progridVersion: "0.7.8",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3456,6 +3466,9 @@ const FINANCE_ASSET_ICONS = {
 
 const FINANCE_ASSET_INFO = {
     'USDIRR': { name: 'US Dollar', symbol: 'USD', icon: FINANCE_ASSET_ICONS.USDIRR },
+    'USDT': { name: 'Tether TMN', symbol: 'USDT', icon: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#26a17b"/></svg>` },
+    'GOLD_18K': { name: 'Gold 18K', symbol: 'GOLD 18K', icon: FINANCE_ASSET_ICONS.GOLD },
+    'COIN': { name: 'Emami Coin', symbol: 'COIN', icon: FINANCE_ASSET_ICONS.GOLD },
     'GOLD': { name: 'Gold (Ounce)', symbol: 'GOLD', icon: FINANCE_ASSET_ICONS.GOLD },
     'BTC': { name: 'Bitcoin', symbol: 'BTC', icon: FINANCE_ASSET_ICONS.BTC },
     'ETH': { name: 'Ethereum', symbol: 'ETH', icon: FINANCE_ASSET_ICONS.ETH },
@@ -3614,33 +3627,43 @@ function openModal(w, isPreAdd = false) {
     document.getElementById('edit-w-id').value = w.id;
 
     const modalTitle = document.getElementById('modal-header-title');
+    const modalSubtitle = document.getElementById('modal-widget-subtitle');
+    const modalIconBox = document.getElementById('modal-widget-icon');
     const saveBtn = document.getElementById('modal-save-btn');
     const deleteBtn = document.getElementById('modal-delete-btn');
+    const meta = window.WidgetGlobals ? window.WidgetGlobals.getMetadata(w.type) : null;
+    const friendlyLabel = (meta && meta.label) ? meta.label : (w.type.charAt(0).toUpperCase() + w.type.slice(1));
 
     if (modalTitle) {
-        modalTitle.textContent = isPreAdd ? `Configure & Add ${w.type.charAt(0).toUpperCase() + w.type.slice(1)}` : 'Configure Widget';
+        modalTitle.textContent = isPreAdd ? `Configure & Add ${friendlyLabel}` : `Configure ${friendlyLabel}`;
+    }
+    if (modalSubtitle) {
+        modalSubtitle.textContent = isPreAdd ? 'Customize before adding to workspace' : `${w.w || 1}×${w.h || 1} widget • Settings & Style`;
+    }
+    if (modalIconBox) {
+        modalIconBox.innerHTML = getWidgetIconSvg(w.type);
     }
     if (saveBtn) {
         saveBtn.innerHTML = isPreAdd ? `
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:-2px; margin-right:4px;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
             <span>Add to Grid</span>
-        ` : '<span>Save</span>';
+        ` : '<span>Save Changes</span>';
     }
     if (deleteBtn) {
-        deleteBtn.style.display = isPreAdd ? 'none' : 'block';
+        deleteBtn.style.display = isPreAdd ? 'none' : 'inline-flex';
     }
     
-    document.querySelectorAll('.id-shortcut-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-search-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-folder-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-clock-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-finance-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-quote-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-weather-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-news-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.id-calendar-only').forEach(el => el.style.display = 'none');
+    const allSectionClasses = [
+        '.id-shortcut-only', '.id-search-only', '.id-folder-only',
+        '.id-clock-only', '.id-finance-only', '.id-quote-only',
+        '.id-weather-only', '.id-news-only', '.id-calendar-only',
+        '.id-checklist-only', '.id-notes-only', '.id-pomodoro-only'
+    ];
+    allSectionClasses.forEach(cls => {
+        document.querySelectorAll(cls).forEach(el => { el.style.display = 'none'; });
+    });
 
     if (w.type === 'shortcut') {
         document.querySelectorAll('.id-shortcut-only').forEach(el => el.style.display = 'flex');
@@ -3660,7 +3683,6 @@ function openModal(w, isPreAdd = false) {
         currentIconBgSelection = w.iconBg || 'transparent';
         updateColorUI('iconBg', currentIconBgSelection);
 
-        // Smart dynamic auto-fill when URL changes
         urlInput.oninput = () => {
             const val = urlInput.value.toLowerCase().trim();
             if (!titleInput.value || titleInput.value === 'Link' || titleInput.value === 'Google') {
@@ -3678,7 +3700,6 @@ function openModal(w, isPreAdd = false) {
                 else if (val.includes('linkedin.com')) titleInput.value = 'LinkedIn';
             }
         };
-
     } else if (w.type === 'folder') {
         document.querySelectorAll('.id-folder-only').forEach(el => el.style.display = 'flex');
         document.getElementById('edit-folder-title').value = w.title || '';
@@ -3687,6 +3708,8 @@ function openModal(w, isPreAdd = false) {
         document.getElementById('edit-search-engine').value = w.engine || 'google';
         document.getElementById('edit-search-placeholder').value = w.placeholder || '';
         document.getElementById('edit-search-suggestions').checked = w.showSuggestions !== false;
+        const newTabCheck = document.getElementById('edit-search-newtab');
+        if (newTabCheck) newTabCheck.checked = w.openInNewTab !== false;
 
         currentSearchShapeSelection = w.searchShape || 'pill';
         document.querySelectorAll('.search-shape-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-shape') === currentSearchShapeSelection));
@@ -3731,12 +3754,13 @@ function openModal(w, isPreAdd = false) {
 
         const chartToggle = document.getElementById('edit-finance-chart');
         if (chartToggle) chartToggle.checked = w.showChart !== false;
-
+        const styleSelect = document.getElementById('edit-finance-chart-style');
+        if (styleSelect) styleSelect.value = w.chartStyle || 'candles';
         const curSelect = document.getElementById('edit-finance-currency');
         if (curSelect) curSelect.value = w.baseCurrency || 'IRT';
     } else if (w.type === 'quote') {
         document.querySelectorAll('.id-quote-only').forEach(el => {
-            el.style.display = el.classList.contains('modal-field') ? 'flex' : 'block';
+            el.style.display = el.classList.contains('cfg-section-card') ? 'flex' : 'block';
         });
         const catSelect = document.getElementById('edit-quote-category');
         if (catSelect) catSelect.value = w.category || 'all';
@@ -3782,7 +3806,68 @@ function openModal(w, isPreAdd = false) {
     } else if (w.type === 'calendar') {
         document.querySelectorAll('.id-calendar-only').forEach(el => el.style.display = 'flex');
         const calSel = document.getElementById('edit-calendar-type');
+        const remCheck = document.getElementById('edit-calendar-reminders');
         if (calSel) calSel.value = w.calendarType || 'gregorian';
+        if (remCheck) remCheck.checked = w.remindersEnabled !== false;
+    } else if (w.type === 'checklist') {
+        document.querySelectorAll('.id-checklist-only').forEach(el => el.style.display = 'flex');
+        const titleIn = document.getElementById('edit-checklist-title');
+        const hideDoneCheck = document.getElementById('edit-checklist-hide-done');
+        const progCheck = document.getElementById('edit-checklist-progress');
+        const clearDoneBtn = document.getElementById('edit-checklist-clear-done-btn');
+        if (titleIn) titleIn.value = w.title || 'Tasks';
+        if (hideDoneCheck) hideDoneCheck.checked = !!w.hideCompleted;
+        if (progCheck) progCheck.checked = w.showProgress !== false;
+        if (clearDoneBtn) {
+            const doneCount = Array.isArray(w.tasks) ? w.tasks.filter(t => t.done).length : 0;
+            clearDoneBtn.style.display = (!isPreAdd && doneCount > 0) ? 'inline-flex' : 'none';
+            clearDoneBtn.textContent = `Clear Completed (${doneCount})`;
+            clearDoneBtn.onclick = () => {
+                if (Array.isArray(w.tasks)) {
+                    w.tasks = w.tasks.filter(t => !t.done);
+                    StorageEngine.save(state);
+                    renderGrid();
+                    clearDoneBtn.style.display = 'none';
+                    if (window.showToast) window.showToast(`Cleared ${doneCount} completed task(s)`);
+                }
+            };
+        }
+    } else if (w.type === 'notes') {
+        document.querySelectorAll('.id-notes-only').forEach(el => el.style.display = 'flex');
+        const titleIn = document.getElementById('edit-notes-active-title');
+        const sizeSel = document.getElementById('edit-notes-fontsize');
+        const metaCheck = document.getElementById('edit-notes-meta');
+        const notesArr = Array.isArray(w.notes) && w.notes.length > 0 ? w.notes : [{ title: 'Note 1', content: '' }];
+        const activeIdx = Math.max(0, Math.min(notesArr.length - 1, Number(w.activeNoteIndex) || 0));
+        if (titleIn) titleIn.value = notesArr[activeIdx].title || `Note ${activeIdx + 1}`;
+        if (sizeSel) sizeSel.value = w.fontSize || 'normal';
+        if (metaCheck) metaCheck.checked = w.showMeta !== false;
+    } else if (w.type === 'pomodoro') {
+        document.querySelectorAll('.id-pomodoro-only').forEach(el => el.style.display = 'flex');
+        const labelIn = document.getElementById('edit-pomodoro-label');
+        const minIn = document.getElementById('edit-pomodoro-minutes');
+        const soundCheck = document.getElementById('edit-pomodoro-sound');
+        const curMin = w.targetMinutes || 25;
+        if (labelIn) labelIn.value = w.label || 'Focus';
+        if (minIn) minIn.value = curMin;
+        if (soundCheck) soundCheck.checked = w.soundEnabled !== false;
+        const presetBtns = document.querySelectorAll('#edit-pomodoro-presets [data-pomo-min]');
+        const syncPomoChips = (val) => {
+            presetBtns.forEach(b => b.classList.toggle('active', parseInt(b.getAttribute('data-pomo-min'), 10) === val));
+        };
+        syncPomoChips(curMin);
+        presetBtns.forEach(btn => {
+            btn.onclick = () => {
+                const m = parseInt(btn.getAttribute('data-pomo-min'), 10);
+                if (minIn && m) {
+                    minIn.value = m;
+                    syncPomoChips(m);
+                }
+            };
+        });
+        if (minIn) {
+            minIn.oninput = () => syncPomoChips(parseInt(minIn.value, 10));
+        }
     }
     
     currentWidgetBgSelection = w.bg || '#ffffff';
@@ -3793,6 +3878,100 @@ function openModal(w, isPreAdd = false) {
 function closeModal() { 
     const overlay = document.getElementById('modal-overlay');
     if (overlay) overlay.style.display = 'none'; 
+}
+
+function applyModalFieldsToWidget(targetWidget, type) {
+    if (type === 'shortcut') {
+        targetWidget.title = document.getElementById('edit-w-title').value || 'Link';
+        targetWidget.url = document.getElementById('edit-w-url').value || 'https://google.com';
+        const iconUrlInput = document.getElementById('edit-w-icon-url');
+        if (iconUrlInput) targetWidget.iconUrl = iconUrlInput.value.trim();
+        targetWidget.icon = document.getElementById('edit-w-icon').value;
+        targetWidget.shape = currentShapeSelection;
+        targetWidget.iconBg = currentIconBgSelection;
+    } else if (type === 'folder') {
+        targetWidget.title = document.getElementById('edit-folder-title').value || 'Folder';
+    } else if (type === 'search') {
+        targetWidget.engine = document.getElementById('edit-search-engine').value;
+        targetWidget.placeholder = document.getElementById('edit-search-placeholder').value;
+        targetWidget.searchShape = currentSearchShapeSelection || 'pill';
+        targetWidget.showSuggestions = document.getElementById('edit-search-suggestions').checked;
+        const newTabCheck = document.getElementById('edit-search-newtab');
+        if (newTabCheck) targetWidget.openInNewTab = newTabCheck.checked;
+    } else if (type === 'clock') {
+        const cal = document.getElementById('edit-clock-calendar').value;
+        targetWidget.calendarType = cal;
+        targetWidget.showDate = cal !== 'none';
+        targetWidget.timezone = document.getElementById('edit-clock-timezone').value;
+        targetWidget.format24 = document.getElementById('edit-clock-24h').checked;
+        targetWidget.showSeconds = document.getElementById('edit-clock-seconds').checked;
+    } else if (type === 'finance') {
+        const rawAssets = JSON.parse(document.getElementById('edit-finance-assets').value || '["USDIRR","GOLD"]');
+        targetWidget.assets = Array.isArray(rawAssets) && rawAssets.length > 0 ? rawAssets.slice(0, 4) : ['USDIRR', 'GOLD'];
+        targetWidget.primaryAsset = targetWidget.assets[0];
+        targetWidget.secondaryAsset = targetWidget.assets[1] || 'GOLD';
+        targetWidget.viewMode = targetWidget.assets.length === 1 ? 'single' : (targetWidget.assets.length === 2 ? 'dual' : 'grid');
+        targetWidget.showChart = document.getElementById('edit-finance-chart').checked;
+        const styleSelect = document.getElementById('edit-finance-chart-style');
+        if (styleSelect) targetWidget.chartStyle = styleSelect.value || 'candles';
+        const curSelect = document.getElementById('edit-finance-currency');
+        targetWidget.baseCurrency = curSelect ? curSelect.value : 'IRT';
+    } else if (type === 'quote') {
+        const cat = document.getElementById('edit-quote-category');
+        if (cat) targetWidget.category = cat.value;
+        const lang = document.getElementById('edit-quote-lang');
+        if (lang) targetWidget.language = lang.value;
+        const theme = document.getElementById('edit-quote-theme');
+        if (theme) targetWidget.quoteTheme = theme.value;
+    } else if (type === 'weather') {
+        targetWidget.city = document.getElementById('edit-weather-city').value || 'Tehran';
+        targetWidget.country = document.getElementById('edit-weather-country').value || 'Iran';
+        targetWidget.countryCode = document.getElementById('edit-weather-country-code').value || 'IR';
+        targetWidget.lat = parseFloat(document.getElementById('edit-weather-lat').value) || 35.6892;
+        targetWidget.lon = parseFloat(document.getElementById('edit-weather-lon').value) || 51.3890;
+        targetWidget.unit = document.getElementById('edit-weather-unit').value || 'C';
+        targetWidget.showForecast = document.getElementById('edit-weather-forecast').checked;
+        targetWidget.lastUpdate = 0;
+    } else if (type === 'news') {
+        targetWidget.lang = document.getElementById('edit-news-lang')?.value || 'en';
+        targetWidget.region = document.getElementById('edit-news-region')?.value || 'World';
+        targetWidget.query = document.getElementById('edit-news-query')?.value.trim() || '';
+        targetWidget.lastUpdate = 0;
+    } else if (type === 'calendar') {
+        targetWidget.calendarType = document.getElementById('edit-calendar-type')?.value || 'gregorian';
+        const remCheck = document.getElementById('edit-calendar-reminders');
+        if (remCheck) targetWidget.remindersEnabled = remCheck.checked;
+    } else if (type === 'checklist') {
+        targetWidget.title = document.getElementById('edit-checklist-title')?.value.trim() || 'Tasks';
+        targetWidget.hideCompleted = !!document.getElementById('edit-checklist-hide-done')?.checked;
+        const progCheck = document.getElementById('edit-checklist-progress');
+        targetWidget.showProgress = progCheck ? progCheck.checked : true;
+    } else if (type === 'notes') {
+        const sizeSel = document.getElementById('edit-notes-fontsize');
+        const metaCheck = document.getElementById('edit-notes-meta');
+        const titleIn = document.getElementById('edit-notes-active-title');
+        targetWidget.fontSize = sizeSel ? sizeSel.value : 'normal';
+        targetWidget.showMeta = metaCheck ? metaCheck.checked : true;
+        if (!Array.isArray(targetWidget.notes) || targetWidget.notes.length === 0) {
+            targetWidget.notes = [{ id: '1', title: 'Note 1', content: targetWidget.content || '' }];
+        }
+        const activeIdx = Math.max(0, Math.min(targetWidget.notes.length - 1, Number(targetWidget.activeNoteIndex) || 0));
+        if (titleIn && titleIn.value.trim()) {
+            targetWidget.notes[activeIdx].title = titleIn.value.trim().slice(0, 24);
+        }
+    } else if (type === 'pomodoro') {
+        const labelIn = document.getElementById('edit-pomodoro-label');
+        const minIn = document.getElementById('edit-pomodoro-minutes');
+        const soundCheck = document.getElementById('edit-pomodoro-sound');
+        targetWidget.label = (labelIn && labelIn.value.trim()) ? labelIn.value.trim().slice(0, 24) : 'Focus';
+        const nextMin = Math.max(1, Math.min(180, parseInt(minIn?.value, 10) || 25));
+        if (nextMin !== targetWidget.targetMinutes || !targetWidget.isRunning) {
+            targetWidget.targetMinutes = nextMin;
+            targetWidget.timeLeft = nextMin * 60;
+            targetWidget.isRunning = false;
+        }
+        targetWidget.soundEnabled = soundCheck ? soundCheck.checked : true;
+    }
 }
 
 function saveWidgetSettings() {
@@ -3830,61 +4009,7 @@ function saveWidgetSettings() {
             bg: currentWidgetBgSelection
         };
 
-        if (type === 'shortcut') {
-            newWidget.title = document.getElementById('edit-w-title').value || 'Link';
-            newWidget.url = document.getElementById('edit-w-url').value || 'https://google.com';
-            const iconUrlInput = document.getElementById('edit-w-icon-url');
-            if (iconUrlInput) newWidget.iconUrl = iconUrlInput.value.trim();
-            newWidget.icon = document.getElementById('edit-w-icon').value;
-            newWidget.shape = currentShapeSelection;
-            newWidget.iconBg = currentIconBgSelection;
-        } else if (type === 'folder') {
-            newWidget.title = document.getElementById('edit-folder-title').value || 'Folder';
-        } else if (type === 'search') {
-            newWidget.engine = document.getElementById('edit-search-engine').value;
-            newWidget.placeholder = document.getElementById('edit-search-placeholder').value;
-            newWidget.searchShape = currentSearchShapeSelection || 'pill';
-            newWidget.showSuggestions = document.getElementById('edit-search-suggestions').checked;
-        } else if (type === 'clock') {
-            const cal = document.getElementById('edit-clock-calendar').value;
-            newWidget.calendarType = cal;
-            newWidget.showDate = cal !== 'none';
-            newWidget.timezone = document.getElementById('edit-clock-timezone').value;
-            newWidget.format24 = document.getElementById('edit-clock-24h').checked;
-            newWidget.showSeconds = document.getElementById('edit-clock-seconds').checked;
-        } else if (type === 'finance') {
-            const rawAssets = JSON.parse(document.getElementById('edit-finance-assets').value || '["USDIRR","GOLD"]');
-            newWidget.assets = Array.isArray(rawAssets) && rawAssets.length > 0 ? rawAssets.slice(0, 4) : ['USDIRR', 'GOLD'];
-            newWidget.primaryAsset = newWidget.assets[0];
-            newWidget.secondaryAsset = newWidget.assets[1] || 'GOLD';
-            newWidget.viewMode = newWidget.assets.length === 1 ? 'single' : (newWidget.assets.length === 2 ? 'dual' : 'grid');
-            newWidget.showChart = document.getElementById('edit-finance-chart').checked;
-            const curSelect = document.getElementById('edit-finance-currency');
-            newWidget.baseCurrency = curSelect ? curSelect.value : 'IRT';
-        } else if (type === 'quote') {
-            const cat = document.getElementById('edit-quote-category');
-            if (cat) newWidget.category = cat.value;
-            const lang = document.getElementById('edit-quote-lang');
-            if (lang) newWidget.language = lang.value;
-            const theme = document.getElementById('edit-quote-theme');
-            if (theme) newWidget.quoteTheme = theme.value;
-        } else if (type === 'weather') {
-            newWidget.city = document.getElementById('edit-weather-city').value || 'Tehran';
-            newWidget.country = document.getElementById('edit-weather-country').value || 'Iran';
-            newWidget.countryCode = document.getElementById('edit-weather-country-code').value || 'IR';
-            newWidget.lat = parseFloat(document.getElementById('edit-weather-lat').value) || 35.6892;
-            newWidget.lon = parseFloat(document.getElementById('edit-weather-lon').value) || 51.3890;
-            newWidget.unit = document.getElementById('edit-weather-unit').value || 'C';
-            newWidget.showForecast = document.getElementById('edit-weather-forecast').checked;
-            newWidget.lastUpdate = 0;
-        } else if (type === 'news') {
-            newWidget.lang = document.getElementById('edit-news-lang')?.value || 'en';
-            newWidget.region = document.getElementById('edit-news-region')?.value || 'World';
-            newWidget.query = document.getElementById('edit-news-query')?.value.trim() || '';
-            newWidget.lastUpdate = 0;
-        } else if (type === 'calendar') {
-            newWidget.calendarType = document.getElementById('edit-calendar-type')?.value || 'gregorian';
-        }
+        applyModalFieldsToWidget(newWidget, type);
 
         newWidget.idealLayout = { x: newWidget.x, y: newWidget.y, w: newWidget.w, h: newWidget.h, baseCols: grid.columns };
         state.widgets.push(newWidget);
@@ -3901,62 +4026,8 @@ function saveWidgetSettings() {
         w.isGlass = state.designTheme !== 'material3';
         w.manualGlassConfig = true;
         w.bg = currentWidgetBgSelection;
-        if (w.type === 'shortcut') {
-            w.title = document.getElementById('edit-w-title').value;
-            w.url = document.getElementById('edit-w-url').value;
-            const iconUrlInput = document.getElementById('edit-w-icon-url');
-            if (iconUrlInput) w.iconUrl = iconUrlInput.value.trim();
-            w.icon = document.getElementById('edit-w-icon').value;
-            w.shape = currentShapeSelection;
-            w.iconBg = currentIconBgSelection;
-        } else if (w.type === 'folder') {
-            w.title = document.getElementById('edit-folder-title').value;
-        } else if (w.type === 'search') {
-            w.engine = document.getElementById('edit-search-engine').value;
-            w.placeholder = document.getElementById('edit-search-placeholder').value;
-            w.searchShape = currentSearchShapeSelection || 'pill';
-            w.showSuggestions = document.getElementById('edit-search-suggestions').checked;
-        } else if (w.type === 'clock') {
-            const cal = document.getElementById('edit-clock-calendar').value;
-            w.calendarType = cal;
-            w.showDate = cal !== 'none';
-            w.timezone = document.getElementById('edit-clock-timezone').value;
-            w.format24 = document.getElementById('edit-clock-24h').checked;
-            w.showSeconds = document.getElementById('edit-clock-seconds').checked;
-        } else if (w.type === 'finance') {
-            const rawAssets = JSON.parse(document.getElementById('edit-finance-assets').value || '["USDIRR","GOLD"]');
-            w.assets = Array.isArray(rawAssets) && rawAssets.length > 0 ? rawAssets.slice(0, 4) : ['USDIRR', 'GOLD'];
-            w.primaryAsset = w.assets[0];
-            w.secondaryAsset = w.assets[1] || 'GOLD';
-            w.viewMode = w.assets.length === 1 ? 'single' : (w.assets.length === 2 ? 'dual' : 'grid');
-            w.showChart = document.getElementById('edit-finance-chart').checked;
-            const curSelect = document.getElementById('edit-finance-currency');
-            w.baseCurrency = curSelect ? curSelect.value : 'IRT';
-        } else if (w.type === 'quote') {
-            const cat = document.getElementById('edit-quote-category');
-            if (cat) w.category = cat.value;
-            const lang = document.getElementById('edit-quote-lang');
-            if (lang) w.language = lang.value;
-            const theme = document.getElementById('edit-quote-theme');
-            if (theme) w.quoteTheme = theme.value;
-        } else if (w.type === 'weather') {
-            w.city = document.getElementById('edit-weather-city').value || 'Tehran';
-            w.country = document.getElementById('edit-weather-country').value || 'Iran';
-            w.countryCode = document.getElementById('edit-weather-country-code').value || 'IR';
-            w.lat = parseFloat(document.getElementById('edit-weather-lat').value) || 35.6892;
-            w.lon = parseFloat(document.getElementById('edit-weather-lon').value) || 51.3890;
-            w.unit = document.getElementById('edit-weather-unit').value || 'C';
-            w.showForecast = document.getElementById('edit-weather-forecast').checked;
-            w.lastUpdate = 0;
-        } else if (w.type === 'news') {
-            w.lang = document.getElementById('edit-news-lang')?.value || 'en';
-            w.region = document.getElementById('edit-news-region')?.value || 'World';
-            w.query = document.getElementById('edit-news-query')?.value.trim() || '';
-            w.lastUpdate = 0;
-        } else if (w.type === 'calendar') {
-            w.calendarType = document.getElementById('edit-calendar-type')?.value || 'gregorian';
-        }
-        
+        applyModalFieldsToWidget(w, w.type);
+
         w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
         grid.resolveAllFinalOverlaps(state.widgets);
         StorageEngine.save(state);
@@ -4163,7 +4234,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.7') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.8') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4258,10 +4329,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.7';
+            if (verBadge) verBadge.textContent = 'v0.7.8';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.7')) {
-                subTitle.textContent = 'Running official v0.7.7 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.8')) {
+                subTitle.textContent = 'Running official v0.7.8 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4284,7 +4355,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.7';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.8';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4301,7 +4372,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.7 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.8 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4309,7 +4380,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.7';
+                const currentVersion = '0.7.8';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4353,7 +4424,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.7.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.8.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4379,7 +4450,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.7 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.8 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

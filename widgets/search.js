@@ -105,7 +105,6 @@ const SEARCH_INTERNAL_CSS = `
         padding: 0 6px 0 14px;
         gap: 8px;
         box-sizing: border-box;
-        backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
         transition: border-color 0.2s, box-shadow 0.2s, background 0.2s, border-radius 0.2s;
     }
 
@@ -187,10 +186,8 @@ const SEARCH_INTERNAL_CSS = `
     .search-form.shape-prism {
         border-radius: 18px;
         border: 1.5px solid rgba(255, 255, 255, 0.24);
-        background: rgba(255, 255, 255, 0.07);
-        backdrop-filter: blur(28px) saturate(200%);
-        -webkit-backdrop-filter: blur(28px) saturate(200%);
-        box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+        background: rgba(255, 255, 255, 0.08);
+        box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.32), inset 0 -1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px rgba(0, 0, 0, 0.28);
     }
     .search-form.shape-prism:focus-within {
         border-color: rgba(167, 139, 250, 0.85);
@@ -475,9 +472,9 @@ const SEARCH_INTERNAL_CSS = `
         top: calc(100% + 6px);
         left: 4px;
         right: 4px;
-        background: rgba(13, 16, 26, 0.95);
-        backdrop-filter: blur(36px) saturate(200%);
-        -webkit-backdrop-filter: blur(36px) saturate(200%);
+        background: rgba(13, 16, 26, 0.96);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 16px;
         box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -644,7 +641,7 @@ export default class SearchWidget extends BaseWidget {
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
             defaultW: 3, defaultH: 1,
             minW: 2, minH: 1, maxW: 8, maxH: 1,
-            defaultConfig: { engine: 'google', placeholder: 'Search...', searchShape: 'pill', showSuggestions: true, bg: '#ffffff' }
+            defaultConfig: { engine: 'google', placeholder: 'Search...', searchShape: 'pill', showSuggestions: true, openInNewTab: true, bg: '#ffffff' }
         };
     }
 
@@ -667,9 +664,11 @@ export default class SearchWidget extends BaseWidget {
 
         ensureSearchStyles();
 
+        const targetAttr = this.config.openInNewTab === false ? '_self' : '_blank';
+
         return `
             <div class="search-widget-container" id="container-${id}">
-                <form class="search-form shape-${shape}" id="form-${id}" action="${actionUrl}" method="get" target="_blank" autocomplete="off">
+                <form class="search-form shape-${shape}" id="form-${id}" action="${actionUrl}" method="get" target="${targetAttr}" autocomplete="off">
                     <span class="search-leading-icon" title="${engineName}">
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="11" cy="11" r="8"></circle>
