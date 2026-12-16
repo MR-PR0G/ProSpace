@@ -485,6 +485,25 @@ const CALENDAR_STYLES_CSS = `
         background: rgba(56, 189, 248, 0.16); color: #38bdf8;
         border-color: rgba(56, 189, 248, 0.3);
     }
+    .cal-cd-badge {
+        display: inline-flex; align-items: center; flex-shrink: 0;
+        padding: 2.5px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+        background: rgba(56, 189, 248, 0.14); color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.28); white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .cal-cd-badge.soon {
+        background: rgba(245, 158, 11, 0.16); color: #fbbf24;
+        border-color: rgba(245, 158, 11, 0.32);
+    }
+    body.light-mode .cal-cd-badge {
+        background: rgba(2, 132, 199, 0.1); color: #0284c7;
+        border-color: rgba(2, 132, 199, 0.24);
+    }
+    body.light-mode .cal-cd-badge.soon {
+        background: rgba(217, 119, 6, 0.12); color: #b45309;
+        border-color: rgba(217, 119, 6, 0.26);
+    }
     .cal-ev-del {
         background: none; border: none; color: #f43f5e; cursor: pointer;
         font-size: 16px; font-weight: 700; padding: 0 5px;
@@ -597,7 +616,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.2',
+            version: '2.2.3',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -628,7 +647,8 @@ export default class CalendarWidget extends BaseWidget {
         return `${GREG_MONTHS[gm - 1].slice(0, 3)} ${gd}, ${gy}`;
     }
 
-    getUpcomingEvents(sourceEvents = null) {
+    getUpcomingEvents(sourceEvents = null, options = {}) {
+        const { includeToday = true } = options || {};
         const events = Array.isArray(sourceEvents)
             ? sourceEvents
             : (Array.isArray(this.config.events) ? this.config.events : []);
@@ -637,8 +657,9 @@ export default class CalendarWidget extends BaseWidget {
         const now = this.getTodayDateObj();
         const expanded = [];
         const seenKeys = new Set();
+        const startOffset = includeToday ? 0 : 1;
 
-        for (let offset = 0; offset < 60; offset++) {
+        for (let offset = startOffset; offset < 60; offset++) {
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
             const iso = formatIso(d.getFullYear(), d.getMonth() + 1, d.getDate());
             for (const ev of events) {
@@ -663,12 +684,16 @@ export default class CalendarWidget extends BaseWidget {
         return merged;
     }
 
-    getDaysLeftLabel(dateStr) {
-        const isJalali = this.config.calendarType === 'jalali';
+    getDaysDiff(dateStr) {
         const now = this.getTodayDateObj();
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const target = new Date(dateStr + 'T00:00:00');
-        const diff = Math.round((target - today) / 86400000);
+        return Math.round((target - today) / 86400000);
+    }
+
+    getDaysLeftLabel(dateStr) {
+        const isJalali = this.config.calendarType === 'jalali';
+        const diff = this.getDaysDiff(dateStr);
         if (diff === 0) return isJalali ? 'امروز' : 'Today';
         if (diff === 1) return isJalali ? 'فردا' : 'Tomorrow';
         if (diff < 0) return isJalali ? `${Math.abs(diff)} روز پیش` : `${Math.abs(diff)}d ago`;
@@ -1056,7 +1081,7 @@ export default class CalendarWidget extends BaseWidget {
                 .map(e => ({ ...e, occurrenceDate: selectedIso }))
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
-            const upcomingEvents = this.getUpcomingEvents(events);
+            const upcomingEvents = this.getUpcomingEvents(events, { includeToday: false });
             const listEvents = activeTab === 'day' ? dayEvents : upcomingEvents;
 
             const [selGy, selGm, selGd] = selectedIso.split('-').map(Number);
@@ -1173,17 +1198,27 @@ export default class CalendarWidget extends BaseWidget {
                                 </button>
                             </div>
                         </div>
-                        ${listEvents.length > 0 ? listEvents.map(ev => `
-                            <div class="cal-ev-row" style="--ev-cat-color:${this.getCategoryColor(ev.category)}; padding:8px 10px; font-size:12px;">
-                                <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+                        ${listEvents.length > 0 ? listEvents.map(ev => {
+                            const evDate = ev.occurrenceDate || ev.date;
+                            const diffDays = this.getDaysDiff(evDate);
+                            const cdText = diffDays === 1
+                                ? (isJalali ? 'فردا (۱ روز دیگر)' : 'Tomorrow (1d)')
+                                : this.getDaysLeftLabel(evDate);
+                            return `
+                            <div class="cal-ev-row" ${isJalali ? 'dir="rtl"' : 'dir="ltr"'} style="--ev-cat-color:${this.getCategoryColor(ev.category)}; padding:8px 10px; font-size:12px;">
+                                <div style="display:flex; flex-direction:column; gap:2px; min-width:0; flex:1;">
                                     <span dir="auto" style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${this.escapeHtml(ev.title)}</span>
-                                    <span style="font-size:10px; color:var(--text-secondary, #94a3b8);">
-                                        ${this.formatIsoForDisplay(ev.occurrenceDate || ev.date)}${ev.time ? ' • ' + ev.time : ''} • ${this.getDaysLeftLabel(ev.occurrenceDate || ev.date)}${ev.repeat && ev.repeat !== 'none' ? ` • ↻ ${ev.repeat}` : ''}
+                                    <span dir="${isJalali ? 'rtl' : 'ltr'}" style="font-size:10px; color:var(--text-secondary, #94a3b8);">
+                                        ${this.formatIsoForDisplay(evDate)}${ev.time ? ` • <bdi dir="ltr">${ev.time}</bdi>` : ''}${ev.repeat && ev.repeat !== 'none' ? ` • ↻ ${ev.repeat}` : ''}
                                     </span>
                                 </div>
-                                <button type="button" class="cal-ev-del" data-id="${ev.id}" title="Delete">&times;</button>
+                                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                    <span class="cal-cd-badge ${diffDays <= 1 && diffDays >= 0 ? 'soon' : ''}">${cdText}</span>
+                                    <button type="button" class="cal-ev-del" data-id="${ev.id}" title="Delete">&times;</button>
+                                </div>
                             </div>
-                        `).join('') : `<div style="text-align:center; padding:12px; font-size:11.5px; color:var(--text-secondary, #94a3b8);">${activeTab === 'upcoming' ? (isJalali ? 'رویدادی در آینده ثبت نشده است.' : 'No upcoming events scheduled.') : (isJalali ? 'برای این تاریخ رویدادی ثبت نشده است.' : 'No events scheduled here yet.')}</div>`}
+                        `;
+                        }).join('') : `<div style="text-align:center; padding:12px; font-size:11.5px; color:var(--text-secondary, #94a3b8);">${activeTab === 'upcoming' ? (isJalali ? 'رویدادی در آینده ثبت نشده است.' : 'No upcoming events scheduled.') : (isJalali ? 'برای این تاریخ رویدادی ثبت نشده است.' : 'No events scheduled here yet.')}</div>`}
                     </div>
                 </div>
             `;
