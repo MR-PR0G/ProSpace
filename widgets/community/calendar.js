@@ -616,7 +616,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.3',
+            version: '2.2.4',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -648,19 +648,23 @@ export default class CalendarWidget extends BaseWidget {
     }
 
     getUpcomingEvents(sourceEvents = null, options = {}) {
-        const { includeToday = true } = options || {};
+        const { includeToday = true, anchorIso = null } = options || {};
         const events = Array.isArray(sourceEvents)
             ? sourceEvents
             : (Array.isArray(this.config.events) ? this.config.events : []);
         if (events.length === 0) return [];
         const calType = this.config.calendarType || 'gregorian';
-        const now = this.getTodayDateObj();
+        let baseDate = this.getTodayDateObj();
+        if (anchorIso && /^\d{4}-\d{2}-\d{2}$/.test(anchorIso)) {
+            const [ay, am, ad] = anchorIso.split('-').map(Number);
+            baseDate = new Date(ay, am - 1, ad);
+        }
         const expanded = [];
         const seenKeys = new Set();
         const startOffset = includeToday ? 0 : 1;
 
         for (let offset = startOffset; offset < 60; offset++) {
-            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+            const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset);
             const iso = formatIso(d.getFullYear(), d.getMonth() + 1, d.getDate());
             for (const ev of events) {
                 if (eventMatchesDate(ev, iso, calType)) {
@@ -673,7 +677,7 @@ export default class CalendarWidget extends BaseWidget {
             }
         }
 
-        const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 59);
+        const cutoff = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 59);
         const cutoffIso = formatIso(cutoff.getFullYear(), cutoff.getMonth() + 1, cutoff.getDate());
         const futureOneOff = events
             .filter(ev => (ev.repeat || 'none') === 'none' && ev.date && ev.date > cutoffIso)
@@ -1081,7 +1085,7 @@ export default class CalendarWidget extends BaseWidget {
                 .map(e => ({ ...e, occurrenceDate: selectedIso }))
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
-            const upcomingEvents = this.getUpcomingEvents(events, { includeToday: false });
+            const upcomingEvents = this.getUpcomingEvents(events, { includeToday: false, anchorIso: selectedIso });
             const listEvents = activeTab === 'day' ? dayEvents : upcomingEvents;
 
             const [selGy, selGm, selGd] = selectedIso.split('-').map(Number);
