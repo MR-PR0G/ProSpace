@@ -616,7 +616,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.4',
+            version: '2.2.5',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -688,18 +688,30 @@ export default class CalendarWidget extends BaseWidget {
         return merged;
     }
 
-    getDaysDiff(dateStr) {
-        const now = this.getTodayDateObj();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const target = new Date(dateStr + 'T00:00:00');
-        return Math.round((target - today) / 86400000);
+    getDaysDiff(targetIso, anchorIso = null) {
+        if (!targetIso || typeof targetIso !== 'string') return 0;
+        const [ty, tm, td] = targetIso.split('-').map(Number);
+        if (!ty || !tm || !td) return 0;
+        let ay, am, ad;
+        if (anchorIso && typeof anchorIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(anchorIso)) {
+            [ay, am, ad] = anchorIso.split('-').map(Number);
+        } else {
+            const now = this.getTodayDateObj();
+            ay = now.getFullYear();
+            am = now.getMonth() + 1;
+            ad = now.getDate();
+        }
+        return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(ay, am - 1, ad)) / 86400000);
     }
 
-    getDaysLeftLabel(dateStr) {
+    getDaysLeftLabel(dateStr, anchorIso = null) {
         const isJalali = this.config.calendarType === 'jalali';
-        const diff = this.getDaysDiff(dateStr);
+        const diff = this.getDaysDiff(dateStr, anchorIso);
+        const now = this.getTodayDateObj();
+        const todayIso = formatIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        const anchoredToToday = !anchorIso || anchorIso === todayIso;
         if (diff === 0) return isJalali ? 'امروز' : 'Today';
-        if (diff === 1) return isJalali ? 'فردا' : 'Tomorrow';
+        if (diff === 1 && anchoredToToday) return isJalali ? 'فردا' : 'Tomorrow';
         if (diff < 0) return isJalali ? `${Math.abs(diff)} روز پیش` : `${Math.abs(diff)}d ago`;
         return isJalali ? `${diff} روز دیگر` : `In ${diff}d`;
     }
@@ -1204,10 +1216,21 @@ export default class CalendarWidget extends BaseWidget {
                         </div>
                         ${listEvents.length > 0 ? listEvents.map(ev => {
                             const evDate = ev.occurrenceDate || ev.date;
-                            const diffDays = this.getDaysDiff(evDate);
-                            const cdText = diffDays === 1
-                                ? (isJalali ? 'فردا (۱ روز دیگر)' : 'Tomorrow (1d)')
-                                : this.getDaysLeftLabel(evDate);
+                            const nowObj = this.getTodayDateObj();
+                            const todayIso = formatIso(nowObj.getFullYear(), nowObj.getMonth() + 1, nowObj.getDate());
+                            const refIso = activeTab === 'upcoming' ? selectedIso : todayIso;
+                            const diffDays = this.getDaysDiff(evDate, refIso);
+                            const anchoredToToday = refIso === todayIso;
+                            let cdText;
+                            if (diffDays === 1 && anchoredToToday) {
+                                cdText = isJalali ? 'فردا (۱ روز دیگر)' : 'Tomorrow (1d)';
+                            } else {
+                                cdText = this.getDaysLeftLabel(evDate, refIso);
+                                if (activeTab === 'upcoming' && !anchoredToToday && evDate === todayIso) {
+                                    cdText = isJalali ? `${cdText} • امروز` : `${cdText} • Today`;
+                                }
+                            }
+                            const isSoon = (anchoredToToday && diffDays <= 1 && diffDays >= 0) || evDate === todayIso;
                             return `
                             <div class="cal-ev-row" ${isJalali ? 'dir="rtl"' : 'dir="ltr"'} style="--ev-cat-color:${this.getCategoryColor(ev.category)}; padding:8px 10px; font-size:12px;">
                                 <div style="display:flex; flex-direction:column; gap:2px; min-width:0; flex:1;">
@@ -1217,7 +1240,7 @@ export default class CalendarWidget extends BaseWidget {
                                     </span>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                                    <span class="cal-cd-badge ${diffDays <= 1 && diffDays >= 0 ? 'soon' : ''}">${cdText}</span>
+                                    <span class="cal-cd-badge ${isSoon ? 'soon' : ''}">${cdText}</span>
                                     <button type="button" class="cal-ev-del" data-id="${ev.id}" title="Delete">&times;</button>
                                 </div>
                             </div>
