@@ -2,7 +2,7 @@ import { BaseWidget } from '../base.js';
 
 const MARKET_CACHE_KEY = 'progrid_market_rates_cache';
 const MARKET_HISTORY_KEY = 'progrid_market_history_cache';
-const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v4';
+const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v5';
 const MARKET_CUSTOM_ASSETS_KEY = 'progrid_custom_market_assets';
 const LIVE_REFRESH_INTERVAL_MS = 15000;
 
@@ -17,18 +17,21 @@ export const TGJU_OHLC_CONFIG = {
 };
 
 export const CHART_TIMEFRAMES = {
-    '15m': { label: '15m', tv: '15', tvRange: '1D', bn: '15m', limit: 240, defaultVisible: 48, cgDays: '3', stepMs: 15 * 60 * 1000 },
-    '1D':  { label: '1D',  tv: '30', tvRange: '1D', bn: '30m', limit: 240, defaultVisible: 48, cgDays: '7', stepMs: 30 * 60 * 1000 },
-    '1W':  { label: '1W',  tv: '120', tvRange: '5D', bn: '2h',  limit: 240, defaultVisible: 64, cgDays: '30', stepMs: 2 * 60 * 60 * 1000 },
-    '1M':  { label: '1M',  tv: '360', tvRange: '1M', bn: '6h',  limit: 240, defaultVisible: 72, cgDays: '90', stepMs: 6 * 60 * 60 * 1000 },
-    '3M':  { label: '3M',  tv: 'D',   tvRange: '3M', bn: '1d',  limit: 240, defaultVisible: 90, cgDays: '180', stepMs: 24 * 60 * 60 * 1000 },
-    '1Y':  { label: '1Y',  tv: 'W',   tvRange: '12M', bn: '3d', limit: 240, defaultVisible: 84, cgDays: '365', stepMs: 3 * 24 * 60 * 60 * 1000 },
-    '1H':  { label: '1H',  tv: '60',  tvRange: '5D', bn: '1h',  limit: 240, defaultVisible: 52, cgDays: '14', stepMs: 60 * 60 * 1000 },
-    '4H':  { label: '4H',  tv: '240', tvRange: '1M', bn: '4h',  limit: 240, defaultVisible: 60, cgDays: '30', stepMs: 4 * 60 * 60 * 1000 }
+    '1m':  { label: '1m',  tv: '1',   bn: '1m',  cbGran: 60,    limit: 300, inlineVisible: 40, defaultVisible: 55, cgDays: '1',   stepMs: 60 * 1000,            intraday: true,  maxAgeMs: 45000 },
+    '15m': { label: '15m', tv: '15',  bn: '15m', cbGran: 900,   limit: 300, inlineVisible: 32, defaultVisible: 48, cgDays: '1',   stepMs: 15 * 60 * 1000,       intraday: true,  maxAgeMs: 120000 },
+    '1H':  { label: '1H',  tv: '60',  bn: '1h',  cbGran: 3600,  limit: 300, inlineVisible: 36, defaultVisible: 48, cgDays: '7',   stepMs: 60 * 60 * 1000,       intraday: true,  maxAgeMs: 240000 },
+    '4H':  { label: '4H',  tv: '240', bn: '4h',  cbGran: 21600, limit: 300, inlineVisible: 40, defaultVisible: 52, cgDays: '30',  stepMs: 4 * 60 * 60 * 1000,   intraday: true,  maxAgeMs: 420000 },
+    '1D':  { label: '1D',  tv: 'D',   bn: '1d',  cbGran: 86400, limit: 365, inlineVisible: 30, defaultVisible: 45, cgDays: '90',  stepMs: 24 * 60 * 60 * 1000,  intraday: false, maxAgeMs: 600000 },
+    '1W':  { label: '1W',  tv: 'W',   bn: '1w',  cbGran: 86400, limit: 156, inlineVisible: 26, defaultVisible: 42, cgDays: '365', stepMs: 7 * 24 * 60 * 60 * 1000, intraday: false, maxAgeMs: 900000, agg: 'week' },
+    '1M':  { label: '1M',  tv: 'M',   bn: '1M',  cbGran: 86400, limit: 60,  inlineVisible: 18, defaultVisible: 24, cgDays: 'max', stepMs: 30 * 24 * 60 * 60 * 1000, intraday: false, maxAgeMs: 1800000, agg: 'month' },
+    '3M':  { label: '3M',  tv: 'D',   bn: '1d',  cbGran: 86400, limit: 400, inlineVisible: 65, defaultVisible: 90, cgDays: '180', stepMs: 24 * 60 * 60 * 1000,  intraday: false, maxAgeMs: 900000 },
+    '1Y':  { label: '1Y',  tv: 'W',   bn: '1w',  cbGran: 86400, limit: 156, inlineVisible: 44, defaultVisible: 52, cgDays: '365', stepMs: 7 * 24 * 60 * 60 * 1000, intraday: false, maxAgeMs: 1800000, agg: 'week' }
 };
 
-export const WIDGET_QUICK_RANGES = ['1D', '1W', '1M', '1Y'];
-export const MODAL_RANGES = ['15m', '1D', '1W', '1M', '3M', '1Y'];
+export const WIDGET_QUICK_RANGES = ['1m', '15m', '1H', '1D', '1W'];
+export const DAILY_QUICK_RANGES  = ['1D', '1W', '1M', '3M', '1Y'];
+export const MODAL_RANGES        = ['1m', '15m', '1H', '4H', '1D', '1W', '1M'];
+export const DAILY_MODAL_RANGES  = ['1D', '1W', '1M', '3M', '1Y'];
 
 const TV_SYMBOLS = {
     BTC: 'BINANCE:BTCUSDT',
@@ -262,6 +265,48 @@ export function parseTgjuOhlcRows(rows, divisor = 10, liveAsset = null) {
     return sorted;
 }
 
+/**
+ * Aggregate daily OHLCV bars into genuine weekly ('week') or monthly ('month') candles.
+ */
+export function aggregateOhlcBars(dailyBars, mode = 'week') {
+    if (!Array.isArray(dailyBars) || dailyBars.length === 0) return [];
+    if (mode !== 'week' && mode !== 'month') return dailyBars;
+
+    const groups = new Map();
+    for (let i = 0; i < dailyBars.length; i++) {
+        const b = dailyBars[i];
+        const ts = Number(b[0]);
+        if (!Number.isFinite(ts)) continue;
+        const d = new Date(ts);
+        let key;
+        let bucketTs;
+        if (mode === 'week') {
+            const dow = d.getUTCDay(); // 0=Sun..6=Sat
+            const diffToMon = (dow + 6) % 7;
+            const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - diffToMon, 12, 0, 0));
+            key = mon.toISOString().slice(0, 10);
+            bucketTs = mon.getTime();
+        } else {
+            const y = d.getUTCFullYear();
+            const m = d.getUTCMonth();
+            key = `${y}-${String(m + 1).padStart(2, '0')}`;
+            bucketTs = Date.UTC(y, m, 15, 12, 0, 0);
+        }
+
+        const existing = groups.get(key);
+        const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]), v = Number(b[5] || 0);
+        if (!existing) {
+            groups.set(key, [bucketTs, o, h, l, c, v]);
+        } else {
+            existing[2] = Math.max(existing[2], h);
+            existing[3] = Math.min(existing[3], l);
+            existing[4] = c;
+            existing[5] += v;
+        }
+    }
+    return Array.from(groups.values()).sort((a, b) => a[0] - b[0]);
+}
+
 function loadCustomAssetsStore() {
     if (typeof localStorage === 'undefined') return [];
     try {
@@ -362,15 +407,20 @@ async function searchCryptoMarkets(query) {
 
     try {
         if (!_binanceAllTickersCache || Date.now() - _binanceAllTickersTs > 600000) {
-            const res = await fetch('https://api.binance.com/api/v3/ticker/24hr', { signal: AbortSignal.timeout(4000) });
-            if (res.ok) {
-                const all = await res.json();
-                if (Array.isArray(all)) {
-                    _binanceAllTickersCache = all.filter(t =>
-                        t.symbol && t.symbol.endsWith('USDT') && parseFloat(t.quoteVolume || 0) > 250000
-                    ).sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0));
-                    _binanceAllTickersTs = Date.now();
-                }
+            for (const host of ['https://data-api.binance.vision', 'https://api.binance.com']) {
+                try {
+                    const res = await fetch(`${host}/api/v3/ticker/24hr`, { signal: AbortSignal.timeout(4000) });
+                    if (res.ok) {
+                        const all = await res.json();
+                        if (Array.isArray(all)) {
+                            _binanceAllTickersCache = all.filter(t =>
+                                t.symbol && t.symbol.endsWith('USDT') && parseFloat(t.quoteVolume || 0) > 250000
+                            ).sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0));
+                            _binanceAllTickersTs = Date.now();
+                            break;
+                        }
+                    }
+                } catch {}
             }
         }
         if (Array.isArray(_binanceAllTickersCache)) {
@@ -546,7 +596,7 @@ const FINANCE_STYLES_CSS = `
     /* Single-Asset Inline Pro Hero + Tall Interactive Chart */
     .fin-hero-inline {
         display: flex; align-items: center; justify-content: space-between;
-        gap: 6px; flex-shrink: 0; flex-wrap: nowrap;
+        gap: 4px 6px; flex-shrink: 0; flex-wrap: wrap;
     }
     .fin-hero-price-row {
         display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden;
@@ -586,7 +636,7 @@ const FINANCE_STYLES_CSS = `
         flex: 1 1 auto; width: 100%; min-height: 76px; position: relative;
         border-radius: 10px; overflow: hidden;
         background: rgba(0, 0, 0, 0.16); border: 1px solid rgba(255, 255, 255, 0.06);
-        cursor: grab; touch-action: pan-y;
+        cursor: grab; touch-action: none;
     }
     body.light-mode .fin-chart-wrap {
         background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.08);
@@ -691,9 +741,9 @@ export default class FinanceWidget extends BaseWidget {
             minW: 3, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.2.1',
+            version: '3.3.0',
             downloads: '11.2k',
-            description: 'Live TradingView & scrollable OHLC candlestick terminal with 1D/1W/1M/1Y ranges, connection status dot, and 15s smart background sync.',
+            description: 'Live TradingView & scrollable OHLC candlestick terminal with multi-timeframe candles (1m–1M), timeline scrollbar, and 15s background sync.',
             defaultConfig: {
                 assets: ['USDIRR', 'GOLD_18K'],
                 primaryAsset: 'USDIRR',
@@ -715,10 +765,13 @@ export default class FinanceWidget extends BaseWidget {
         this.historyCache = this.loadCachedHistory();
         this.ohlcCache = this.loadCachedOhlc();
         this.ohlcMeta = {};
+        this._ohlcFetchedAt = {};
+        this._pendingKlines = new Map();
         this.isLoading = false;
         this._lastKlinesSyncTs = 0;
         this.inlineScrollOffset = 0;
-        this.inlineVisibleBars = 44;
+        const initTf = CHART_TIMEFRAMES[this.config.chartRange];
+        this.inlineVisibleBars = initTf?.inlineVisible || 34;
         this.inlineHoverIdx = -1;
         this._liveTimer = null;
         this._netListenersBound = false;
@@ -811,7 +864,18 @@ export default class FinanceWidget extends BaseWidget {
 
     saveCachedOhlc() {
         if (typeof localStorage === 'undefined') return;
-        try { localStorage.setItem(MARKET_OHLC_KEY, JSON.stringify(this.ohlcCache)); } catch {}
+        try {
+            const keys = Object.keys(this.ohlcCache || {});
+            const compact = {};
+            // Keep up to 14 most-recent series cleanly trimmed for weak-device speed
+            keys.slice(-14).forEach(k => {
+                const arr = this.ohlcCache[k];
+                if (Array.isArray(arr) && arr.length > 0) {
+                    compact[k] = arr.length > 360 ? arr.slice(-360) : arr;
+                }
+            });
+            localStorage.setItem(MARKET_OHLC_KEY, JSON.stringify(compact));
+        } catch {}
     }
 
     getAsset(id) {
@@ -842,6 +906,24 @@ export default class FinanceWidget extends BaseWidget {
             return sym ? `${sym}USDT` : null;
         }
         return null;
+    }
+
+    supportsIntradayOhlc(asset) {
+        if (!asset) return false;
+        return !!this.getBinancePair(asset) || !!(asset.cgId || COINGECKO_IDS[asset.id]);
+    }
+
+    getSupportedRanges(asset, isModal = false) {
+        if (this.supportsIntradayOhlc(asset)) {
+            return isModal ? MODAL_RANGES : WIDGET_QUICK_RANGES;
+        }
+        return isModal ? DAILY_MODAL_RANGES : DAILY_QUICK_RANGES;
+    }
+
+    resolveValidRange(asset, tfKey, isModal = false) {
+        const supported = this.getSupportedRanges(asset, isModal);
+        if (supported.includes(tfKey)) return tfKey;
+        return supported.includes('1D') ? '1D' : supported[0];
     }
 
     getTvSymbol(asset) {
@@ -911,129 +993,189 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     getOhlcSeries(asset, tfKey = '1D') {
-        const key = `${asset.id}_${tfKey}`;
+        const effKey = this.resolveValidRange(asset, tfKey, true);
+        const key = `${asset.id}_${effKey}`;
         const cached = this.ohlcCache && this.ohlcCache[key];
-        if (Array.isArray(cached) && cached.length >= 16) {
+        if (Array.isArray(cached) && cached.length >= 12) {
             return cached.map(b => b.length >= 6 ? b : [Date.now(), b[0], b[1], b[2], b[3], 0]);
         }
-        return this.generateOhlcSeries(asset, tfKey);
+        const dailyKey = `${asset.id}_1D`;
+        const tf = CHART_TIMEFRAMES[effKey];
+        if (tf?.agg && Array.isArray(this.ohlcCache?.[dailyKey]) && this.ohlcCache[dailyKey].length >= 12) {
+            return aggregateOhlcBars(this.ohlcCache[dailyKey], tf.agg);
+        }
+        return this.generateOhlcSeries(asset, effKey);
     }
 
-    async fetchKlinesForTimeframe(assetId, tfKey = '1D') {
+    async fetchKlinesForTimeframe(assetId, tfKey = '1D', force = false) {
         const asset = this.getAsset(assetId);
-        const tf = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1D'];
-        const key = `${assetId}_${tfKey}`;
+        const effKey = this.resolveValidRange(asset, tfKey, true);
+        const tf = CHART_TIMEFRAMES[effKey] || CHART_TIMEFRAMES['1D'];
+        const key = `${assetId}_${effKey}`;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-            return this.getOhlcSeries(asset, tfKey);
+            return this.getOhlcSeries(asset, effKey);
         }
 
-        // 1. Binance Real OHLCV Klines (Crypto + Spot Gold PAXG)
-        const bnPair = this.getBinancePair(asset);
-        if (bnPair) {
-            try {
-                const res = await fetch(
-                    `https://api.binance.com/api/v3/klines?symbol=${bnPair}&interval=${tf.bn}&limit=${tf.limit}`,
-                    { signal: AbortSignal.timeout(4800) }
-                );
-                if (res.ok) {
-                    const raw = await res.json();
-                    if (Array.isArray(raw) && raw.length > 0) {
-                        const bars = raw.map(k => [
-                            Number(k[0]),
-                            parseFloat(k[1]),
-                            parseFloat(k[2]),
-                            parseFloat(k[3]),
-                            parseFloat(k[4]),
-                            parseFloat(k[5] || 0)
-                        ]);
-                        this.ohlcCache[key] = bars;
-                        this.ohlcMeta[key] = { source: `Binance Real ${tf.label} OHLCV`, isReal: true };
-                        const lastBar = bars[bars.length - 1];
-                        if (lastBar && lastBar[4] > 0) {
-                            asset.price = lastBar[4];
-                            this.historyCache[assetId] = bars.slice(-48).map(b => b[4]);
+        const fetchedAt = this._ohlcFetchedAt?.[key] || 0;
+        const maxAge = tf.maxAgeMs || 180000;
+        if (!force && Array.isArray(this.ohlcCache?.[key]) && this.ohlcCache[key].length >= 12 && (Date.now() - fetchedAt < maxAge)) {
+            return this.ohlcCache[key];
+        }
+
+        if (this._pendingKlines?.has(key)) {
+            return this._pendingKlines.get(key);
+        }
+
+        const task = (async () => {
+            const finishBars = (bars, sourceLabel) => {
+                this.ohlcCache[key] = bars;
+                this.ohlcMeta[key] = { source: sourceLabel, isReal: true };
+                this._ohlcFetchedAt[key] = Date.now();
+                const lastBar = bars[bars.length - 1];
+                if (lastBar && lastBar[4] > 0) {
+                    asset.price = lastBar[4];
+                    this.historyCache[assetId] = bars.slice(-48).map(b => b[4]);
+                }
+                this.saveCachedOhlc();
+                return bars;
+            };
+
+            // 1. Real Crypto & Spot Gold OHLCV: Binance Vision (geo-unrestricted) -> Binance Spot -> Coinbase Exchange
+            const bnPair = this.getBinancePair(asset);
+            if (bnPair) {
+                const binanceHosts = [
+                    'https://data-api.binance.vision',
+                    'https://api.binance.com'
+                ];
+                for (const host of binanceHosts) {
+                    try {
+                        const res = await fetch(
+                            `${host}/api/v3/klines?symbol=${bnPair}&interval=${tf.bn}&limit=${tf.limit}`,
+                            { signal: AbortSignal.timeout(4200) }
+                        );
+                        if (res.ok) {
+                            const raw = await res.json();
+                            if (Array.isArray(raw) && raw.length > 0) {
+                                const bars = raw.map(k => [
+                                    Number(k[0]),
+                                    parseFloat(k[1]),
+                                    parseFloat(k[2]),
+                                    parseFloat(k[3]),
+                                    parseFloat(k[4]),
+                                    parseFloat(k[5] || 0)
+                                ]);
+                                return finishBars(bars, `Binance Spot ${tf.label} OHLCV`);
+                            }
                         }
-                        this.saveCachedOhlc();
-                        return bars;
-                    }
+                    } catch (_) {}
                 }
-            } catch (_) {}
-        }
 
-        // 2. TGJU Real Historical OHLC (USD/TMN, Gold 18K, Emami Coin, Tether, Silver, Oil)
-        const tgjuCfg = TGJU_OHLC_CONFIG[assetId];
-        if (tgjuCfg) {
-            try {
-                const res = await fetch(
-                    `https://api.tgju.org/v1/market/indicator/summary-table-data/${tgjuCfg.slug}?length=${Math.min(240, tf.limit)}`,
-                    { signal: AbortSignal.timeout(5500) }
-                );
-                if (res.ok) {
-                    const json = await res.json();
-                    const parsed = parseTgjuOhlcRows(json?.data, tgjuCfg.divisor, asset);
-                    if (parsed.length >= 6) {
-                        this.ohlcCache[key] = parsed;
-                        this.ohlcMeta[key] = { source: tgjuCfg.label, isReal: true };
-                        this.historyCache[assetId] = parsed.slice(-30).map(b => b[4]);
-                        this.saveCachedOhlc();
-                        return parsed;
-                    }
+                // Coinbase Exchange real multi-granularity fallback (CORS * public)
+                const baseSym = bnPair.replace(/USDT$|BUSD$|USD$/i, '');
+                if (baseSym && baseSym !== 'PAXG' && tf.cbGran) {
+                    try {
+                        const res = await fetch(
+                            `https://api.exchange.coinbase.com/products/${encodeURIComponent(baseSym)}-USD/candles?granularity=${tf.cbGran}`,
+                            { signal: AbortSignal.timeout(4500) }
+                        );
+                        if (res.ok) {
+                            const raw = await res.json();
+                            if (Array.isArray(raw) && raw.length > 0) {
+                                // Coinbase returns [timeSec, low, high, open, close, volume] newest first
+                                let bars = raw
+                                    .map(k => [Number(k[0]) * 1000, Number(k[3]), Number(k[2]), Number(k[1]), Number(k[4]), Number(k[5] || 0)])
+                                    .sort((a, b) => a[0] - b[0]);
+                                if (tf.agg) bars = aggregateOhlcBars(bars, tf.agg);
+                                if (bars.length >= 8) {
+                                    return finishBars(bars, `Coinbase Real ${tf.label} OHLCV`);
+                                }
+                            }
+                        }
+                    } catch (_) {}
                 }
-            } catch (_) {}
-        }
+            }
 
-        // 3. Real ECB Daily FX History (EURUSD / GBPUSD)
-        if (assetId === 'EURUSD' || assetId === 'GBPUSD') {
-            try {
-                const baseCur = assetId.slice(0, 3);
-                const startDate = new Date(Date.now() - 240 * 86400000).toISOString().slice(0, 10);
-                const res = await fetch(
-                    `https://api.frankfurter.app/${startDate}..?from=${baseCur}&to=USD`,
-                    { signal: AbortSignal.timeout(5000) }
-                );
-                if (res.ok) {
-                    const fx = await res.json();
-                    const entries = Object.entries(fx?.rates || {}).sort((a, b) => a[0].localeCompare(b[0]));
-                    if (entries.length >= 6) {
-                        const bars = entries.map(([dt, obj], idx) => {
-                            const c = Number(obj?.USD);
-                            const o = idx > 0 ? Number(entries[idx - 1][1]?.USD || c) : c;
-                            return [Date.parse(`${dt}T12:00:00Z`), o, Math.max(o, c), Math.min(o, c), c, 0];
-                        });
-                        this.ohlcCache[key] = bars;
-                        this.ohlcMeta[key] = { source: 'ECB Real Daily FX', isReal: true };
-                        this.saveCachedOhlc();
-                        return bars;
+            // 2. TGJU Real Historical OHLC (USD/TMN, Gold 18K, Emami Coin, Tether, Silver, Oil) — supports deep 720-day scroll + Weekly/Monthly aggregation
+            const tgjuCfg = TGJU_OHLC_CONFIG[assetId];
+            if (tgjuCfg) {
+                try {
+                    const reqLen = (effKey === '1W' || effKey === '1M' || effKey === '1Y') ? 720 : Math.max(365, tf.limit || 365);
+                    const res = await fetch(
+                        `https://api.tgju.org/v1/market/indicator/summary-table-data/${tgjuCfg.slug}?length=${reqLen}`,
+                        { signal: AbortSignal.timeout(5500) }
+                    );
+                    if (res.ok) {
+                        const json = await res.json();
+                        const dailyBars = parseTgjuOhlcRows(json?.data, tgjuCfg.divisor, asset);
+                        if (dailyBars.length >= 6) {
+                            this.ohlcCache[`${assetId}_1D`] = dailyBars;
+                            this._ohlcFetchedAt[`${assetId}_1D`] = Date.now();
+                            const finalBars = tf.agg ? aggregateOhlcBars(dailyBars, tf.agg) : dailyBars;
+                            const modeLbl = tf.agg === 'week' ? 'Weekly Aggregated' : (tf.agg === 'month' ? 'Monthly Aggregated' : 'Daily OHLC');
+                            return finishBars(finalBars, `${tgjuCfg.label} (${modeLbl})`);
+                        }
                     }
-                }
-            } catch (_) {}
-        }
+                } catch (_) {}
+            }
 
-        // 4. CoinGecko OHLC fallback for non-Binance coins
-        const cgId = asset.cgId || COINGECKO_IDS[assetId];
-        if (cgId) {
-            try {
-                const res = await fetch(
-                    `https://api.coingecko.com/api/v3/coins/${cgId}/ohlc?vs_currency=usd&days=${tf.cgDays}`,
-                    { signal: AbortSignal.timeout(4800) }
-                );
-                if (res.ok) {
-                    const raw = await res.json();
-                    if (Array.isArray(raw) && raw.length > 0) {
-                        const bars = raw.map(k => [Number(k[0]), k[1], k[2], k[3], k[4], 0]);
-                        this.ohlcCache[key] = bars;
-                        this.ohlcMeta[key] = { source: 'CoinGecko Real OHLC', isReal: true };
-                        this.saveCachedOhlc();
-                        return bars;
+            // 3. Real ECB Daily FX History (EURUSD / GBPUSD) with Weekly/Monthly aggregation
+            if (assetId === 'EURUSD' || assetId === 'GBPUSD') {
+                try {
+                    const baseCur = assetId.slice(0, 3);
+                    const daysBack = (effKey === '1M' || effKey === '1Y') ? 720 : 365;
+                    const startDate = new Date(Date.now() - daysBack * 86400000).toISOString().slice(0, 10);
+                    const res = await fetch(
+                        `https://api.frankfurter.app/${startDate}..?from=${baseCur}&to=USD`,
+                        { signal: AbortSignal.timeout(5000) }
+                    );
+                    if (res.ok) {
+                        const fx = await res.json();
+                        const entries = Object.entries(fx?.rates || {}).sort((a, b) => a[0].localeCompare(b[0]));
+                        if (entries.length >= 6) {
+                            const dailyBars = entries.map(([dt, obj], idx) => {
+                                const c = Number(obj?.USD);
+                                const o = idx > 0 ? Number(entries[idx - 1][1]?.USD || c) : c;
+                                return [Date.parse(`${dt}T12:00:00Z`), o, Math.max(o, c), Math.min(o, c), c, 0];
+                            });
+                            this.ohlcCache[`${assetId}_1D`] = dailyBars;
+                            this._ohlcFetchedAt[`${assetId}_1D`] = Date.now();
+                            const finalBars = tf.agg ? aggregateOhlcBars(dailyBars, tf.agg) : dailyBars;
+                            return finishBars(finalBars, `ECB Real ${effKey} FX`);
+                        }
                     }
-                }
-            } catch (_) {}
-        }
+                } catch (_) {}
+            }
 
-        const derived = this.generateOhlcSeries(asset, tfKey);
-        this.ohlcCache[key] = derived;
-        this.ohlcMeta[key] = { source: 'Offline Estimated Baseline', isReal: false };
-        return derived;
+            // 4. CoinGecko OHLC fallback for non-Binance/Coinbase coins
+            const cgId = asset.cgId || COINGECKO_IDS[assetId];
+            if (cgId) {
+                try {
+                    const res = await fetch(
+                        `https://api.coingecko.com/api/v3/coins/${cgId}/ohlc?vs_currency=usd&days=${tf.cgDays}`,
+                        { signal: AbortSignal.timeout(4800) }
+                    );
+                    if (res.ok) {
+                        const raw = await res.json();
+                        if (Array.isArray(raw) && raw.length > 0) {
+                            const bars = raw.map(k => [Number(k[0]), k[1], k[2], k[3], k[4], 0]);
+                            return finishBars(bars, `CoinGecko Real ${tf.label} OHLC`);
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            const derived = this.generateOhlcSeries(asset, effKey);
+            this.ohlcCache[key] = derived;
+            this.ohlcMeta[key] = { source: 'Offline Estimated Baseline', isReal: false };
+            return derived;
+        })();
+
+        this._pendingKlines.set(key, task);
+        try {
+            return await task;
+        } finally {
+            this._pendingKlines.delete(key);
+        }
     }
 
     // Tight-bounded crisp sparkline for 2x2/multi-asset subcards
@@ -1070,9 +1212,9 @@ export default class FinanceWidget extends BaseWidget {
         return { lineD, areaD };
     }
 
-    buildCandlestickSvg(bars, width, height) {
+    buildCandlestickSvg(bars, width, height, visibleCount = 34) {
         if (!bars || bars.length === 0) return '';
-        const slice = bars.slice(-34);
+        const slice = bars.slice(-Math.max(10, visibleCount));
         const { minP, range } = computeYBounds(slice, 0.05);
         const padY = 2;
         const effH = height - padY * 2;
@@ -1168,27 +1310,29 @@ export default class FinanceWidget extends BaseWidget {
         let selectedCdn = '';
 
         const cryptoTask = (async () => {
-            try {
-                const symbolsParam = JSON.stringify(Array.from(pairSet));
-                const cryptoRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4500) });
-                if (cryptoRes.ok) {
-                    const arr = await cryptoRes.json();
-                    if (Array.isArray(arr) && arr.length > 0) {
-                        arr.forEach(item => {
-                            const assetId = binancePairsMap[item.symbol] || item.symbol.replace('USDT', '');
-                            const target = this.getAsset(assetId);
-                            if (target) {
-                                target.price = parseFloat(item.lastPrice);
-                                target.change = parseFloat(item.priceChangePercent);
-                                target.high = parseFloat(item.highPrice);
-                                target.low = parseFloat(item.lowPrice);
-                            }
-                        });
-                        cryptoFetched = true;
-                        return;
+            const symbolsParam = JSON.stringify(Array.from(pairSet));
+            for (const host of ['https://data-api.binance.vision', 'https://api.binance.com']) {
+                try {
+                    const cryptoRes = await fetch(`${host}/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4000) });
+                    if (cryptoRes.ok) {
+                        const arr = await cryptoRes.json();
+                        if (Array.isArray(arr) && arr.length > 0) {
+                            arr.forEach(item => {
+                                const assetId = binancePairsMap[item.symbol] || item.symbol.replace('USDT', '');
+                                const target = this.getAsset(assetId);
+                                if (target) {
+                                    target.price = parseFloat(item.lastPrice);
+                                    target.change = parseFloat(item.priceChangePercent);
+                                    target.high = parseFloat(item.highPrice);
+                                    target.low = parseFloat(item.lowPrice);
+                                }
+                            });
+                            cryptoFetched = true;
+                            return;
+                        }
                     }
-                }
-            } catch {}
+                } catch {}
+            }
 
             try {
                 const cgList = ['bitcoin', 'ethereum', 'solana', 'the-open-network'];
@@ -1475,9 +1619,15 @@ export default class FinanceWidget extends BaseWidget {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
 
-        const tfKey = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
+        const tfKey = this.resolveValidRange(asset, this.config.chartRange, false);
+        const tfSpec = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1D'];
+        if (this._inlineRangeKey !== tfKey) {
+            this._inlineRangeKey = tfKey;
+            this.inlineVisibleBars = tfSpec.inlineVisible || 34;
+        }
         const allBars = this.getOhlcSeries(asset, tfKey);
-        const { slice, clampedOffset } = computeVisibleSlice(allBars, this.inlineVisibleBars, this.inlineScrollOffset);
+        const effVisible = Math.max(10, Math.min(this.inlineVisibleBars, allBars.length > 18 ? allBars.length - 6 : allBars.length));
+        const { slice, clampedOffset } = computeVisibleSlice(allBars, effVisible, this.inlineScrollOffset);
         this.inlineScrollOffset = clampedOffset;
         if (!slice.length) return;
 
@@ -1565,9 +1715,14 @@ export default class FinanceWidget extends BaseWidget {
         for (let i = 0; i < slice.length; i += stepLbl) {
             const x = (i + 0.5) * slotW;
             const dt = new Date(slice[i][0]);
-            const lbl = (tfKey === '1M' || tfKey === '3M' || tfKey === '1Y')
-                ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                : dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+            let lbl;
+            if (tfKey === '1M') {
+                lbl = dt.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            } else if (tfKey === '1D' || tfKey === '1W' || tfKey === '3M' || tfKey === '1Y') {
+                lbl = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            } else {
+                lbl = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+            }
             ctx.fillText(lbl, Math.max(16, Math.min(plotW - 16, x)), h - 2);
         }
 
@@ -1604,8 +1759,8 @@ export default class FinanceWidget extends BaseWidget {
         const targetB = (this.inlineHoverIdx >= 0 && this.inlineHoverIdx < slice.length) ? slice[this.inlineHoverIdx] : slice[slice.length - 1];
         if (targetB && hudTextEl) {
             const dt = new Date(targetB[0]);
-            const tStr = (tfKey === '1M' || tfKey === '3M' || tfKey === '1Y')
-                ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            const tStr = (tfKey === '1D' || tfKey === '1W' || tfKey === '1M' || tfKey === '3M' || tfKey === '1Y')
+                ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
                 : `${dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
             if (this.inlineHoverIdx >= 0) {
                 hudTextEl.textContent = `${tStr} • O:${this.formatPrice(targetB[1], asset, true)} H:${this.formatPrice(targetB[2], asset, true)} L:${this.formatPrice(targetB[3], asset, true)} C:${this.formatPrice(targetB[4], asset, true)}`;
@@ -1634,7 +1789,9 @@ export default class FinanceWidget extends BaseWidget {
         const isIRT = this.config.baseCurrency === 'IRT';
         const coordsH = (this.config.h !== undefined) ? this.config.h : (this.config.defaultH || 2);
         const isCompact = (coordsH === 1);
-        const activeRange = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
+        const primaryForRange = trackedAssets[0];
+        const quickRanges = this.getSupportedRanges(primaryForRange, false);
+        const activeRange = this.resolveValidRange(primaryForRange, this.config.chartRange, false);
         const conn = this.getUiConnectionStatus();
         ensureFinanceStyles();
 
@@ -1710,7 +1867,7 @@ export default class FinanceWidget extends BaseWidget {
             if (count === 1) {
                 const asset = trackedAssets[0];
                 const isUp = (asset.change || 0) >= 0;
-                const rangesHtml = WIDGET_QUICK_RANGES.map(rk => `
+                const rangesHtml = quickRanges.map(rk => `
                     <button type="button" class="fin-range-btn ${activeRange === rk ? 'active' : ''}" data-range="${rk}">${rk}</button>
                 `).join('');
 
@@ -1738,15 +1895,18 @@ export default class FinanceWidget extends BaseWidget {
                 `;
             } else if (count === 2) {
                 const chartStyle = this.config.chartStyle || 'candles';
-                const rangesHtml = WIDGET_QUICK_RANGES.map(rk => `
+                const dualRanges = trackedAssets.some(a => this.supportsIntradayOhlc(a)) ? WIDGET_QUICK_RANGES : DAILY_QUICK_RANGES;
+                const rangesHtml = dualRanges.map(rk => `
                     <button type="button" class="fin-range-btn ${activeRange === rk ? 'active' : ''}" data-range="${rk}">${rk}</button>
                 `).join('');
+                const tfSvgBars = Math.min(44, CHART_TIMEFRAMES[activeRange]?.inlineVisible || 34);
                 const cardsHtml = trackedAssets.map(asset => {
                     const isUp = (asset.change || 0) >= 0;
-                    const ohlcBars = this.getOhlcSeries(asset, activeRange);
-                    const pts = ohlcBars.slice(-44).map(b => b[4]);
+                    const aRange = this.resolveValidRange(asset, activeRange, false);
+                    const ohlcBars = this.getOhlcSeries(asset, aRange);
+                    const pts = ohlcBars.slice(-tfSvgBars).map(b => b[4]);
                     const chart = this.buildSmoothSvgPath(pts, 140, 56);
-                    const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 140, 56) : '';
+                    const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 140, 56, tfSvgBars) : '';
                     const fullPriceStr = this.formatPrice(asset.price, asset);
                     const curBtn = asset.id === 'USDIRR' ? '' : `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
                     return `
@@ -1968,6 +2128,8 @@ export default class FinanceWidget extends BaseWidget {
                 const rk = btn.getAttribute('data-range');
                 if (!rk || !CHART_TIMEFRAMES[rk]) return;
                 this.config.chartRange = rk;
+                this._inlineRangeKey = rk;
+                this.inlineVisibleBars = CHART_TIMEFRAMES[rk]?.inlineVisible || 34;
                 this.inlineScrollOffset = 0;
                 this.inlineHoverIdx = -1;
                 box.querySelectorAll('.fin-range-btn').forEach(b => b.classList.toggle('active', b === btn));
@@ -2073,26 +2235,30 @@ export default class FinanceWidget extends BaseWidget {
                 dragStartX = e.clientX;
                 dragStartOffset = this.inlineScrollOffset;
                 chartWrap.classList.add('is-panning');
+                chartWrap.setPointerCapture?.(e.pointerId);
 
                 const onMove = (ev) => {
                     const dx = ev.clientX - dragStartX;
-                    if (Math.abs(dx) > 5) didDrag = true;
+                    if (Math.abs(dx) > 4) didDrag = true;
                     if (didDrag) {
                         const rect = canvas.getBoundingClientRect();
-                        const pxPerBar = Math.max(4, (rect.width - 52) / this.inlineVisibleBars);
+                        const pxPerBar = Math.max(4, (rect.width - 52) / Math.max(10, this.inlineVisibleBars));
                         const deltaBars = Math.round(dx / pxPerBar);
                         this.inlineScrollOffset = dragStartOffset + deltaBars;
                         this.inlineHoverIdx = -1;
                         this.drawInlineCanvas(box, primaryAsset);
                     }
                 };
-                const onUp = () => {
+                const onUp = (ev) => {
                     chartWrap.classList.remove('is-panning');
+                    chartWrap.releasePointerCapture?.(ev.pointerId);
                     window.removeEventListener('pointermove', onMove);
                     window.removeEventListener('pointerup', onUp);
+                    window.removeEventListener('pointercancel', onUp);
                 };
                 window.addEventListener('pointermove', onMove);
                 window.addEventListener('pointerup', onUp);
+                window.addEventListener('pointercancel', onUp);
             });
 
             chartWrap.addEventListener('pointermove', e => {
@@ -2101,7 +2267,11 @@ export default class FinanceWidget extends BaseWidget {
                 const rightAxisW = Math.min(62, Math.max(46, Math.round(rect.width * 0.16)));
                 const plotW = Math.max(20, rect.width - rightAxisW);
                 const x = Math.max(0, Math.min(plotW - 1, e.clientX - rect.left));
-                const idx = Math.floor((x / plotW) * this.inlineVisibleBars);
+                const tfK = this.resolveValidRange(primaryAsset, this.config.chartRange, false);
+                const allB = this.getOhlcSeries(primaryAsset, tfK);
+                const effVis = Math.max(10, Math.min(this.inlineVisibleBars, allB.length > 18 ? allB.length - 6 : allB.length));
+                const sliceLen = Math.max(1, Math.min(allB.length, effVis));
+                const idx = Math.min(sliceLen - 1, Math.floor((x / plotW) * sliceLen));
                 if (idx !== this.inlineHoverIdx) {
                     this.inlineHoverIdx = idx;
                     this.drawInlineCanvas(box, primaryAsset);
@@ -2145,13 +2315,13 @@ export default class FinanceWidget extends BaseWidget {
             : [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'];
 
         let activeAssetId = initialAssetId || getTrackedIds()[0] || 'BTC';
-        let activeTfKey = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
-        let chartEngine = (this.getTvSymbol(this.getAsset(activeAssetId)) && navigator.onLine) ? 'tv' : 'ohlc';
+        let activeTfKey = this.resolveValidRange(this.getAsset(activeAssetId), this.config.chartRange || '1D', true);
+        let chartEngine = 'ohlc';
         let activeWs = null;
         let pollTimer = null;
         let activeBars = [];
         let hoverIndex = -1;
-        let modalVisibleCount = 60;
+        let modalVisibleCount = CHART_TIMEFRAMES[activeTfKey]?.defaultVisible || 48;
         let modalScrollOffset = 0;
         let searchDebounce = null;
 
@@ -2186,17 +2356,48 @@ export default class FinanceWidget extends BaseWidget {
 
         const formatAxisTime = (tsMs, tfKey) => {
             const d = new Date(tsMs);
-            if (tfKey === '1M' || tfKey === '3M' || tfKey === '1Y' || tfKey === '1D' && activeBars.length > 80) {
+            if (tfKey === '1M') {
+                return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            }
+            if (tfKey === '1D' || tfKey === '1W' || tfKey === '3M' || tfKey === '1Y') {
                 return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+            if (tfKey === '1H' || tfKey === '4H') {
+                return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}h`;
             }
             return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
         };
 
         const formatFullTime = (tsMs, tfKey) => {
             const d = new Date(tsMs);
+            if (tfKey === '1M') {
+                return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            }
             const datePart = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
-            if (tfKey === '3M' || tfKey === '1Y') return datePart;
+            if (tfKey === '1D' || tfKey === '1W' || tfKey === '3M' || tfKey === '1Y') {
+                return tfKey === '1W' ? `Wk ${datePart}` : datePart;
+            }
             return `${datePart} ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+        };
+
+        const syncScrollbarUi = (totalLen, visLen, offset) => {
+            const track = modal.querySelector('#fin-pro-scroll-track');
+            const thumb = modal.querySelector('#fin-pro-scroll-thumb');
+            const posLbl = modal.querySelector('#fin-pro-scroll-pos');
+            if (!track || !thumb || totalLen <= 0) return;
+            const maxOff = Math.max(0, totalLen - visLen);
+            const widthPct = Math.max(12, Math.min(100, (visLen / totalLen) * 100));
+            const leftPct = maxOff > 0
+                ? ((maxOff - offset) / maxOff) * (100 - widthPct)
+                : 0;
+            thumb.style.width = `${widthPct.toFixed(1)}%`;
+            thumb.style.left = `${leftPct.toFixed(1)}%`;
+            thumb.style.opacity = maxOff > 0 ? '1' : '0.45';
+            if (posLbl) {
+                posLbl.textContent = maxOff > 0
+                    ? (offset > 0 ? `-${offset} / ${totalLen} bars` : `Live • ${totalLen} bars`)
+                    : `${totalLen} bars`;
+            }
         };
 
         const drawProCanvas = () => {
@@ -2220,9 +2421,12 @@ export default class FinanceWidget extends BaseWidget {
 
             if (!activeBars || activeBars.length === 0) return;
 
+            const maxVis = activeBars.length > 24 ? activeBars.length - 6 : activeBars.length;
+            modalVisibleCount = Math.max(12, Math.min(maxVis, modalVisibleCount));
             const { slice, startIdx, clampedOffset } = computeVisibleSlice(activeBars, modalVisibleCount, modalScrollOffset);
             modalScrollOffset = clampedOffset;
             if (jumpBtn) jumpBtn.style.display = clampedOffset > 0 ? 'inline-flex' : 'none';
+            syncScrollbarUi(activeBars.length, slice.length, clampedOffset);
             if (!slice.length) return;
 
             const asset = this.getAsset(activeAssetId);
@@ -2396,50 +2600,61 @@ export default class FinanceWidget extends BaseWidget {
         const startRealtimeFeed = async () => {
             stopRealtime();
             const asset = this.getAsset(activeAssetId);
+            activeTfKey = this.resolveValidRange(asset, activeTfKey, true);
             const tf = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1D'];
             const statusTag = modal.querySelector('#fin-tv-feed-status');
-            modalVisibleCount = tf.defaultVisible || 60;
+            modalVisibleCount = tf.defaultVisible || 48;
             modalScrollOffset = 0;
 
             if (chartEngine === 'ohlc') {
-                if (statusTag) statusTag.textContent = `Loading ${activeTfKey} history (${tf.limit} bars)...`;
+                // Draw cached series immediately so UI never flashes blank while updating
+                activeBars = this.getOhlcSeries(asset, activeTfKey);
+                drawProCanvas();
+                if (statusTag) statusTag.textContent = `Loading ${activeTfKey} real data...`;
                 activeBars = await this.fetchKlinesForTimeframe(activeAssetId, activeTfKey);
                 syncLiveHeaderPrice();
                 drawProCanvas();
 
                 const bnPair = this.getBinancePair(asset);
                 if (bnPair && navigator.onLine) {
-                    try {
-                        activeWs = new WebSocket(`wss://stream.binance.com:9443/ws/${bnPair.toLowerCase()}@kline_${tf.bn}`);
-                        activeWs.onopen = () => {
-                            if (statusTag) statusTag.textContent = `LIVE • Binance ${tf.label} Stream (Drag chart to scroll history)`;
-                        };
-                        activeWs.onmessage = (ev) => {
-                            try {
-                                const msg = JSON.parse(ev.data);
-                                const k = msg?.k;
-                                if (!k) return;
-                                const bar = [Number(k.t), parseFloat(k.o), parseFloat(k.h), parseFloat(k.l), parseFloat(k.c), parseFloat(k.v || 0)];
-                                if (activeBars.length > 0 && activeBars[activeBars.length - 1][0] === bar[0]) {
-                                    activeBars[activeBars.length - 1] = bar;
-                                } else {
-                                    activeBars.push(bar);
-                                    if (activeBars.length > tf.limit) activeBars.shift();
+                    const bindWs = (wsUrl) => {
+                        try {
+                            const ws = new WebSocket(wsUrl);
+                            activeWs = ws;
+                            ws.onopen = () => {
+                                if (statusTag) statusTag.textContent = `LIVE • ${bnPair} (${tf.label} candles • Drag/Scroll history)`;
+                            };
+                            ws.onmessage = (ev) => {
+                                try {
+                                    const msg = JSON.parse(ev.data);
+                                    const k = msg?.k;
+                                    if (!k) return;
+                                    const bar = [Number(k.t), parseFloat(k.o), parseFloat(k.h), parseFloat(k.l), parseFloat(k.c), parseFloat(k.v || 0)];
+                                    if (activeBars.length > 0 && activeBars[activeBars.length - 1][0] === bar[0]) {
+                                        activeBars[activeBars.length - 1] = bar;
+                                    } else {
+                                        activeBars.push(bar);
+                                        if (activeBars.length > tf.limit) activeBars.shift();
+                                    }
+                                    asset.price = bar[4];
+                                    this.ohlcCache[`${activeAssetId}_${activeTfKey}`] = activeBars;
+                                    syncLiveHeaderPrice();
+                                    drawProCanvas();
+                                } catch (_) {}
+                            };
+                            ws.onerror = () => {
+                                if (wsUrl.includes('data-stream.binance.vision')) {
+                                    try { ws.close(); } catch (_) {}
+                                    if (statusTag) statusTag.textContent = `REST • ${tf.label} Candles (15s auto-sync)`;
                                 }
-                                asset.price = bar[4];
-                                this.ohlcCache[`${activeAssetId}_${activeTfKey}`] = activeBars;
-                                syncLiveHeaderPrice();
-                                drawProCanvas();
-                            } catch (_) {}
-                        };
-                        activeWs.onerror = () => {
-                            if (statusTag) statusTag.textContent = `REST • ${tf.label} Candles (15s auto-sync)`;
-                        };
-                    } catch (_) {}
+                            };
+                        } catch (_) {}
+                    };
+                    bindWs(`wss://data-stream.binance.vision:443/ws/${bnPair.toLowerCase()}@kline_${tf.bn}`);
                 } else if (statusTag) {
                     const meta = this.ohlcMeta[`${activeAssetId}_${activeTfKey}`];
                     statusTag.textContent = meta?.source
-                        ? `${meta.source} • Drag to scroll`
+                        ? `${meta.source} • Drag or Scrollbar to inspect history`
                         : (navigator.onLine ? `${asset.name} • ${tf.label}` : `Offline Cached • ${tf.label}`);
                 }
 
@@ -2458,6 +2673,7 @@ export default class FinanceWidget extends BaseWidget {
 
         const renderModal = () => {
             const asset = this.getAsset(activeAssetId);
+            activeTfKey = this.resolveValidRange(asset, activeTfKey, true);
             const tvSym = this.getTvSymbol(asset);
             const canUseTv = !!tvSym && navigator.onLine;
             if (chartEngine === 'tv' && !canUseTv) chartEngine = 'ohlc';
@@ -2478,13 +2694,25 @@ export default class FinanceWidget extends BaseWidget {
                 </button>`;
             }).join('');
 
-            const tfPillsHtml = MODAL_RANGES.map(k => {
+            const supportedModalRanges = this.getSupportedRanges(asset, true);
+            const tfPillsHtml = supportedModalRanges.map(k => {
                 const active = k === activeTfKey;
                 return `<button type="button" class="fin-tv-tf" data-tf="${k}" style="padding:4px 9px; border-radius:7px; border:1px solid ${active ? '#3b82f6' : 'transparent'}; background:${active ? 'rgba(59,130,246,0.22)' : 'transparent'}; color:${active ? '#60a5fa' : textMuted}; font-size:11px; font-weight:700; cursor:pointer;">${k}</button>`;
             }).join('');
 
+            const tvPayload = useTv ? encodeURIComponent(JSON.stringify({
+                autosize: true,
+                symbol: tvSym,
+                interval: tfObj.tv,
+                timezone: 'Etc/UTC',
+                theme: isLight ? 'light' : 'dark',
+                style: '1',
+                locale: 'en',
+                allow_symbol_change: true,
+                support_host: 'https://www.tradingview.com'
+            })) : '';
             const tvUrl = useTv
-                ? `https://s3.tradingview.com/widgetembed/?frameElementId=tv_chart_${activeAssetId}_${activeTfKey}&symbol=${encodeURIComponent(tvSym)}&interval=${encodeURIComponent(tfObj.tv)}&range=${encodeURIComponent(tfObj.tvRange)}&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${isLight ? 'f1f3f6' : '131722'}&studies=MASimple%40tv-basicstudies&theme=${isLight ? 'light' : 'dark'}&style=1&timezone=Etc%2FUTC&withdateranges=1&locale=en`
+                ? `https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#${tvPayload}`
                 : '';
 
             modal.innerHTML = `
@@ -2530,12 +2758,22 @@ export default class FinanceWidget extends BaseWidget {
                         ${useTv ? `
                             <iframe id="fin-tv-iframe" src="${tvUrl}" style="width:100%; height:100%; border:none; display:block;" allowtransparency="true" loading="eager"></iframe>
                         ` : `
-                            <div style="flex:1; display:flex; flex-direction:column; padding:10px 12px 6px; gap:6px; min-height:0;">
+                            <div style="flex:1; display:flex; flex-direction:column; padding:10px 12px 8px; gap:6px; min-height:0;">
                                 <div id="fin-pro-hud" style="display:flex; align-items:center; justify-content:space-between; font-size:10.5px; color:${textMuted}; font-variant-numeric:tabular-nums; flex-wrap:wrap; gap:6px; min-height:16px;">
                                     <span>Loading ${activeTfKey} real-time OHLCV...</span>
                                 </div>
                                 <div style="flex:1; min-height:0; position:relative; width:100%;">
                                     <canvas id="fin-pro-canvas" style="width:100%; height:100%; display:block; cursor:grab; touch-action:none;"></canvas>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:7px; flex-shrink:0; padding-top:2px;">
+                                    <button type="button" id="fin-pan-left" title="Scroll Older History" style="padding:2px 7px; border-radius:6px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.05); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">&lsaquo;</button>
+                                    <div id="fin-pro-scroll-track" title="Drag or click timeline to scroll history" style="flex:1; height:10px; border-radius:999px; background:rgba(148,163,184,0.16); position:relative; cursor:pointer; touch-action:none; overflow:hidden;">
+                                        <div id="fin-pro-scroll-thumb" style="position:absolute; top:1px; bottom:1px; right:0; width:35%; min-width:22px; border-radius:999px; background:#3b82f6; cursor:grab; transition:background 0.15s;"></div>
+                                    </div>
+                                    <button type="button" id="fin-pan-right" title="Scroll Newer" style="padding:2px 7px; border-radius:6px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.05); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">&rsaquo;</button>
+                                    <button type="button" id="fin-zoom-in" title="Zoom In (Fewer Candles)" style="padding:2px 7px; border-radius:6px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.05); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">+</button>
+                                    <button type="button" id="fin-zoom-out" title="Zoom Out (More Candles)" style="padding:2px 7px; border-radius:6px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.05); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">-</button>
+                                    <span id="fin-pro-scroll-pos" style="font-size:9.5px; color:${textMuted}; white-space:nowrap; font-variant-numeric:tabular-nums;">Live</span>
                                 </div>
                             </div>
                         `}
@@ -2687,7 +2925,8 @@ export default class FinanceWidget extends BaseWidget {
                     const plotW = Math.max(20, rect.width - rightAxisW);
 
                     if (isDragging) {
-                        const pxPerBar = Math.max(4, plotW / modalVisibleCount);
+                        const effVis = Math.max(10, Math.min(activeBars.length, modalVisibleCount));
+                        const pxPerBar = Math.max(4, plotW / effVis);
                         const deltaBars = Math.round((ev.clientX - dragStartX) / pxPerBar);
                         modalScrollOffset = dragStartOffset + deltaBars;
                         hoverIndex = -1;
@@ -2696,37 +2935,82 @@ export default class FinanceWidget extends BaseWidget {
                     }
 
                     const x = Math.max(0, Math.min(plotW - 1, ev.clientX - rect.left));
-                    const idx = Math.min(modalVisibleCount - 1, Math.floor((x / plotW) * modalVisibleCount));
+                    const effVis = Math.max(1, Math.min(activeBars.length, modalVisibleCount));
+                    const idx = Math.min(effVis - 1, Math.floor((x / plotW) * effVis));
                     if (idx !== hoverIndex) {
                         hoverIndex = idx;
                         drawProCanvas();
                     }
                 });
 
-                const endDrag = () => {
+                const endDrag = (ev) => {
                     isDragging = false;
                     canvas.style.cursor = 'grab';
+                    if (ev?.pointerId !== undefined) canvas.releasePointerCapture?.(ev.pointerId);
                 };
                 canvas.addEventListener('pointerup', endDrag);
                 canvas.addEventListener('pointercancel', endDrag);
                 canvas.addEventListener('pointerleave', () => {
-                    endDrag();
+                    isDragging = false;
+                    canvas.style.cursor = 'grab';
                     hoverIndex = -1;
                     drawProCanvas();
                 });
 
                 canvas.addEventListener('wheel', ev => {
                     ev.preventDefault();
-                    if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {
+                    if (!activeBars.length) return;
+                    if (ev.ctrlKey || ev.metaKey) {
+                        const maxVis = activeBars.length > 24 ? activeBars.length - 6 : activeBars.length;
+                        modalVisibleCount = Math.max(12, Math.min(maxVis, modalVisibleCount + Math.sign(ev.deltaY) * 6));
+                    } else if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {
                         modalScrollOffset -= Math.sign(ev.deltaX) * 4;
-                    } else if (ev.shiftKey || Math.abs(ev.deltaY) < 40) {
-                        modalScrollOffset += Math.sign(ev.deltaY) * 5;
                     } else {
-                        // Zoom candle density smoothly
-                        modalVisibleCount = Math.max(18, Math.min(activeBars.length, modalVisibleCount + Math.sign(ev.deltaY) * 8));
+                        // Standard mouse wheel scrolls history backward/forward smoothly
+                        modalScrollOffset += Math.sign(ev.deltaY) * 5;
                     }
                     drawProCanvas();
                 }, { passive: false });
+            }
+
+            // Interactive Timeline Scrollbar + Pan & Zoom buttons
+            modal.querySelector('#fin-pan-left')?.addEventListener('click', () => { modalScrollOffset += 8; drawProCanvas(); });
+            modal.querySelector('#fin-pan-right')?.addEventListener('click', () => { modalScrollOffset = Math.max(0, modalScrollOffset - 8); drawProCanvas(); });
+            modal.querySelector('#fin-zoom-in')?.addEventListener('click', () => {
+                modalVisibleCount = Math.max(12, modalVisibleCount - 8);
+                drawProCanvas();
+            });
+            modal.querySelector('#fin-zoom-out')?.addEventListener('click', () => {
+                const maxVis = activeBars.length > 24 ? activeBars.length - 6 : activeBars.length;
+                modalVisibleCount = Math.min(maxVis, modalVisibleCount + 8);
+                drawProCanvas();
+            });
+
+            const scrollTrack = modal.querySelector('#fin-pro-scroll-track');
+            if (scrollTrack) {
+                const scrubToPointer = (clientX) => {
+                    if (!activeBars.length) return;
+                    const rect = scrollTrack.getBoundingClientRect();
+                    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+                    const maxOff = Math.max(0, activeBars.length - modalVisibleCount);
+                    modalScrollOffset = Math.round((1 - ratio) * maxOff);
+                    drawProCanvas();
+                };
+                scrollTrack.addEventListener('pointerdown', ev => {
+                    ev.stopPropagation();
+                    scrollTrack.setPointerCapture?.(ev.pointerId);
+                    scrubToPointer(ev.clientX);
+                    const onMove = (mEv) => scrubToPointer(mEv.clientX);
+                    const onUp = (uEv) => {
+                        scrollTrack.releasePointerCapture?.(uEv.pointerId);
+                        window.removeEventListener('pointermove', onMove);
+                        window.removeEventListener('pointerup', onUp);
+                        window.removeEventListener('pointercancel', onUp);
+                    };
+                    window.addEventListener('pointermove', onMove);
+                    window.addEventListener('pointerup', onUp);
+                    window.addEventListener('pointercancel', onUp);
+                });
             }
 
             startRealtimeFeed();
