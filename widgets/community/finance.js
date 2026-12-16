@@ -2,9 +2,19 @@ import { BaseWidget } from '../base.js';
 
 const MARKET_CACHE_KEY = 'progrid_market_rates_cache';
 const MARKET_HISTORY_KEY = 'progrid_market_history_cache';
-const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v3';
+const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v4';
 const MARKET_CUSTOM_ASSETS_KEY = 'progrid_custom_market_assets';
 const LIVE_REFRESH_INTERVAL_MS = 15000;
+
+export const TGJU_OHLC_CONFIG = {
+    USDIRR:   { slug: 'price_dollar_rl', divisor: 10, label: 'TGJU Real FX OHLC' },
+    USDT:     { slug: 'crypto-tether-irr', divisor: 10, label: 'TGJU Real Tether OHLC' },
+    GOLD_18K: { slug: 'geram18', divisor: 10, label: 'TGJU Real Gold 18K OHLC' },
+    COIN:     { slug: 'sekee', divisor: 10, label: 'TGJU Real Emami Coin OHLC' },
+    GOLD:     { slug: 'ons', divisor: 1, label: 'TGJU Real Gold (oz) OHLC' },
+    SILVER:   { slug: 'silver', divisor: 1, label: 'TGJU Real Silver OHLC' },
+    OIL:      { slug: 'oil', divisor: 1, label: 'TGJU Real Oil OHLC' }
+};
 
 export const CHART_TIMEFRAMES = {
     '15m': { label: '15m', tv: '15', tvRange: '1D', bn: '15m', limit: 240, defaultVisible: 48, cgDays: '3', stepMs: 15 * 60 * 1000 },
@@ -209,6 +219,50 @@ export function computeYBounds(bars, padRatio = 0.06) {
     const adjMin = Math.max(0, minP - pad);
     const adjMax = maxP + pad;
     return { minP: adjMin, maxP: adjMax, range: Math.max(1e-8, adjMax - adjMin) };
+}
+
+export function parseTgjuOhlcRows(rows, divisor = 10, liveAsset = null) {
+    if (!Array.isArray(rows) || rows.length === 0) return [];
+    const num = (v) => {
+        const clean = String(v ?? '').replace(/<[^>]*>/g, '').replace(/,/g, '').trim();
+        const n = parseFloat(clean);
+        return Number.isFinite(n) && n > 0 ? n / divisor : 0;
+    };
+
+    const byDate = new Map();
+    for (const r of rows) {
+        if (!Array.isArray(r) || r.length < 7) continue;
+        const rawDate = String(r[6] || '').trim().replace(/\//g, '-');
+        const ts = Date.parse(`${rawDate}T12:00:00Z`);
+        if (!Number.isFinite(ts)) continue;
+        const o = num(r[0]);
+        const lo = num(r[1]);
+        const hi = num(r[2]);
+        const c = num(r[3]);
+        if (!c) continue;
+        const open = o || c;
+        const high = Math.max(hi || c, open, c);
+        const low = Math.min(lo || c, open, c);
+        byDate.set(ts, [ts, open, high, low, c, 0]);
+    }
+
+    const sorted = Array.from(byDate.values()).sort((a, b) => a[0] - b[0]);
+    if (liveAsset && Number(liveAsset.price) > 0 && sorted.length > 0) {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const todayTs = Date.parse(`${todayIso}T12:00:00Z`);
+        const last = sorted[sorted.length - 1];
+        const liveP = Number(liveAsset.price);
+        const liveHi = Math.max(liveP, Number(liveAsset.high) || liveP);
+        const liveLo = Math.min(liveP, Number(liveAsset.low) || liveP);
+        if (Math.abs(last[0] - todayTs) < 43200000) {
+            last[2] = Math.max(last[2], liveHi);
+            last[3] = Math.min(last[3], liveLo);
+            last[4] = liveP;
+        } else if (todayTs > last[0]) {
+            sorted.push([todayTs, last[4], liveHi, liveLo, liveP, 0]);
+        }
+    }
+    return sorted;
 }
 
 function loadCustomAssetsStore() {
@@ -640,7 +694,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 3, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.1.1',
+            version: '3.2.0',
             downloads: '11.2k',
             description: 'Live TradingView & scrollable OHLC candlestick terminal with 1D/1W/1M/1Y ranges, connection status dot, and 15s smart background sync.',
             defaultConfig: {
@@ -663,6 +717,7 @@ export default class FinanceWidget extends BaseWidget {
         this.assets = this.loadCachedAssets();
         this.historyCache = this.loadCachedHistory();
         this.ohlcCache = this.loadCachedOhlc();
+        this.ohlcMeta = {};
         this.isLoading = false;
         this.inlineScrollOffset = 0;
         this.inlineVisibleBars = 44;
@@ -874,6 +929,7 @@ export default class FinanceWidget extends BaseWidget {
             return this.getOhlcSeries(asset, tfKey);
         }
 
+        // 1. Binance Real OHLCV Klines (Crypto + Spot Gold PAXG)
         const bnPair = this.getBinancePair(asset);
         if (bnPair) {
             try {
@@ -893,6 +949,7 @@ export default class FinanceWidget extends BaseWidget {
                             parseFloat(k[5] || 0)
                         ]);
                         this.ohlcCache[key] = bars;
+                        this.ohlcMeta[key] = { source: `Binance Real ${tf.label} OHLCV`, isReal: true };
                         const lastBar = bars[bars.length - 1];
                         if (lastBar && lastBar[4] > 0) {
                             asset.price = lastBar[4];
@@ -905,6 +962,56 @@ export default class FinanceWidget extends BaseWidget {
             } catch (_) {}
         }
 
+        // 2. TGJU Real Historical OHLC (USD/TMN, Gold 18K, Emami Coin, Tether, Silver, Oil)
+        const tgjuCfg = TGJU_OHLC_CONFIG[assetId];
+        if (tgjuCfg) {
+            try {
+                const res = await fetch(
+                    `https://api.tgju.org/v1/market/indicator/summary-table-data/${tgjuCfg.slug}?length=${Math.min(240, tf.limit)}`,
+                    { signal: AbortSignal.timeout(5500) }
+                );
+                if (res.ok) {
+                    const json = await res.json();
+                    const parsed = parseTgjuOhlcRows(json?.data, tgjuCfg.divisor, asset);
+                    if (parsed.length >= 6) {
+                        this.ohlcCache[key] = parsed;
+                        this.ohlcMeta[key] = { source: tgjuCfg.label, isReal: true };
+                        this.historyCache[assetId] = parsed.slice(-30).map(b => b[4]);
+                        this.saveCachedOhlc();
+                        return parsed;
+                    }
+                }
+            } catch (_) {}
+        }
+
+        // 3. Real ECB Daily FX History (EURUSD / GBPUSD)
+        if (assetId === 'EURUSD' || assetId === 'GBPUSD') {
+            try {
+                const baseCur = assetId.slice(0, 3);
+                const startDate = new Date(Date.now() - 240 * 86400000).toISOString().slice(0, 10);
+                const res = await fetch(
+                    `https://api.frankfurter.app/${startDate}..?from=${baseCur}&to=USD`,
+                    { signal: AbortSignal.timeout(5000) }
+                );
+                if (res.ok) {
+                    const fx = await res.json();
+                    const entries = Object.entries(fx?.rates || {}).sort((a, b) => a[0].localeCompare(b[0]));
+                    if (entries.length >= 6) {
+                        const bars = entries.map(([dt, obj], idx) => {
+                            const c = Number(obj?.USD);
+                            const o = idx > 0 ? Number(entries[idx - 1][1]?.USD || c) : c;
+                            return [Date.parse(`${dt}T12:00:00Z`), o, Math.max(o, c), Math.min(o, c), c, 0];
+                        });
+                        this.ohlcCache[key] = bars;
+                        this.ohlcMeta[key] = { source: 'ECB Real Daily FX', isReal: true };
+                        this.saveCachedOhlc();
+                        return bars;
+                    }
+                }
+            } catch (_) {}
+        }
+
+        // 4. CoinGecko OHLC fallback for non-Binance coins
         const cgId = asset.cgId || COINGECKO_IDS[assetId];
         if (cgId) {
             try {
@@ -917,6 +1024,7 @@ export default class FinanceWidget extends BaseWidget {
                     if (Array.isArray(raw) && raw.length > 0) {
                         const bars = raw.map(k => [Number(k[0]), k[1], k[2], k[3], k[4], 0]);
                         this.ohlcCache[key] = bars;
+                        this.ohlcMeta[key] = { source: 'CoinGecko Real OHLC', isReal: true };
                         this.saveCachedOhlc();
                         return bars;
                     }
@@ -926,6 +1034,7 @@ export default class FinanceWidget extends BaseWidget {
 
         const derived = this.generateOhlcSeries(asset, tfKey);
         this.ohlcCache[key] = derived;
+        this.ohlcMeta[key] = { source: 'Offline Estimated Baseline', isReal: false };
         return derived;
     }
 
@@ -2316,7 +2425,10 @@ export default class FinanceWidget extends BaseWidget {
                         };
                     } catch (_) {}
                 } else if (statusTag) {
-                    statusTag.textContent = navigator.onLine ? `${asset.name} • ${tf.label} (Drag to scroll)` : `Offline Cached • ${tf.label}`;
+                    const meta = this.ohlcMeta[`${activeAssetId}_${activeTfKey}`];
+                    statusTag.textContent = meta?.source
+                        ? `${meta.source} • Drag to scroll`
+                        : (navigator.onLine ? `${asset.name} • ${tf.label}` : `Offline Cached • ${tf.label}`);
                 }
 
                 pollTimer = setInterval(async () => {
