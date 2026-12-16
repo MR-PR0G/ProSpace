@@ -1,186 +1,458 @@
 import { BaseWidget } from '../base.js';
 
-const NEWS_CACHE_KEY = 'prospace_news_cache_v1';
+const NEWS_CACHE_KEY = 'prospace_news_cache_v2';
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+const PERSIAN_CHAR_RE = /[\u0600-\u06FF]/;
+
+const PERSIAN_TOPIC_QUERIES = {
+    World: 'اخبار ایران و جهان',
+    US: 'اخبار آمریکا و جهان',
+    Technology: 'فناوری و هوش مصنوعی',
+    Business: 'اقتصاد و بازار مالی',
+    Science: 'علم و دانش',
+    Sports: 'ورزش و فوتبال'
+};
+
+const PERSIAN_RSS_FEEDS = {
+    World: [
+        { name: 'ISNA', url: 'https://www.isna.ir/rss' },
+        { name: 'Mehr News', url: 'https://www.mehrnews.com/rss' },
+        { name: 'KhabarOnline', url: 'https://www.khabaronline.ir/rss' }
+    ],
+    US: [
+        { name: 'Mehr International', url: 'https://www.mehrnews.com/rss/tp/8' },
+        { name: 'ISNA World', url: 'https://www.isna.ir/rss/tp/1' },
+        { name: 'KhabarOnline', url: 'https://www.khabaronline.ir/rss' }
+    ],
+    Technology: [
+        { name: 'Zoomit', url: 'https://www.zoomit.ir/feed/' },
+        { name: 'Digiato', url: 'https://digiato.com/feed' },
+        { name: 'Mehr Tech', url: 'https://www.mehrnews.com/rss/tp/10' }
+    ],
+    Business: [
+        { name: 'Mehr Economy', url: 'https://www.mehrnews.com/rss/tp/25' },
+        { name: 'ISNA Economy', url: 'https://www.isna.ir/rss/tp/34' },
+        { name: 'KhabarOnline', url: 'https://www.khabaronline.ir/rss' }
+    ],
+    Science: [
+        { name: 'Zoomit', url: 'https://www.zoomit.ir/feed/' },
+        { name: 'ISNA Science', url: 'https://www.isna.ir/rss/tp/5' },
+        { name: 'Mehr Tech', url: 'https://www.mehrnews.com/rss/tp/10' }
+    ],
+    Sports: [
+        { name: 'Varzesh3', url: 'https://www.varzesh3.com/rss/all' },
+        { name: 'Mehr Sports', url: 'https://www.mehrnews.com/rss/tp/9' },
+        { name: 'ISNA Sports', url: 'https://www.isna.ir/rss/tp/24' }
+    ]
+};
+
+const ENGLISH_RSS_FEEDS = {
+    World: [
+        { name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+        { name: 'NYT World', url: 'https://rss.nytimes.com/services/xml/rss/nyt/World.xml' }
+    ],
+    US: [
+        { name: 'NYT US', url: 'https://rss.nytimes.com/services/xml/rss/nyt/US.xml' },
+        { name: 'BBC US', url: 'https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml' }
+    ],
+    Technology: [
+        { name: 'BBC Tech', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml' },
+        { name: 'The Verge', url: 'https://www.theverge.com/rss/index.xml' }
+    ],
+    Business: [
+        { name: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' }
+    ],
+    Science: [
+        { name: 'BBC Science', url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml' }
+    ],
+    Sports: [
+        { name: 'BBC Sport', url: 'https://feeds.bbci.co.uk/sport/rss.xml' }
+    ]
+};
 
 const NEWS_STYLES_CSS = `
     .news-w-box {
         width: 100%; height: 100%; box-sizing: border-box;
-        padding: 8px 10px; display: flex; flex-direction: column;
+        padding: 9px 11px; display: flex; flex-direction: column;
         justify-content: space-between; overflow: hidden; position: relative;
-        user-select: none;
+        user-select: none; gap: 6px;
     }
     .news-top-bar {
         display: flex; align-items: center; justify-content: space-between;
-        min-height: 22px; width: 100%; flex-shrink: 0; gap: 6px;
+        min-height: 24px; width: 100%; flex-shrink: 0; gap: 6px;
     }
     .news-region-pill {
-        display: inline-flex; align-items: center; gap: 5px;
-        padding: 2.5px 8px; border-radius: 7px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 3px 9px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
         color: var(--text-primary); font-size: 10.5px; font-weight: 700;
         cursor: pointer; transition: background 0.15s, border-color 0.15s;
-        max-width: 72%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        max-width: 76%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .news-region-pill:hover {
-        background: rgba(59, 130, 246, 0.18);
-        border-color: rgba(59, 130, 246, 0.4);
+        background: rgba(255, 255, 255, 0.15);
+        border-color: rgba(255, 255, 255, 0.25);
     }
     body.light-mode .news-region-pill {
-        background: rgba(0, 0, 0, 0.05);
-        border-color: rgba(0, 0, 0, 0.1);
+        background: rgba(15, 23, 42, 0.06);
+        border-color: rgba(15, 23, 42, 0.12);
+    }
+    body.light-mode .news-region-pill:hover {
+        background: rgba(15, 23, 42, 0.12);
+    }
+    .news-lang-tag {
+        font-size: 9px; font-weight: 800; letter-spacing: 0.04em;
+        padding: 1px 5px; border-radius: 5px;
+        background: rgba(56, 189, 248, 0.18); color: #38bdf8;
+        flex-shrink: 0;
+    }
+    body.light-mode .news-lang-tag {
+        background: rgba(2, 132, 199, 0.14); color: #0284c7;
     }
     .news-live-dot {
         width: 6px; height: 6px; border-radius: 50%;
-        background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+        background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
         flex-shrink: 0;
     }
     .news-live-dot.loading {
-        background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
+        background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.8);
+        animation: newsPulse 1s infinite alternate;
     }
     .news-live-dot.error {
-        background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+        background: #ef4444; box-shadow: none;
+    }
+    @keyframes newsPulse {
+        0% { opacity: 0.4; transform: scale(0.8); }
+        100% { opacity: 1; transform: scale(1.15); }
     }
     .news-controls {
         display: flex; align-items: center; gap: 4px; flex-shrink: 0;
     }
     .news-icon-btn {
-        width: 22px; height: 22px; border-radius: 50%;
-        background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08);
-        color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
-        cursor: pointer; transition: transform 0.15s, background 0.15s, color 0.15s;
-        padding: 0;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: var(--text-secondary);
+        width: 22px; height: 22px; border-radius: 7px;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all 0.15s; padding: 0;
     }
-    .news-icon-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.14); }
-    .news-icon-btn.spinning svg { animation: newsSpin 0.75s linear infinite; }
-    @keyframes newsSpin { 100% { transform: rotate(360deg); } }
     body.light-mode .news-icon-btn {
-        background: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.08);
+        background: rgba(15, 23, 42, 0.06);
+        border-color: rgba(15, 23, 42, 0.1);
     }
-
-    /* Compact 1-Row Mode */
-    .news-compact-card {
-        flex: 1; display: flex; align-items: center; justify-content: space-between;
-        gap: 8px; padding: 4px 8px; margin-top: 3px;
-        background: rgba(0, 0, 0, 0.16); border: 1px solid var(--panel-border);
-        border-radius: 9px; text-decoration: none; color: var(--text-primary);
-        min-height: 0; overflow: hidden;
+    .news-icon-btn:hover {
+        background: rgba(255, 255, 255, 0.15); color: var(--text-primary);
     }
-    body.light-mode .news-compact-card { background: rgba(0, 0, 0, 0.04); }
-    .news-compact-title {
-        font-size: 11px; font-weight: 600; line-height: 1.25;
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-        overflow: hidden; text-overflow: ellipsis; flex: 1;
+    .news-icon-btn.spinning svg {
+        animation: newsSpin 0.8s linear infinite;
     }
-
-    /* Expanded List Mode */
+    @keyframes newsSpin {
+        100% { transform: rotate(360deg); }
+    }
     .news-list {
         flex: 1; display: flex; flex-direction: column; gap: 5px;
-        margin-top: 6px; overflow-y: auto; overflow-x: hidden;
-        padding-right: 2px; min-height: 0;
+        overflow-y: auto; padding-right: 2px;
+        scrollbar-width: none; -ms-overflow-style: none;
     }
-    .news-list::-webkit-scrollbar { width: 3px; }
-    .news-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 3px; }
+    .news-list::-webkit-scrollbar { display: none; }
     .news-item {
-        display: flex; flex-direction: column; gap: 2px;
-        padding: 6px 8px; border-radius: 9px;
-        background: rgba(0, 0, 0, 0.16); border: 1px solid var(--panel-border);
-        text-decoration: none; color: var(--text-primary);
+        display: flex; flex-direction: column; gap: 3px;
+        padding: 7px 9px; border-radius: 10px;
+        background: rgba(255, 255, 255, 0.045);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        text-decoration: none; color: inherit;
         transition: background 0.15s, border-color 0.15s, transform 0.12s;
         flex-shrink: 0;
     }
-    .news-item:hover {
-        background: rgba(59, 130, 246, 0.12);
-        border-color: rgba(59, 130, 246, 0.35);
+    body.light-mode .news-item {
+        background: rgba(15, 23, 42, 0.035);
+        border-color: rgba(15, 23, 42, 0.07);
     }
-    body.light-mode .news-item { background: rgba(0, 0, 0, 0.035); }
-    body.light-mode .news-item:hover { background: rgba(59, 130, 246, 0.08); }
+    .news-item:hover {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: rgba(255, 255, 255, 0.16);
+    }
+    body.light-mode .news-item:hover {
+        background: rgba(15, 23, 42, 0.07);
+        border-color: rgba(15, 23, 42, 0.14);
+    }
     .news-item-title {
-        font-size: 11.5px; font-weight: 600; line-height: 1.3;
+        font-size: 11.5px; font-weight: 600; line-height: 1.4;
+        color: var(--text-primary);
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-        overflow: hidden; text-overflow: ellipsis;
-        direction: auto; unicode-bidi: plaintext;
+        overflow: hidden;
     }
     .news-item-meta {
         display: flex; align-items: center; justify-content: space-between;
-        font-size: 9.5px; color: var(--text-secondary); opacity: 0.85;
+        font-size: 9.5px; color: var(--text-secondary); opacity: 0.82; gap: 8px;
     }
     .news-source-tag {
-        font-weight: 700; color: #60a5fa;
-        max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-weight: 700; color: #38bdf8;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%;
     }
-    body.light-mode .news-source-tag { color: #2563eb; }
-
-    /* News Search & Region Modal */
+    body.light-mode .news-source-tag {
+        color: #0284c7;
+    }
+    .news-compact-card {
+        flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 4px 2px; text-decoration: none; color: inherit; overflow: hidden;
+    }
+    .news-compact-title {
+        font-size: 11.5px; font-weight: 600; color: var(--text-primary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
+    }
+    .news-empty-state {
+        flex: 1; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; text-align: center; gap: 4px;
+        font-size: 11px; line-height: 1.45; color: var(--text-secondary);
+        padding: 6px;
+    }
     .news-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
-        background: rgba(6, 8, 14, 0.65);
-        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        background: rgba(0,0,0,0.62); backdrop-filter: blur(8px);
         display: flex; align-items: center; justify-content: center;
-        padding: 16px; animation: newsFadeIn 0.16s ease-out;
+        padding: 16px;
     }
-    @keyframes newsFadeIn { from { opacity: 0; } to { opacity: 1; } }
     .news-modal-card {
-        width: 100%; max-width: 360px;
-        background: rgba(20, 24, 34, 0.96);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 20px; padding: 18px;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-        color: var(--text-primary); display: flex; flex-direction: column; gap: 12px;
-    }
-    body.light-mode .news-modal-card {
-        background: rgba(255, 255, 255, 0.97);
-        border-color: rgba(0, 0, 0, 0.12);
+        width: 100%; max-width: 350px;
+        background: var(--modal-bg, rgba(22, 24, 34, 0.96));
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 18px; padding: 16px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+        display: flex; flex-direction: column; gap: 12px;
+        color: var(--text-primary, #fff);
     }
     .news-modal-head {
         display: flex; align-items: center; justify-content: space-between;
         font-size: 14px; font-weight: 700;
     }
     .news-modal-close {
-        background: none; border: none; color: var(--text-secondary);
-        font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: 6px;
+        background: transparent; border: none; color: var(--text-secondary);
+        font-size: 18px; cursor: pointer; padding: 2px 6px;
     }
-    .news-modal-close:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); }
     .news-modal-input {
         width: 100%; box-sizing: border-box;
-        padding: 10px 12px; border-radius: 12px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        color: var(--text-primary); font-size: 13px; outline: none;
+        background: rgba(255,255,255,0.07);
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 10px; padding: 9px 11px;
+        color: var(--text-primary, #fff); font-size: 13px;
+        outline: none;
     }
-    .news-modal-input:focus { border-color: #3b82f6; }
     body.light-mode .news-modal-input {
-        background: rgba(0, 0, 0, 0.04); border-color: rgba(0, 0, 0, 0.12);
+        background: rgba(15, 23, 42, 0.05);
+        border-color: rgba(15, 23, 42, 0.14);
     }
+    .news-modal-input:focus { border-color: #38bdf8; }
     .news-preset-chips {
         display: flex; flex-wrap: wrap; gap: 6px;
     }
     .news-preset-chip {
-        padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
-        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1);
-        color: var(--text-secondary); cursor: pointer; transition: all 0.15s;
-    }
-    .news-preset-chip:hover, .news-preset-chip.active {
-        background: rgba(59, 130, 246, 0.22);
-        border-color: #3b82f6; color: #60a5fa;
+        padding: 5px 10px; border-radius: 8px;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.1);
+        color: var(--text-secondary); font-size: 11px; font-weight: 600;
+        cursor: pointer; transition: all 0.15s;
     }
     body.light-mode .news-preset-chip {
-        background: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.1);
+        background: rgba(15, 23, 42, 0.05);
+        border-color: rgba(15, 23, 42, 0.1);
+    }
+    .news-preset-chip.active, .news-preset-chip:hover {
+        background: rgba(56, 189, 248, 0.18);
+        border-color: rgba(56, 189, 248, 0.5);
+        color: #38bdf8;
+    }
+    body.light-mode .news-preset-chip.active {
+        color: #0284c7;
     }
     .news-modal-save {
-        width: 100%; padding: 10px; border-radius: 12px;
-        background: #3b82f6; color: #fff; border: none;
-        font-size: 13px; font-weight: 700; cursor: pointer;
+        padding: 9px; border-radius: 10px; border: none;
+        background: #38bdf8; color: #09131c; font-weight: 700; font-size: 13px;
+        cursor: pointer; transition: opacity 0.15s;
     }
-    .news-modal-save:hover { background: #2563eb; }
+    .news-modal-save:hover { opacity: 0.9; }
 `;
 
 function ensureNewsStyles() {
-    if (document.getElementById('news-widget-css')) return;
-    const style = document.createElement('style');
-    style.id = 'news-widget-css';
-    style.textContent = NEWS_STYLES_CSS;
-    document.head.appendChild(style);
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('prospace-news-widget-styles')) {
+        const s = document.createElement('style');
+        s.id = 'prospace-news-widget-styles';
+        s.textContent = NEWS_STYLES_CSS;
+        document.head.appendChild(s);
+    }
+}
+
+export function decodeHtmlEntities(str = '') {
+    return String(str)
+        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+export function escapeHtml(str = '') {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sanitizeHttpUrl(url = '') {
+    const clean = String(url).trim();
+    if (/^https?:\/\//i.test(clean)) return clean;
+    return '#';
+}
+
+export function parseRssXml(xmlText, fallbackSource = 'News') {
+    if (!xmlText || typeof xmlText !== 'string') return [];
+
+    const extractItemsRegex = () => {
+        const items = [];
+        const blocks = xmlText.match(/<(item|entry)\b[\s\S]*?<\/\1>/gi) || [];
+        for (const block of blocks) {
+            const getTag = (tag) => {
+                const m = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return m ? decodeHtmlEntities(m[1]) : '';
+            };
+            let link = getTag('link');
+            if (!link) {
+                const hrefM = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+                if (hrefM) link = decodeHtmlEntities(hrefM[1]);
+            }
+            const rawTitle = getTag('title');
+            if (!rawTitle) continue;
+
+            let title = rawTitle;
+            let source = getTag('source') || fallbackSource;
+            const dashIdx = rawTitle.lastIndexOf(' - ');
+            if (dashIdx > 8 && dashIdx < rawTitle.length - 3) {
+                const tail = rawTitle.slice(dashIdx + 3).trim();
+                if (tail.length <= 42) {
+                    source = source === fallbackSource ? tail : source;
+                    title = rawTitle.slice(0, dashIdx).trim();
+                }
+            }
+
+            items.push({
+                title,
+                link: sanitizeHttpUrl(link),
+                source: source || fallbackSource,
+                pubDate: getTag('pubDate') || getTag('published') || getTag('updated') || '',
+                summary: getTag('description') || getTag('summary') || ''
+            });
+        }
+        return items;
+    };
+
+    if (typeof DOMParser !== 'undefined') {
+        try {
+            const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+            if (!doc.querySelector('parsererror')) {
+                const nodes = [...doc.querySelectorAll('item, entry')];
+                if (nodes.length > 0) {
+                    return nodes.map(node => {
+                        const rawTitle = decodeHtmlEntities(node.querySelector('title')?.textContent || '');
+                        if (!rawTitle) return null;
+                        const linkNode = node.querySelector('link');
+                        const link = decodeHtmlEntities(
+                            linkNode?.getAttribute('href') || linkNode?.textContent || ''
+                        );
+                        let source = decodeHtmlEntities(node.querySelector('source')?.textContent || '') || fallbackSource;
+                        let title = rawTitle;
+                        const dashIdx = rawTitle.lastIndexOf(' - ');
+                        if (dashIdx > 8 && dashIdx < rawTitle.length - 3) {
+                            const tail = rawTitle.slice(dashIdx + 3).trim();
+                            if (tail.length <= 42) {
+                                if (source === fallbackSource) source = tail;
+                                title = rawTitle.slice(0, dashIdx).trim();
+                            }
+                        }
+                        const pubDate = decodeHtmlEntities(
+                            node.querySelector('pubDate, published, updated')?.textContent || ''
+                        );
+                        const summary = decodeHtmlEntities(
+                            node.querySelector('description, summary')?.textContent || ''
+                        );
+                        return {
+                            title,
+                            link: sanitizeHttpUrl(link),
+                            source: source || fallbackSource,
+                            pubDate,
+                            summary
+                        };
+                    }).filter(Boolean);
+                }
+            }
+        } catch {}
+    }
+
+    return extractItemsRegex();
+}
+
+export function filterArticlesByQuery(articles, query = '') {
+    const clean = String(query || '').trim().toLowerCase();
+    if (!clean) return articles;
+    const tokens = clean
+        .split(/[\s,،+]+/)
+        .map(t => t.trim())
+        .filter(t => t.length >= 2);
+
+    if (tokens.length === 0) return articles;
+
+    return articles.filter(item => {
+        const haystack = `${item.title || ''} ${item.summary || ''} ${item.source || ''}`.toLowerCase();
+        if (haystack.includes(clean)) return true;
+        return tokens.some(tok => haystack.includes(tok));
+    });
+}
+
+export function normalizeArticles(articles, { lang = 'en', query = '', limit = 15 } = {}) {
+    const seen = new Set();
+    const out = [];
+
+    for (const raw of articles) {
+        if (!raw || !raw.title) continue;
+        const title = decodeHtmlEntities(raw.title);
+        if (!title || title.length < 4) continue;
+
+        if (lang === 'fa' && !PERSIAN_CHAR_RE.test(title)) {
+            continue;
+        }
+
+        const dedupKey = title.toLowerCase().replace(/[\s‌\u200c\p{P}]/gu, '').slice(0, 64);
+        if (!dedupKey || seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+
+        out.push({
+            title,
+            link: sanitizeHttpUrl(raw.link),
+            source: decodeHtmlEntities(raw.source || 'News') || 'News',
+            pubDate: raw.pubDate || '',
+            summary: decodeHtmlEntities(raw.summary || '')
+        });
+    }
+
+    const queryFiltered = query ? filterArticlesByQuery(out, query) : out;
+
+    queryFiltered.sort((a, b) => {
+        const ta = a.pubDate ? Date.parse(a.pubDate) || 0 : 0;
+        const tb = b.pubDate ? Date.parse(b.pubDate) || 0 : 0;
+        return tb - ta;
+    });
+
+    return queryFiltered.slice(0, limit);
 }
 
 export default class NewsWidget extends BaseWidget {
@@ -193,9 +465,9 @@ export default class NewsWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 3,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '1.0.0',
+            version: '1.5.0',
             downloads: '1.0k',
-            description: 'Live world headlines with country, region, and custom topic search.',
+            description: 'Live Persian & Global headlines with country, category, and custom topic search.',
             defaultConfig: {
                 region: 'World',
                 query: '',
@@ -211,197 +483,343 @@ export default class NewsWidget extends BaseWidget {
         this.articles = [];
         this.status = 'idle';
         this.compactIndex = 0;
-        this.loadCache();
+        this.lastFetched = 0;
+        this._loadedKey = '';
+        this._fetching = false;
+        this._fetchAttemptedKey = '';
+        this.syncCacheWithConfig();
+    }
+
+    getEffectiveLang() {
+        const explicit = this.config.lang === 'fa' ? 'fa' : 'en';
+        const q = (this.config.query || '').trim();
+        if (explicit === 'fa' || PERSIAN_CHAR_RE.test(q)) return 'fa';
+        return 'en';
     }
 
     getCacheKey() {
-        const lang = this.config.lang || 'en';
+        const lang = this.getEffectiveLang();
         const q = (this.config.query || '').trim().toLowerCase();
         const r = (this.config.region || 'World').trim().toLowerCase();
         return `${lang}::${r}::${q}`;
     }
 
+    syncCacheWithConfig() {
+        const nextKey = this.getCacheKey();
+        if (this._loadedKey === nextKey) return;
+        this._loadedKey = nextKey;
+        this.articles = [];
+        this.lastFetched = 0;
+        this.loadCache();
+    }
+
     loadCache() {
+        if (typeof localStorage === 'undefined') return;
         try {
             const raw = localStorage.getItem(NEWS_CACHE_KEY);
             if (!raw) return;
             const parsed = JSON.parse(raw);
-            const entry = parsed[this.getCacheKey()];
+            const key = this.getCacheKey();
+            const entry = parsed[key];
             if (entry && Array.isArray(entry.articles)) {
-                this.articles = entry.articles;
+                const lang = this.getEffectiveLang();
+                const q = (this.config.query || '').trim();
+                const cleaned = normalizeArticles(entry.articles, { lang, query: q, limit: 15 });
+                this.articles = cleaned;
                 this.lastFetched = entry.ts || 0;
             }
         } catch {}
     }
 
     saveCache(articles) {
+        if (typeof localStorage === 'undefined') return;
         try {
             const raw = localStorage.getItem(NEWS_CACHE_KEY);
             const parsed = raw ? JSON.parse(raw) : {};
-            parsed[this.getCacheKey()] = { ts: Date.now(), articles };
+            const key = this.getCacheKey();
+            const keys = Object.keys(parsed);
+            if (keys.length > 20) {
+                delete parsed[keys[0]];
+            }
+            parsed[key] = { ts: Date.now(), articles };
             localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(parsed));
         } catch {}
     }
 
     formatRelativeTime(dateStr) {
-        if (!dateStr) return 'Live';
+        const isFa = this.getEffectiveLang() === 'fa';
+        if (!dateStr) return isFa ? 'زنده' : 'Live';
         const ts = new Date(dateStr).getTime();
-        if (isNaN(ts)) return 'Live';
+        if (isNaN(ts)) return isFa ? 'زنده' : 'Live';
         const diffMin = Math.max(1, Math.floor((Date.now() - ts) / 60000));
-        if (diffMin < 60) return `${diffMin}m ago`;
+        if (diffMin < 60) return isFa ? `${diffMin} دقیقه پیش` : `${diffMin}m ago`;
         const diffHr = Math.floor(diffMin / 60);
-        if (diffHr < 24) return `${diffHr}h ago`;
-        return `${Math.floor(diffHr / 24)}d ago`;
+        if (diffHr < 24) return isFa ? `${diffHr} ساعت پیش` : `${diffHr}h ago`;
+        const diffDay = Math.floor(diffHr / 24);
+        return isFa ? `${diffDay} روز پیش` : `${diffDay}d ago`;
+    }
+
+    async fetchJson(url, timeoutMs = 4500) {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+            const res = await fetch(url, { signal: ctrl.signal });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return await res.json();
+        } finally {
+            clearTimeout(tid);
+        }
+    }
+
+    async fetchText(url, timeoutMs = 4500) {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+            const res = await fetch(url, { signal: ctrl.signal });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return await res.text();
+        } finally {
+            clearTimeout(tid);
+        }
+    }
+
+    async fetchRssViaProxies(rssUrl, fallbackSource = 'News') {
+        const encoded = encodeURIComponent(rssUrl);
+        const attempts = [
+            this.fetchText(`https://api.allorigins.win/raw?url=${encoded}`, 4800)
+                .then(xml => {
+                    const parsed = parseRssXml(xml, fallbackSource);
+                    if (!parsed.length) throw new Error('Empty XML');
+                    return parsed;
+                }),
+            this.fetchText(`https://api.codetabs.com/v1/proxy?quest=${encoded}`, 4800)
+                .then(xml => {
+                    const parsed = parseRssXml(xml, fallbackSource);
+                    if (!parsed.length) throw new Error('Empty XML');
+                    return parsed;
+                }),
+            this.fetchText(`https://corsproxy.io/?url=${encoded}`, 4800)
+                .then(xml => {
+                    const parsed = parseRssXml(xml, fallbackSource);
+                    if (!parsed.length) throw new Error('Empty XML');
+                    return parsed;
+                }),
+            this.fetchJson(`https://api.rss2json.com/v1/api.json?rss_url=${encoded}`, 4800)
+                .then(data => {
+                    if (data?.status !== 'ok' || !Array.isArray(data.items) || !data.items.length) {
+                        throw new Error('Empty rss2json');
+                    }
+                    return data.items.map(it => {
+                        const rawTitle = decodeHtmlEntities(it.title || '');
+                        const dashIdx = rawTitle.lastIndexOf(' - ');
+                        const hasSourceTail = dashIdx > 8 && dashIdx < rawTitle.length - 3 && rawTitle.length - dashIdx <= 44;
+                        return {
+                            title: hasSourceTail ? rawTitle.slice(0, dashIdx).trim() : rawTitle,
+                            link: sanitizeHttpUrl(it.link),
+                            source: hasSourceTail ? rawTitle.slice(dashIdx + 3).trim() : (data.feed?.title || fallbackSource),
+                            pubDate: it.pubDate || '',
+                            summary: decodeHtmlEntities(it.description || '')
+                        };
+                    });
+                })
+        ];
+
+        try {
+            return await Promise.any(attempts);
+        } catch {
+            return [];
+        }
     }
 
     async fetchLiveNews(force = false) {
-        const isStale = !this.lastFetched || (Date.now() - this.lastFetched > 10 * 60 * 1000);
-        if (!force && this.articles.length > 0 && !isStale) return;
+        this.syncCacheWithConfig();
+        const isStale = !this.lastFetched || (Date.now() - this.lastFetched > CACHE_TTL_MS);
+        if (!force && this.articles.length > 0 && !isStale && this.config.lastUpdate !== 0) {
+            return;
+        }
 
+        const activeKey = this.getCacheKey();
         this.status = 'loading';
+
+        const lang = this.getEffectiveLang();
+        const region = this.config.region || 'World';
         const query = (this.config.query || '').trim();
-        const region = (this.config.region || 'World').trim();
-        const lang = this.config.lang || 'en';
-        let fetched = [];
 
-        // 1. If English & no custom query, try fast static-CDN NewsAPI (saurav.tech)
-        if (lang === 'en' && !query) {
-            try {
-                const catMap = {
-                    World: ['general', 'us'], US: ['general', 'us'], UK: ['general', 'gb'],
-                    Technology: ['technology', 'us'], Business: ['business', 'us'],
-                    Science: ['science', 'us'], Sports: ['sports', 'us'],
-                    Health: ['health', 'us'], Entertainment: ['entertainment', 'us']
-                };
-                const [cat, country] = catMap[region] || ['general', 'us'];
-                const res = await fetch(`https://saurav.tech/NewsAPI/top-headlines/category/${cat}/${country}.json`, {
-                    signal: AbortSignal.timeout(4500)
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data.articles) && data.articles.length > 0) {
-                        fetched = data.articles.slice(0, 8).map(item => ({
-                            title: (item.title || '').replace(/\s+-\s+[^-]+$/, ''),
-                            source: (item.source && item.source.name) || region,
-                            link: item.url || '#',
-                            pubDate: item.publishedAt || ''
-                        }));
+        let rawPool = [];
+
+        if (lang === 'fa') {
+            const topicQuery = query || PERSIAN_TOPIC_QUERIES[region] || PERSIAN_TOPIC_QUERIES.World;
+            const gNewsFaUrl = query || region !== 'World'
+                ? `https://news.google.com/rss/search?q=${encodeURIComponent(topicQuery)}&hl=fa&gl=IR&ceid=IR:fa`
+                : `https://news.google.com/rss?hl=fa&gl=IR&ceid=IR:fa`;
+
+            const faFeeds = PERSIAN_RSS_FEEDS[region] || PERSIAN_RSS_FEEDS.World;
+            // Also include general Persian feeds when searching a custom topic so niche subjects match local outlets too
+            const combinedFeeds = query
+                ? [...faFeeds, ...PERSIAN_RSS_FEEDS.World].filter((f, idx, arr) => arr.findIndex(x => x.url === f.url) === idx)
+                : faFeeds;
+
+            const results = await Promise.allSettled([
+                this.fetchRssViaProxies(gNewsFaUrl, 'Google News FA'),
+                ...combinedFeeds.slice(0, 3).map(feed => this.fetchRssViaProxies(feed.url, feed.name))
+            ]);
+
+            results.forEach((r, idx) => {
+                if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+                    const items = r.value;
+                    // idx === 0 is Google News search (already query-matched); local feeds must match query if set
+                    if (query && idx > 0) {
+                        rawPool.push(...filterArticlesByQuery(items, query));
+                    } else {
+                        rawPool.push(...items);
                     }
                 }
-            } catch {}
-        }
-
-        // 2. Custom query, Persian (fa), or fallback: Google News RSS via rss2json
-        if (fetched.length === 0) {
-            try {
-                const defaultTerm = lang === 'fa' ? (region !== 'World' ? region : 'اخبار ایران و جهان') : (region !== 'World' ? region : 'world news');
-                const searchTerm = query || defaultTerm;
-                const hl = lang === 'fa' ? 'fa' : 'en-US';
-                const gl = lang === 'fa' ? 'IR' : 'US';
-                const ceid = lang === 'fa' ? 'IR:fa' : 'US:en';
-                const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(searchTerm)}&hl=${hl}&gl=${gl}&ceid=${ceid}`;
-                const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, {
-                    signal: AbortSignal.timeout(4500)
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
-                        fetched = data.items.slice(0, 8).map(item => ({
-                            title: (item.title || '').replace(/\s+-\s+[^-]+$/, ''),
-                            source: item.author || (item.title.match(/\s+-\s+([^-]+)$/)?.[1]) || 'Google News',
-                            link: item.link || '#',
-                            pubDate: item.pubDate || ''
-                        }));
-                    }
-                }
-            } catch {}
-        }
-
-        // 3. Fallback to ok.surf CORS-enabled live news feed
-        if (fetched.length === 0) {
-            try {
-                const res = await fetch('https://ok.surf/api/v1/cors/news-feed', {
-                    signal: AbortSignal.timeout(4500)
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    const catMap = {
-                        World: 'World', US: 'US', Technology: 'Technology',
-                        Business: 'Business', Science: 'Science',
-                        Health: 'Health', Sports: 'Sports', Entertainment: 'Entertainment'
-                    };
-                    const key = catMap[region] || 'World';
-                    const list = Array.isArray(data[key]) ? data[key] : (data.World || []);
-                    fetched = list.slice(0, 8).map(item => ({
-                        title: item.title || 'Headline',
-                        source: item.source || key,
-                        link: item.link || '#',
-                        pubDate: ''
-                    }));
-                }
-            } catch {}
-        }
-
-        // 4. Final fallback for custom topic search: Hacker News Algolia API
-        if (fetched.length === 0 && query) {
-            try {
-                const res = await fetch(`https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&hitsPerPage=8`, {
-                    signal: AbortSignal.timeout(4000)
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data.hits) && data.hits.length > 0) {
-                        fetched = data.hits.filter(h => h.title && h.url).slice(0, 8).map(h => ({
-                            title: h.title,
-                            source: 'Hacker News',
-                            link: h.url,
-                            pubDate: h.created_at || ''
-                        }));
-                    }
-                }
-            } catch {}
-        }
-
-        if (fetched.length > 0) {
-            this.articles = fetched;
-            this.lastFetched = Date.now();
-            this.status = 'ok';
-            this.saveCache(fetched);
+            });
         } else {
-            this.status = 'error';
+            const enPromises = [];
+            if (query) {
+                const gNewsEnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+                enPromises.push(this.fetchRssViaProxies(gNewsEnUrl, 'Google News'));
+                enPromises.push(
+                    this.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=12`, 4500)
+                        .then(hn => (hn?.hits || []).filter(h => h.title && (h.url || h.objectID)).map(h => ({
+                            title: h.title,
+                            link: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
+                            source: h.url ? new URL(h.url).hostname.replace(/^www\./, '') : 'Hacker News',
+                            pubDate: h.created_at || '',
+                            summary: ''
+                        })))
+                        .catch(() => [])
+                );
+                enPromises.push(
+                    this.fetchJson('https://ok.surf/api/v1/cors/news-feed', 4500)
+                        .then(feed => {
+                            const flat = Object.values(feed || {}).flat();
+                            return filterArticlesByQuery(flat.map(it => ({
+                                title: it.title,
+                                link: it.link,
+                                source: it.source || 'World News',
+                                pubDate: '',
+                                summary: ''
+                            })), query);
+                        })
+                        .catch(() => [])
+                );
+            } else {
+                const sauravCatMap = {
+                    World: 'general',
+                    US: 'general',
+                    Technology: 'technology',
+                    Business: 'business',
+                    Science: 'science',
+                    Sports: 'sports'
+                };
+                const cat = sauravCatMap[region] || 'general';
+                const gNewsEnCat = region === 'World'
+                    ? 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en'
+                    : `https://news.google.com/rss/search?q=${encodeURIComponent(region)}&hl=en-US&gl=US&ceid=US:en`;
+                const enFeeds = ENGLISH_RSS_FEEDS[region] || ENGLISH_RSS_FEEDS.World;
+
+                enPromises.push(
+                    this.fetchJson(`https://saurav.tech/NewsAPI/top-headlines/category/${cat}/us.json`, 4200)
+                        .then(res => (res?.articles || []).map(a => ({
+                            title: a.title,
+                            link: a.url,
+                            source: a.source?.name || region,
+                            pubDate: a.publishedAt,
+                            summary: a.description || ''
+                        })))
+                        .catch(() => [])
+                );
+                enPromises.push(this.fetchRssViaProxies(gNewsEnCat, 'Google News'));
+                if (enFeeds[0]) {
+                    enPromises.push(this.fetchRssViaProxies(enFeeds[0].url, enFeeds[0].name));
+                }
+            }
+
+            const results = await Promise.allSettled(enPromises);
+            results.forEach(r => {
+                if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+                    rawPool.push(...r.value);
+                }
+            });
+
+            if (rawPool.length === 0 && !query) {
+                try {
+                    const ok = await this.fetchJson('https://ok.surf/api/v1/cors/news-feed', 4500);
+                    const flat = Object.values(ok || {}).flat();
+                    rawPool.push(...flat.map(it => ({
+                        title: it.title,
+                        link: it.link,
+                        source: it.source || 'Global News',
+                        pubDate: '',
+                        summary: ''
+                    })));
+                } catch {}
+            }
+        }
+
+        // Abort applying results if user switched query/lang while fetch was in flight
+        if (this.getCacheKey() !== activeKey) return;
+
+        const cleaned = normalizeArticles(rawPool, { lang, query, limit: 16 });
+        this._fetchAttemptedKey = activeKey;
+
+        if (cleaned.length > 0) {
+            this.articles = cleaned;
+            this.lastFetched = Date.now();
+            this.status = 'live';
+            this.saveCache(cleaned);
+        } else {
+            this.articles = [];
+            this.lastFetched = Date.now();
+            this.status = query ? 'empty' : 'error';
         }
     }
 
     render() {
         ensureNewsStyles();
+        this.syncCacheWithConfig();
+
         const id = this.config.id;
         const coordsH = (this.config.h !== undefined) ? this.config.h : 2;
         const isCompact = (coordsH === 1);
-        const label = (this.config.query || '').trim() || this.config.region || 'World';
-        const dotClass = this.status === 'loading' ? 'loading' : (this.status === 'error' ? 'error' : '');
+        const lang = this.getEffectiveLang();
+        const isFa = lang === 'fa';
+        const query = (this.config.query || '').trim();
+        const region = this.config.region || 'World';
+        const label = query || (isFa ? (PERSIAN_TOPIC_QUERIES[region] || region) : region);
+        const dotClass = this.status === 'loading' ? 'loading' : ((this.status === 'error' || this.status === 'empty') ? 'error' : '');
 
         let bodyHtml = '';
         if (this.articles.length === 0) {
-            bodyHtml = `
-                <div style="flex:1; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--text-secondary);">
-                    ${this.status === 'error' ? 'Unable to load live feed. Tap refresh.' : 'Loading live headlines...'}
-                </div>
-            `;
+            let emptyText = isFa ? 'در حال دریافت تازه‌ترین خبرها...' : 'Loading live headlines...';
+            if (this.status === 'empty') {
+                emptyText = isFa
+                    ? `خبری با موضوع «${escapeHtml(query)}» یافت نشد. کلیدواژه دیگری امتحان کنید.`
+                    : `No headlines found for "${escapeHtml(query)}". Try broader keywords.`;
+            } else if (this.status === 'error') {
+                emptyText = isFa
+                    ? 'دریافت فید خبری ناموفق بود. دکمه بروزرسانی را بزنید.'
+                    : 'Unable to reach live feeds. Tap refresh to retry.';
+            }
+            bodyHtml = `<div class="news-empty-state" dir="${isFa ? 'rtl' : 'ltr'}">${emptyText}</div>`;
         } else if (isCompact) {
             const item = this.articles[this.compactIndex % this.articles.length];
             bodyHtml = `
-                <a class="news-compact-card" href="${item.link}" target="_blank" rel="noopener noreferrer" title="${item.title}">
-                    <span class="news-compact-title">${item.title}</span>
-                    <span class="news-source-tag">${item.source}</span>
+                <a class="news-compact-card" dir="${isFa ? 'rtl' : 'ltr'}" href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(item.title)}">
+                    <span class="news-compact-title" dir="auto">${escapeHtml(item.title)}</span>
+                    <span class="news-source-tag">${escapeHtml(item.source)}</span>
                 </a>
             `;
         } else {
-            const itemsHtml = this.articles.slice(0, 6).map(item => `
-                <a class="news-item" href="${item.link}" target="_blank" rel="noopener noreferrer">
-                    <div class="news-item-title" dir="auto">${item.title}</div>
+            const visibleCount = coordsH >= 3 ? 8 : 5;
+            const itemsHtml = this.articles.slice(0, visibleCount).map(item => `
+                <a class="news-item" dir="${isFa ? 'rtl' : 'ltr'}" href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer">
+                    <div class="news-item-title" dir="auto">${escapeHtml(item.title)}</div>
                     <div class="news-item-meta">
-                        <span class="news-source-tag" style="display:inline-flex; align-items:center; gap:4px;"><span style="width:5px; height:5px; border-radius:50%; background:#3b82f6; flex-shrink:0;"></span>${item.source}</span>
-                        <span>${this.formatRelativeTime(item.pubDate)}</span>
+                        <span class="news-source-tag" style="display:inline-flex; align-items:center; gap:4px;"><span style="width:5px; height:5px; border-radius:50%; background:#38bdf8; flex-shrink:0;"></span>${escapeHtml(item.source)}</span>
+                        <span>${escapeHtml(this.formatRelativeTime(item.pubDate))}</span>
                     </div>
                 </a>
             `).join('');
@@ -411,9 +829,10 @@ export default class NewsWidget extends BaseWidget {
         return `
             <div class="news-w-box" id="news-box-${id}">
                 <div class="news-top-bar">
-                    <button type="button" class="news-region-pill" id="news-region-btn-${id}" title="Search Country, Region or Topic">
+                    <button type="button" class="news-region-pill" id="news-region-btn-${id}" title="Search Country, Category or Topic">
                         <span class="news-live-dot ${dotClass}"></span>
-                        <span>${label}</span>
+                        <span class="news-lang-tag">${isFa ? 'FA' : 'EN'}</span>
+                        <span dir="auto" style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(label)}</span>
                     </button>
                     <div class="news-controls">
                         ${isCompact && this.articles.length > 1 ? `
@@ -469,10 +888,14 @@ export default class NewsWidget extends BaseWidget {
             a.addEventListener('pointerdown', e => e.stopPropagation());
         });
 
-        const isStale = !this.lastFetched || (Date.now() - this.lastFetched > 10 * 60 * 1000);
-        if ((this.articles.length === 0 || isStale) && !this._fetching) {
+        this.syncCacheWithConfig();
+        const activeKey = this.getCacheKey();
+        const needsConfigRefresh = this.config.lastUpdate === 0 && this._fetchAttemptedKey !== activeKey;
+        const isStale = !this.lastFetched || (Date.now() - this.lastFetched > CACHE_TTL_MS);
+
+        if ((needsConfigRefresh || this.articles.length === 0 || isStale) && !this._fetching && this._fetchAttemptedKey !== activeKey) {
             this._fetching = true;
-            this.fetchLiveNews(false).finally(() => {
+            this.fetchLiveNews(needsConfigRefresh).finally(() => {
                 this._fetching = false;
                 this.updateConfig({ lastUpdate: Date.now() }, true);
             });
@@ -493,18 +916,18 @@ export default class NewsWidget extends BaseWidget {
         modal.innerHTML = `
             <div class="news-modal-card">
                 <div class="news-modal-head">
-                    <span>News Region & Topic</span>
+                    <span>News Feed &amp; Topic</span>
                     <button type="button" class="news-modal-close">&times;</button>
                 </div>
                 <div style="display:flex; gap:6px;">
                     <button type="button" class="news-preset-chip news-lang-btn ${currentLang === 'en' ? 'active' : ''}" data-lang="en" style="flex:1;">English</button>
                     <button type="button" class="news-preset-chip news-lang-btn ${currentLang === 'fa' ? 'active' : ''}" data-lang="fa" style="flex:1;">فارسی (Persian)</button>
                 </div>
-                <input type="text" class="news-modal-input" id="news-custom-query" dir="auto" placeholder="Search country, city, or topic (e.g. Iran, AI, اقتصاد)..." value="${currentQuery}">
+                <input type="text" class="news-modal-input" id="news-custom-query" dir="auto" placeholder="Topic, country or keyword (e.g. AI, Iran, اقتصاد)..." value="${escapeHtml(currentQuery)}">
                 <div class="news-preset-chips">
                     ${presets.map(p => `<button type="button" class="news-preset-chip news-reg-btn ${!currentQuery && currentRegion === p ? 'active' : ''}" data-region="${p}">${p}</button>`).join('')}
                 </div>
-                <button type="button" class="news-modal-save">Apply & Fetch News</button>
+                <button type="button" class="news-modal-save">Apply &amp; Fetch News</button>
             </div>
         `;
 
@@ -529,19 +952,27 @@ export default class NewsWidget extends BaseWidget {
             });
         });
 
+        input.addEventListener('input', () => {
+            if (PERSIAN_CHAR_RE.test(input.value)) {
+                selectedLang = 'fa';
+                langBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === 'fa'));
+            }
+        });
+
         const close = () => modal.remove();
         modal.querySelector('.news-modal-close').addEventListener('click', close);
         modal.addEventListener('click', e => { if (e.target === modal) close(); });
 
-        modal.querySelector('.news-modal-save').addEventListener('click', async () => {
+        modal.querySelector('.news-modal-save').addEventListener('click', () => {
             const q = input.value.trim();
             this.config.query = q;
             this.config.region = selectedRegion;
             this.config.lang = selectedLang;
             this.articles = [];
             this.lastFetched = 0;
+            this._fetchAttemptedKey = '';
             close();
-            this.updateConfig({ query: q, region: selectedRegion, lang: selectedLang, lastUpdate: Date.now() }, true);
+            this.updateConfig({ query: q, region: selectedRegion, lang: selectedLang, lastUpdate: 0 }, true);
         });
 
         document.body.appendChild(modal);
@@ -549,6 +980,6 @@ export default class NewsWidget extends BaseWidget {
     }
 }
 
-if (window.WidgetGlobals) {
+if (typeof window !== 'undefined' && window.WidgetGlobals) {
     window.WidgetGlobals.register(NewsWidget);
 }

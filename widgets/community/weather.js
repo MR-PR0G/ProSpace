@@ -1,39 +1,39 @@
 import { BaseWidget } from '../base.js';
 
 const WMO_CODES = {
-    0: { desc: 'Clear sky', iconDay: 'sun', iconNight: 'moon' },
-    1: { desc: 'Mainly clear', iconDay: 'sun-cloud', iconNight: 'moon-cloud' },
-    2: { desc: 'Partly cloudy', iconDay: 'cloud-sun', iconNight: 'cloud-moon' },
-    3: { desc: 'Overcast', iconDay: 'cloud', iconNight: 'cloud' },
-    45: { desc: 'Fog', iconDay: 'fog', iconNight: 'fog' },
-    48: { desc: 'Depositing rime fog', iconDay: 'fog', iconNight: 'fog' },
-    51: { desc: 'Light drizzle', iconDay: 'drizzle', iconNight: 'drizzle' },
-    53: { desc: 'Moderate drizzle', iconDay: 'drizzle', iconNight: 'drizzle' },
-    55: { desc: 'Dense drizzle', iconDay: 'drizzle', iconNight: 'drizzle' },
-    61: { desc: 'Slight rain', iconDay: 'rain', iconNight: 'rain' },
-    63: { desc: 'Moderate rain', iconDay: 'rain', iconNight: 'rain' },
-    65: { desc: 'Heavy rain', iconDay: 'rain-heavy', iconNight: 'rain-heavy' },
-    71: { desc: 'Slight snow', iconDay: 'snow', iconNight: 'snow' },
-    73: { desc: 'Moderate snow', iconDay: 'snow', iconNight: 'snow' },
-    75: { desc: 'Heavy snow', iconDay: 'snow-heavy', iconNight: 'snow-heavy' },
-    77: { desc: 'Snow grains', iconDay: 'snow', iconNight: 'snow' },
-    80: { desc: 'Light showers', iconDay: 'rain', iconNight: 'rain' },
-    81: { desc: 'Moderate showers', iconDay: 'rain', iconNight: 'rain' },
-    82: { desc: 'Violent showers', iconDay: 'rain-heavy', iconNight: 'rain-heavy' },
-    85: { desc: 'Snow showers', iconDay: 'snow', iconNight: 'snow' },
-    86: { desc: 'Heavy snow showers', iconDay: 'snow-heavy', iconNight: 'snow-heavy' },
-    95: { desc: 'Thunderstorm', iconDay: 'thunder', iconNight: 'thunder' },
-    96: { desc: 'Thunderstorm with hail', iconDay: 'thunder', iconNight: 'thunder' },
-    99: { desc: 'Heavy thunderstorm', iconDay: 'thunder', iconNight: 'thunder' }
+    0: { desc: 'Clear sky', iconDay: 'sun', iconNight: 'moon', tone: 'clear' },
+    1: { desc: 'Mainly clear', iconDay: 'sun-cloud', iconNight: 'moon-cloud', tone: 'clear' },
+    2: { desc: 'Partly cloudy', iconDay: 'cloud-sun', iconNight: 'cloud-moon', tone: 'cloudy' },
+    3: { desc: 'Overcast', iconDay: 'cloud', iconNight: 'cloud', tone: 'cloudy' },
+    45: { desc: 'Fog', iconDay: 'fog', iconNight: 'fog', tone: 'fog' },
+    48: { desc: 'Rime fog', iconDay: 'fog', iconNight: 'fog', tone: 'fog' },
+    51: { desc: 'Light drizzle', iconDay: 'drizzle', iconNight: 'drizzle', tone: 'rain' },
+    53: { desc: 'Moderate drizzle', iconDay: 'drizzle', iconNight: 'drizzle', tone: 'rain' },
+    55: { desc: 'Dense drizzle', iconDay: 'drizzle', iconNight: 'drizzle', tone: 'rain' },
+    61: { desc: 'Slight rain', iconDay: 'rain', iconNight: 'rain', tone: 'rain' },
+    63: { desc: 'Moderate rain', iconDay: 'rain', iconNight: 'rain', tone: 'rain' },
+    65: { desc: 'Heavy rain', iconDay: 'rain-heavy', iconNight: 'rain-heavy', tone: 'rain' },
+    71: { desc: 'Slight snow', iconDay: 'snow', iconNight: 'snow', tone: 'snow' },
+    73: { desc: 'Moderate snow', iconDay: 'snow', iconNight: 'snow', tone: 'snow' },
+    75: { desc: 'Heavy snow', iconDay: 'snow-heavy', iconNight: 'snow-heavy', tone: 'snow' },
+    77: { desc: 'Snow grains', iconDay: 'snow', iconNight: 'snow', tone: 'snow' },
+    80: { desc: 'Light showers', iconDay: 'rain', iconNight: 'rain', tone: 'rain' },
+    81: { desc: 'Moderate showers', iconDay: 'rain', iconNight: 'rain', tone: 'rain' },
+    82: { desc: 'Heavy showers', iconDay: 'rain-heavy', iconNight: 'rain-heavy', tone: 'rain' },
+    85: { desc: 'Snow showers', iconDay: 'snow', iconNight: 'snow', tone: 'snow' },
+    86: { desc: 'Heavy snow showers', iconDay: 'snow-heavy', iconNight: 'snow-heavy', tone: 'snow' },
+    95: { desc: 'Thunderstorm', iconDay: 'thunder', iconNight: 'thunder', tone: 'storm' },
+    96: { desc: 'Thunderstorm + hail', iconDay: 'thunder', iconNight: 'thunder', tone: 'storm' },
+    99: { desc: 'Severe thunderstorm', iconDay: 'thunder', iconNight: 'thunder', tone: 'storm' }
 };
 
 const WEATHER_SVGS = {
     'sun': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5" fill="#fef3c7"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`,
-    'moon': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="rgba(147, 197, 253, 0.2)"></path></svg>`,
-    'cloud': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="rgba(148, 163, 184, 0.15)"></path></svg>`,
-    'cloud-sun': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4" stroke="#f59e0b" fill="#fef3c7"></circle><path d="M17.5 13H17a6 6 0 1 0-7 7h7.5a4.5 4.5 0 0 0 0-9z" stroke="#94a3b8" fill="rgba(148, 163, 184, 0.2)"></path></svg>`,
+    'moon': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="rgba(147, 197, 253, 0.25)"></path></svg>`,
+    'cloud': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="rgba(148, 163, 184, 0.18)"></path></svg>`,
+    'cloud-sun': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4" stroke="#f59e0b" fill="#fef3c7"></circle><path d="M17.5 13H17a6 6 0 1 0-7 7h7.5a4.5 4.5 0 0 0 0-9z" stroke="#94a3b8" fill="rgba(148, 163, 184, 0.22)"></path></svg>`,
     'cloud-moon': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6a5 5 0 0 0-5 5c0 .3.03.6.08.88A6 6 0 1 0 17 19h1a4 4 0 0 0 0-8h-.3" stroke="#94a3b8" fill="rgba(148, 163, 184, 0.2)"></path></svg>`,
-    'sun-cloud': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4" stroke="#f59e0b" fill="#fef3c7"></circle><path d="M17.5 13H17a6 6 0 1 0-7 7h7.5a4.5 4.5 0 0 0 0-9z" stroke="#94a3b8" fill="rgba(148, 163, 184, 0.2)"></path></svg>`,
+    'sun-cloud': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4" stroke="#f59e0b" fill="#fef3c7"></circle><path d="M17.5 13H17a6 6 0 1 0-7 7h7.5a4.5 4.5 0 0 0 0-9z" stroke="#94a3b8" fill="rgba(148, 163, 184, 0.22)"></path></svg>`,
     'moon-cloud': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6a5 5 0 0 0-5 5c0 .3.03.6.08.88A6 6 0 1 0 17 19h1a4 4 0 0 0 0-8h-.3" stroke="#94a3b8" fill="rgba(148, 163, 184, 0.2)"></path></svg>`,
     'rain': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 13a4 4 0 0 0-8 0" stroke="#94a3b8"></path><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" stroke="#94a3b8"></path><line x1="8" y1="15" x2="8" y2="19"></line><line x1="12" y1="17" x2="12" y2="21"></line><line x1="16" y1="15" x2="16" y2="19"></line></svg>`,
     'rain-heavy': `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" stroke="#64748b"></path><line x1="8" y1="14" x2="6" y2="20"></line><line x1="12" y1="14" x2="10" y2="20"></line><line x1="16" y1="14" x2="14" y2="20"></line></svg>`,
@@ -47,263 +47,446 @@ const WEATHER_SVGS = {
 const WEATHER_STYLES_CSS = `
     .wtr-box {
         width: 100%; height: 100%; box-sizing: border-box;
-        padding: 7px 9px; display: flex; flex-direction: column;
-        justify-content: space-between; overflow: hidden; position: relative;
-        user-select: none; min-height: 0; min-width: 0;
+        padding: 9px 11px; display: flex; flex-direction: column;
+        justify-content: space-between; gap: 6px;
+        overflow: hidden; position: relative; user-select: none;
+        min-height: 0; min-width: 0; border-radius: inherit;
+        background: radial-gradient(120% 90% at 92% 0%, rgba(56, 189, 248, 0.12), transparent 60%);
     }
+    .wtr-box.wtr-tone-clear.wtr-day {
+        background: radial-gradient(120% 90% at 92% 0%, rgba(245, 158, 11, 0.15), transparent 62%);
+    }
+    .wtr-box.wtr-tone-clear.wtr-night {
+        background: radial-gradient(120% 90% at 92% 0%, rgba(99, 102, 241, 0.16), transparent 62%);
+    }
+    .wtr-box.wtr-tone-rain, .wtr-box.wtr-tone-storm {
+        background: radial-gradient(120% 90% at 92% 0%, rgba(59, 130, 246, 0.16), transparent 62%);
+    }
+    .wtr-box.wtr-size-1x1 { padding: 7px 8px; gap: 2px; }
+    .wtr-box.wtr-size-row { padding: 7px 11px; gap: 4px; }
+    .wtr-box.wtr-size-col { padding: 9px 8px; gap: 6px; }
+
     .wtr-top-bar {
         display: flex; align-items: center; justify-content: space-between;
-        min-height: 18px; height: 18px; width: 100%; flex-shrink: 0;
-        margin-bottom: 2px;
+        min-height: 20px; width: 100%; flex-shrink: 0; gap: 6px;
     }
-    .wtr-loc-badge {
-        display: inline-flex; align-items: center; gap: 4px;
+    .wtr-loc-group {
+        display: inline-flex; align-items: center; gap: 5px;
+        min-width: 0; flex: 1; overflow: hidden;
+    }
+    .wtr-loc-name {
         font-size: 11px; font-weight: 700; color: var(--text-primary);
-        max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        letter-spacing: -0.1px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        letter-spacing: -0.15px;
     }
-    .wtr-unit-badge {
-        font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
-        background: rgba(59, 130, 246, 0.15); color: #60a5fa;
-        border: 1px solid rgba(59, 130, 246, 0.25); line-height: 1.2;
+    .wtr-pill-badge {
+        font-size: 9px; font-weight: 700; padding: 1.5px 6px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08); color: var(--text-secondary);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        flex-shrink: 0; line-height: 1.25; font-variant-numeric: tabular-nums;
+    }
+    body.light-mode .wtr-pill-badge {
+        background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.1);
+    }
+    .wtr-aqi-pill {
+        border: none; padding: 1.5px 6px; border-radius: 999px;
+        font-size: 8.5px; font-weight: 800; letter-spacing: 0.02em;
+        flex-shrink: 0; line-height: 1.25;
     }
     .wtr-icon-btn {
-        width: 20px; height: 20px; border-radius: 50%;
-        background: rgba(255, 255, 255, 0.06); border: none;
+        width: 22px; height: 22px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08);
         color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
         cursor: pointer; transition: transform 0.2s, background 0.15s, color 0.15s;
-        flex-shrink: 0;
+        flex-shrink: 0; padding: 0;
     }
-    .wtr-icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+    body.light-mode .wtr-icon-btn {
+        background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.09);
+    }
+    .wtr-icon-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.15); }
     .wtr-icon-btn.spinning svg { animation: wtrSpin 0.75s linear infinite; }
     @keyframes wtrSpin { 100% { transform: rotate(360deg); } }
 
-    /* Compact 1-row layout */
-    .wtr-compact-row {
-        display: flex; align-items: center; justify-content: space-between;
-        width: 100%; flex: 1; gap: 6px; min-width: 0; overflow: hidden;
+    /* 1x1 Micro Layout */
+    .wtr-micro-body {
+        flex: 1; display: flex; flex-direction: column;
+        justify-content: space-between; align-items: flex-start; min-height: 0;
     }
-    .wtr-compact-temp {
-        font-size: 20px; font-weight: 800; color: var(--text-primary);
-        line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.5px;
+    .wtr-micro-top {
+        width: 100%; display: flex; align-items: center; justify-content: space-between;
     }
-    .wtr-compact-meta {
-        display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0;
+    .wtr-micro-temp {
+        font-size: 23px; font-weight: 800; line-height: 0.95;
+        letter-spacing: -0.9px; color: var(--text-primary); font-variant-numeric: tabular-nums;
     }
-
-    /* Hero Row in 2x2 */
-    .wtr-hero-row {
-        display: flex; align-items: center; justify-content: space-between;
-        margin: 1px 0; gap: 4px; min-height: 0; flex-shrink: 0;
+    .wtr-micro-city {
+        font-size: 9.5px; font-weight: 700; color: var(--text-primary);
+        width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .wtr-hero-left {
-        display: flex; flex-direction: column; min-width: 0; flex: 1;
-    }
-    .wtr-temp-hero {
-        font-size: 26px; font-weight: 800; color: var(--text-primary);
-        line-height: 1; letter-spacing: -0.8px; font-variant-numeric: tabular-nums;
-    }
-    .wtr-desc-text {
-        font-size: 10px; font-weight: 600; color: var(--text-secondary);
-        margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .wtr-hl-text {
-        font-size: 9px; font-weight: 700; color: var(--text-secondary);
-        opacity: 0.85; margin-top: 1px; font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-    .wtr-hero-icon {
-        width: 32px; height: 32px; display: flex; align-items: center;
-        justify-content: center; flex-shrink: 0;
-    }
-
-    /* Metrics Pills */
-    .wtr-metrics-pills {
-        display: flex; align-items: center; gap: 3px; width: 100%;
-        margin: 2px 0; flex-shrink: 0; overflow: hidden;
-    }
-    .wtr-metric-pill {
-        flex: 1; min-width: 0; display: inline-flex; align-items: center;
-        justify-content: center; gap: 3px; padding: 2px 3px;
-        border-radius: 6px; background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.07); color: var(--text-secondary);
-        font-size: 8.5px; font-weight: 600; white-space: nowrap;
-        text-overflow: ellipsis; overflow: hidden; font-variant-numeric: tabular-nums;
-        line-height: 1.2;
-    }
-    .wtr-metric-pill svg { flex-shrink: 0; opacity: 0.8; }
-    .wtr-metric-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    /* Minimalist Forecast Strip in 2x2 */
-    .wtr-forecast-strip {
-        display: flex; align-items: stretch; gap: 2.5px; width: 100%;
-        padding-top: 3px; border-top: 1px solid rgba(255, 255, 255, 0.07);
-        margin-top: auto; flex-shrink: 0; overflow: hidden;
-    }
-    .wtr-forecast-day {
-        flex: 1; min-width: 0; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 1px;
-        padding: 2px 1px; border-radius: 6px;
-        background: rgba(255, 255, 255, 0.035); overflow: hidden;
-    }
-    .wtr-day-label {
-        font-weight: 600; color: var(--text-secondary); line-height: 1; font-size: 8px;
+    .wtr-micro-sub {
+        font-size: 8.5px; font-weight: 600; color: var(--text-secondary);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
     }
-    .wtr-day-icon {
-        width: 14px; height: 14px; display: flex; align-items: center;
-        justify-content: center; margin: 1px 0; flex-shrink: 0;
+
+    /* 2x1..4x1 Horizontal Capsule */
+    .wtr-row-layout {
+        flex: 1; display: flex; align-items: center; justify-content: space-between;
+        gap: 10px; min-height: 0; width: 100%; overflow: hidden;
+    }
+    .wtr-row-primary {
+        display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
+    }
+    .wtr-row-temp {
+        font-size: 24px; font-weight: 800; letter-spacing: -0.8px; line-height: 1;
+        color: var(--text-primary); font-variant-numeric: tabular-nums; flex-shrink: 0;
+    }
+    .wtr-row-info {
+        display: flex; flex-direction: column; min-width: 0; gap: 1px;
+    }
+    .wtr-row-chips {
+        display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+    }
+    .wtr-chip {
+        display: inline-flex; align-items: center; gap: 3px;
+        padding: 4px 7px; border-radius: 9px;
+        background: rgba(255, 255, 255, 0.055);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 9.5px; font-weight: 600; color: var(--text-secondary);
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    body.light-mode .wtr-chip {
+        background: rgba(15, 23, 42, 0.045); border-color: rgba(15, 23, 42, 0.09);
+    }
+
+    /* 1x2..1x4 Vertical Column Layout */
+    .wtr-col-layout {
+        flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+        gap: 6px; min-height: 0; overflow: hidden;
+    }
+    .wtr-col-hero {
+        display: flex; flex-direction: column; align-items: center; text-align: center;
+        gap: 2px; padding: 4px 0; flex-shrink: 0;
+    }
+    .wtr-col-stats {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex-shrink: 0;
+    }
+    .wtr-col-stat {
+        padding: 4px 5px; border-radius: 8px; text-align: center;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07);
+        display: flex; flex-direction: column; gap: 1px;
+    }
+    body.light-mode .wtr-col-stat {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
+    }
+    .wtr-col-days {
+        display: flex; flex-direction: column; gap: 3px; flex: 1;
+        justify-content: flex-end; min-height: 0; overflow: hidden;
+    }
+    .wtr-col-day-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 4px;
+        padding: 4px 6px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 9.5px; font-variant-numeric: tabular-nums;
+    }
+    body.light-mode .wtr-col-day-row {
+        background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.07);
+    }
+
+    /* 2x2 / 2x3+ Standard Card */
+    .wtr-hero-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 8px; min-height: 0; flex-shrink: 0;
+    }
+    .wtr-temp-hero {
+        font-size: 30px; font-weight: 800; color: var(--text-primary);
+        line-height: 0.95; letter-spacing: -1.1px; font-variant-numeric: tabular-nums;
+    }
+    .wtr-desc-text {
+        font-size: 10.5px; font-weight: 600; color: var(--text-secondary);
+        margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .wtr-hl-text {
+        font-size: 9.5px; font-weight: 600; color: var(--text-secondary); opacity: 0.85;
+        margin-top: 1px; font-variant-numeric: tabular-nums;
+    }
+    .wtr-hero-icon-wrap {
+        width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    body.light-mode .wtr-hero-icon-wrap {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
+    }
+
+    .wtr-metrics-strip {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px; width: 100%; flex-shrink: 0;
+    }
+    .wtr-metric-pill {
+        display: flex; align-items: center; justify-content: center; gap: 4px;
+        padding: 4px 5px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07);
+        color: var(--text-secondary); font-size: 9.5px; font-weight: 600;
+        white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums;
+    }
+    body.light-mode .wtr-metric-pill {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
+    }
+
+    .wtr-forecast-strip {
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px; width: 100%; margin-top: auto; flex-shrink: 0;
+    }
+    .wtr-forecast-day {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; padding: 4px 2px; border-radius: 9px;
+        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
+        min-width: 0;
+    }
+    body.light-mode .wtr-forecast-day {
+        background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.07);
+    }
+    .wtr-day-label {
+        font-size: 8.5px; font-weight: 700; color: var(--text-secondary); line-height: 1;
     }
     .wtr-day-temp {
-        font-weight: 700; color: var(--text-primary); font-size: 9px;
+        font-size: 10px; font-weight: 800; color: var(--text-primary);
         font-variant-numeric: tabular-nums; line-height: 1;
     }
     .wtr-day-low {
-        font-size: 7.5px; color: var(--text-secondary); opacity: 0.75;
+        font-size: 8px; font-weight: 600; color: var(--text-secondary); opacity: 0.75;
         font-variant-numeric: tabular-nums; line-height: 1;
     }
 
-    /* Wide 4x2 Dashboard Layout */
-    .wtr-wide-dashboard {
-        display: grid; grid-template-columns: minmax(130px, 1fr) 1.55fr;
-        gap: 8px; width: 100%; height: calc(100% - 22px);
-        min-height: 0; overflow: hidden;
+    /* Micro hourly strip (used in 2x3+, 3x3+, 4x3+) */
+    .wtr-mini-hourly {
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px; width: 100%; flex-shrink: 0;
+    }
+    .wtr-mini-hour {
+        display: flex; flex-direction: column; align-items: center; gap: 2px;
+        padding: 4px 2px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 8.5px; font-variant-numeric: tabular-nums;
+    }
+    body.light-mode .wtr-mini-hour {
+        background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.07);
+    }
+
+    /* Wide 3x2..4x4 Bento Dashboard */
+    .wtr-wide-grid {
+        flex: 1; display: grid; grid-template-columns: 1fr 1.25fr;
+        gap: 10px; min-height: 0; width: 100%; overflow: hidden;
     }
     .wtr-wide-left {
         display: flex; flex-direction: column; justify-content: space-between;
-        min-width: 0; height: 100%;
-    }
-    .wtr-wide-hero {
-        display: flex; align-items: center; gap: 8px; min-width: 0;
-    }
-    .wtr-wide-icon-box {
-        width: 42px; height: 42px; display: flex; align-items: center;
-        justify-content: center; flex-shrink: 0; border-radius: 10px;
-        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
-    }
-    .wtr-wide-temp {
-        font-size: 32px; font-weight: 800; color: var(--text-primary);
-        line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums;
+        min-width: 0; min-height: 0; gap: 6px;
     }
     .wtr-wide-right {
         display: flex; flex-direction: column; justify-content: space-between;
-        min-width: 0; height: 100%; background: rgba(0, 0, 0, 0.12);
-        border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px;
-        padding: 5px 6px; overflow: hidden;
+        gap: 5px; min-width: 0; min-height: 0; overflow: hidden;
     }
-    .wtr-wide-right-head {
-        display: flex; align-items: center; justify-content: space-between;
-        padding-bottom: 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        margin-bottom: 3px; font-size: 9px; font-weight: 700;
-        color: var(--text-secondary); letter-spacing: 0.3px; text-transform: uppercase;
+    .wtr-daily-list {
+        display: flex; flex-direction: column; justify-content: space-between;
+        gap: 3px; flex: 1; min-height: 0; overflow: hidden;
     }
-    .wtr-wide-forecast-row {
-        display: flex; align-items: stretch; gap: 3px; width: 100%;
-        flex: 1; min-height: 0;
+    .wtr-daily-row {
+        display: grid; grid-template-columns: 40px 20px 1fr 52px;
+        align-items: center; gap: 6px; padding: 3px 7px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.055);
+        font-size: 10px; font-variant-numeric: tabular-nums;
     }
-    .wtr-wide-day-card {
-        flex: 1; min-width: 0; display: flex; flex-direction: column;
-        align-items: center; justify-content: space-around;
-        padding: 3px 1px; border-radius: 6px;
-        background: rgba(255, 255, 255, 0.035); overflow: hidden;
+    body.light-mode .wtr-daily-row {
+        background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.07);
+    }
+    .wtr-bar-track {
+        height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.22);
+        position: relative; overflow: hidden; width: 100%;
+    }
+    .wtr-bar-fill {
+        position: absolute; top: 0; bottom: 0; border-radius: 999px;
+        background: linear-gradient(90deg, #38bdf8, #f59e0b);
     }
 
-    /* Weather Detail Interactive Modal */
+    /* Pro Detail Modal */
     .wtr-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
+        background: rgba(5, 10, 20, 0.65); backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         display: flex; align-items: center; justify-content: center;
-        background: rgba(10, 15, 29, 0.72);
-        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-        padding: 16px; box-sizing: border-box;
-        animation: wtrFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        padding: 16px; animation: wtrFadeIn 0.16s ease;
     }
-    @keyframes wtrFadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
+    @keyframes wtrFadeIn { from { opacity: 0; } to { opacity: 1; } }
     .wtr-modal-sheet {
-        width: 100%; max-width: 440px; max-height: 88vh;
-        background: rgba(20, 25, 42, 0.94);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 22px;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-        color: var(--text-primary, #f8fafc);
+        width: 100%; max-width: 470px; max-height: 90vh;
+        overflow-y: auto; scrollbar-width: none;
+        background: rgba(17, 22, 36, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 24px; color: #f8fafc;
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
         display: flex; flex-direction: column;
-        overflow-y: auto; overflow-x: hidden;
-        user-select: none;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-        font-family: system-ui, -apple-system, sans-serif;
     }
-    .wtr-modal-sheet::-webkit-scrollbar { width: 4px; }
-    .wtr-modal-sheet::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.15); border-radius: 4px;
+    .wtr-modal-sheet::-webkit-scrollbar { display: none; }
+    body.light-mode .wtr-modal-sheet {
+        background: rgba(248, 250, 252, 0.97);
+        border-color: rgba(15, 23, 42, 0.12);
+        color: #0f172a;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
     }
     .wtr-modal-head {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 16px 18px 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        position: sticky; top: 0; background: rgba(20, 25, 42, 0.98);
-        z-index: 2;
+        padding: 15px 18px 11px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    body.light-mode .wtr-modal-head {
+        border-bottom-color: rgba(15, 23, 42, 0.08);
     }
     .wtr-modal-hero {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 16px 20px;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        margin: 14px 18px 0; padding: 16px; border-radius: 18px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(99, 102, 241, 0.08));
+        border: 1px solid rgba(255, 255, 255, 0.1);
     }
-    .wtr-modal-hero-left {
-        display: flex; flex-direction: column; gap: 2px;
+    body.light-mode .wtr-modal-hero {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(14, 165, 233, 0.06));
+        border-color: rgba(15, 23, 42, 0.09);
     }
     .wtr-modal-temp-huge {
-        font-size: 38px; font-weight: 800; color: #fff;
-        line-height: 1; letter-spacing: -1.5px; font-variant-numeric: tabular-nums;
+        font-size: 46px; font-weight: 800; letter-spacing: -1.6px; line-height: 0.95;
+        font-variant-numeric: tabular-nums;
     }
     .wtr-modal-grid {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-        padding: 14px 18px;
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px; padding: 14px 18px 0;
     }
-    .wtr-modal-grid-card {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        border-radius: 12px; padding: 10px 12px;
+    @media (max-width: 420px) {
+        .wtr-modal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .wtr-modal-card {
+        padding: 10px 11px; border-radius: 13px;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07);
         display: flex; flex-direction: column; gap: 4px;
     }
-    .wtr-modal-hourly-sec {
-        padding: 12px 18px;
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
+    body.light-mode .wtr-modal-card {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
+    }
+    .wtr-modal-card-label {
+        display: flex; align-items: center; gap: 5px;
+        font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.04em; color: var(--text-secondary, #94a3b8);
+    }
+    .wtr-modal-card-val {
+        font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    .wtr-modal-card-sub {
+        font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8);
+    }
+    .wtr-modal-section {
+        padding: 14px 18px 0;
+    }
+    .wtr-modal-sec-title {
+        font-size: 10px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.06em; color: var(--text-secondary, #94a3b8);
+        margin-bottom: 8px;
     }
     .wtr-modal-track {
-        display: flex; align-items: stretch; gap: 8px;
-        overflow-x: auto; padding-bottom: 6px; margin-top: 8px;
+        display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
         scrollbar-width: none;
     }
     .wtr-modal-track::-webkit-scrollbar { display: none; }
     .wtr-modal-hour-pill {
-        flex-shrink: 0; min-width: 52px; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 4px;
-        padding: 8px 6px; border-radius: 10px;
-        background: rgba(255, 255, 255, 0.035);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        flex-shrink: 0; min-width: 50px; padding: 8px 6px; border-radius: 12px;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07);
+        display: flex; flex-direction: column; align-items: center; gap: 4px;
+        font-variant-numeric: tabular-nums;
     }
-    .wtr-modal-daily-sec {
-        padding: 12px 18px 18px 18px;
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
+    body.light-mode .wtr-modal-hour-pill {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
     }
-    .wtr-modal-daily-item {
+    .wtr-modal-hour-pill.is-now {
+        background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45);
+    }
+    .wtr-modal-daily-row {
+        display: grid; grid-template-columns: 105px 24px 34px 1fr 62px;
+        align-items: center; gap: 8px; padding: 8px 4px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-variant-numeric: tabular-nums; font-size: 12px;
+    }
+    body.light-mode .wtr-modal-daily-row {
+        border-bottom-color: rgba(15, 23, 42, 0.07);
+    }
+    .wtr-modal-daily-row:last-child { border-bottom: none; }
+    .wtr-modal-footer {
+        margin-top: 12px; padding: 11px 18px 15px;
         display: flex; align-items: center; justify-content: space-between;
-        padding: 7px 10px; border-radius: 9px;
-        background: rgba(255, 255, 255, 0.025);
-        margin-bottom: 5px; font-size: 11.5px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+        font-size: 10.5px; color: var(--text-secondary, #94a3b8);
+    }
+    body.light-mode .wtr-modal-footer {
+        border-top-color: rgba(15, 23, 42, 0.08);
+    }
+    .wtr-modal-btn {
+        padding: 6px 13px; border-radius: 9px; font-size: 11px; font-weight: 700;
+        background: rgba(255, 255, 255, 0.09); color: inherit;
+        border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer;
+    }
+    body.light-mode .wtr-modal-btn {
+        background: rgba(15, 23, 42, 0.07); border-color: rgba(15, 23, 42, 0.12);
     }
 `;
 
 function ensureWeatherStyles() {
     if (typeof document === 'undefined') return;
-    if (document.getElementById('weather-widget-css')) return;
-    const s = document.createElement('style');
-    s.id = 'weather-widget-css';
-    s.textContent = WEATHER_STYLES_CSS;
-    document.head.appendChild(s);
+    if (!document.getElementById('progrid-weather-styles')) {
+        const s = document.createElement('style');
+        s.id = 'progrid-weather-styles';
+        s.textContent = WEATHER_STYLES_CSS;
+        document.head.appendChild(s);
+    }
+}
+
+export function degToCompass(deg = 0) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const num = Number(deg);
+    if (!Number.isFinite(num)) return 'N';
+    return dirs[Math.round((((num % 360) + 360) % 360) / 45) % 8];
+}
+
+export function getUvLevel(uv = 0) {
+    const val = Number(uv) || 0;
+    if (val < 3) return { label: 'Low', color: '#10b981' };
+    if (val < 6) return { label: 'Moderate', color: '#f59e0b' };
+    if (val < 8) return { label: 'High', color: '#f97316' };
+    if (val < 11) return { label: 'Very High', color: '#ef4444' };
+    return { label: 'Extreme', color: '#a855f7' };
+}
+
+export function getAqiLevel(aqi) {
+    const val = Number(aqi);
+    if (!Number.isFinite(val) || val <= 0) return { label: 'Fair', color: '#10b981', val: '--' };
+    if (val <= 50) return { label: 'Good', color: '#10b981', val: Math.round(val) };
+    if (val <= 100) return { label: 'Moderate', color: '#f59e0b', val: Math.round(val) };
+    if (val <= 150) return { label: 'Sensitive', color: '#f97316', val: Math.round(val) };
+    if (val <= 200) return { label: 'Unhealthy', color: '#ef4444', val: Math.round(val) };
+    return { label: 'Hazardous', color: '#a855f7', val: Math.round(val) };
+}
+
+export function formatClockTime(isoString = '') {
+    if (!isoString || typeof isoString !== 'string' || !isoString.includes('T')) return '--:--';
+    return isoString.split('T')[1].slice(0, 5);
+}
+
+export function findCurrentHourIndex(times = [], utcOffsetSeconds = 0) {
+    if (!Array.isArray(times) || times.length === 0) return 0;
+    const localIso = new Date(Date.now() + (Number(utcOffsetSeconds) || 0) * 1000).toISOString().slice(0, 13);
+    const idx = times.findIndex(t => typeof t === 'string' && t.startsWith(localIso));
+    return idx >= 0 ? idx : 0;
+}
+
+export function computeTempBarRange(dayMin, dayMax, globalMin, globalMax) {
+    const span = Math.max(1, globalMax - globalMin);
+    const leftPct = Math.max(0, Math.min(92, ((dayMin - globalMin) / span) * 100));
+    const rightPct = Math.max(leftPct + 8, Math.min(100, ((dayMax - globalMin) / span) * 100));
+    return { leftPct: Math.round(leftPct), widthPct: Math.max(8, Math.round(rightPct - leftPct)) };
 }
 
 export default class WeatherWidget extends BaseWidget {
@@ -314,15 +497,15 @@ export default class WeatherWidget extends BaseWidget {
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`,
             defaultW: 2,
             defaultH: 2,
-            minW: 2,
+            minW: 1,
             minH: 1,
             maxW: 4,
-            maxH: 3,
+            maxH: 4,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '1.1.0',
+            version: '2.0.0',
             downloads: '42',
-            description: 'Open-Meteo live weather tracker with interactive details popup, 7-day offline storage, hourly preview, and high accuracy.',
+            description: 'Minimal Open-Meteo & Air Quality dashboard adaptive across every 1x1 to 4x4 grid size with full telemetry popup.',
             defaultConfig: {
                 city: 'Tehran',
                 country: 'Iran',
@@ -344,22 +527,28 @@ export default class WeatherWidget extends BaseWidget {
         this.isLoading = false;
     }
 
-    loadCachedWeather() {
-        try {
-            const raw = localStorage.getItem(this.cacheKey);
-            if (raw) return JSON.parse(raw);
-        } catch {}
-        // Fallback realistic baseline data for 0ms initial load
+    getBaselineWeather() {
         return {
+            meta: {
+                lat: this.config.lat ?? 35.6892,
+                lon: this.config.lon ?? 51.3890,
+                unit: this.config.unit || 'C'
+            },
+            utc_offset_seconds: 12600,
             current: {
                 temperature_2m: 19.5,
                 apparent_temperature: 19.0,
                 relative_humidity_2m: 38,
                 wind_speed_10m: 12.4,
+                wind_direction_10m: 315,
+                surface_pressure: 1016,
+                cloud_cover: 20,
+                uv_index: 4.2,
                 precipitation: 0.0,
                 weather_code: 1,
                 is_day: 1
             },
+            airQuality: { us_aqi: 44, pm2_5: 10.6, pm10: 19.2 },
             daily: {
                 time: [0, 1, 2, 3, 4, 5, 6].map(offset => {
                     const d = new Date();
@@ -369,259 +558,439 @@ export default class WeatherWidget extends BaseWidget {
                 weather_code: [1, 2, 0, 1, 61, 2, 0],
                 temperature_2m_max: [22, 21, 23, 20, 17, 19, 21],
                 temperature_2m_min: [12, 11, 13, 11, 9, 10, 11],
-                precipitation_probability_max: [0, 10, 0, 5, 65, 20, 0]
+                precipitation_probability_max: [0, 10, 0, 5, 65, 20, 0],
+                sunrise: ['2026-01-01T06:24', '2026-01-02T06:24'],
+                sunset: ['2026-01-01T17:42', '2026-01-02T17:43'],
+                uv_index_max: [5.4, 5.1, 6.0, 4.8, 3.2, 5.5, 5.9]
             },
-            timestamp: Date.now()
+            timestamp: 0
         };
     }
 
+    loadCachedWeather() {
+        if (typeof localStorage !== 'undefined') {
+            try {
+                const raw = localStorage.getItem(this.cacheKey);
+                if (raw) return JSON.parse(raw);
+            } catch {}
+        }
+        return this.getBaselineWeather();
+    }
+
     saveCachedWeather(data) {
+        if (typeof localStorage === 'undefined') return;
         try {
             localStorage.setItem(this.cacheKey, JSON.stringify(data));
         } catch {}
     }
 
+    doesCacheMatchConfig() {
+        const meta = this.cachedData?.meta;
+        if (!meta) return false;
+        const lat = Number(this.config.lat ?? 35.6892);
+        const lon = Number(this.config.lon ?? 51.3890);
+        const unit = this.config.unit || 'C';
+        return Math.abs(Number(meta.lat) - lat) < 0.02
+            && Math.abs(Number(meta.lon) - lon) < 0.02
+            && meta.unit === unit;
+    }
+
     getWeatherInfo(code, isDay = 1) {
-        const item = WMO_CODES[code] || { desc: 'Fair', iconDay: 'sun-cloud', iconNight: 'moon-cloud' };
+        const item = WMO_CODES[code] || { desc: 'Fair', iconDay: 'sun-cloud', iconNight: 'moon-cloud', tone: 'clear' };
         const iconKey = isDay ? item.iconDay : item.iconNight;
         const svg = WEATHER_SVGS[iconKey] || WEATHER_SVGS['cloud-sun'];
-        return { desc: item.desc, iconSvg: svg };
+        return { desc: item.desc, tone: item.tone || 'clear', iconSvg: svg };
     }
 
     async fetchLiveWeather() {
         if (this.isLoading) return;
-        if (!navigator.onLine) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         this.isLoading = true;
 
-        const lat = this.config.lat || 35.6892;
-        const lon = this.config.lon || 51.3890;
-        const tempUnit = (this.config.unit === 'F') ? 'fahrenheit' : 'celsius';
-        const windUnit = 'kmh';
+        const lat = this.config.lat !== undefined ? this.config.lat : 35.6892;
+        const lon = this.config.lon !== undefined ? this.config.lon : 51.3890;
+        const unit = this.config.unit || 'C';
+        const tempUnit = unit === 'F' ? 'fahrenheit' : 'celsius';
+        const windUnit = unit === 'F' ? 'mph' : 'kmh';
 
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`;
+        const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+            + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,cloud_cover,uv_index`
+            + `&hourly=temperature_2m,weather_code,precipitation_probability,uv_index`
+            + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max`
+            + `&timezone=auto&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`;
+
+        const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10&timezone=auto`;
 
         try {
-            const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-            if (res.ok) {
-                const data = await res.json();
-                if (data && data.current && data.daily) {
-                    this.cachedData = {
-                        current: data.current,
-                        daily: data.daily,
-                        hourly: data.hourly,
-                        timestamp: Date.now()
-                    };
-                    this.saveCachedWeather(this.cachedData);
-                    this.config.lastUpdate = Date.now();
-                }
+            const ctrl = new AbortController();
+            const tid = setTimeout(() => ctrl.abort(), 7000);
+            const [forecastRes, aqiRes] = await Promise.allSettled([
+                fetch(forecastUrl, { signal: ctrl.signal }).then(r => r.ok ? r.json() : null),
+                fetch(aqiUrl, { signal: ctrl.signal }).then(r => r.ok ? r.json() : null)
+            ]);
+            clearTimeout(tid);
+
+            const forecastData = forecastRes.status === 'fulfilled' ? forecastRes.value : null;
+            const aqiData = aqiRes.status === 'fulfilled' ? aqiRes.value : null;
+
+            if (forecastData && forecastData.current) {
+                this.cachedData = {
+                    meta: { lat: Number(lat), lon: Number(lon), unit },
+                    utc_offset_seconds: forecastData.utc_offset_seconds ?? 0,
+                    current: forecastData.current,
+                    daily: forecastData.daily || {},
+                    hourly: forecastData.hourly || {},
+                    airQuality: aqiData?.current || this.cachedData?.airQuality || null,
+                    timestamp: Date.now()
+                };
+                this.saveCachedWeather(this.cachedData);
+                this.updateConfig({ lastUpdate: Date.now() }, true);
             }
         } catch (err) {
-            console.warn('Weather fetch fallback to offline cache:', err);
+            console.warn('[WeatherWidget] Network sync bypassed:', err.message);
         } finally {
             this.isLoading = false;
         }
     }
 
-    render() {
-        const id = this.config.id;
-        const city = this.config.city || 'Tehran';
-        const country = this.config.countryCode || this.config.country || 'IR';
-        const unitSymbol = this.config.unit === 'F' ? '°F' : '°C';
+    scaleSvg(svg, size) {
+        return svg.replace(/width="\d+"\s+height="\d+"/, `width="${size}" height="${size}"`);
+    }
+
+    renderRefreshBtn(id, small = false) {
+        const s = small ? 10 : 12;
+        return `
+            <button type="button" class="wtr-icon-btn" id="wtr-refresh-${id}" title="Refresh Weather" ${small ? 'style="width:18px; height:18px;"' : ''}>
+                <svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            </button>
+        `;
+    }
+
+    getTelemetrySnapshot() {
         const data = this.cachedData || this.loadCachedWeather();
         const current = data.current || {};
         const daily = data.daily || {};
+        const hourly = data.hourly || null;
+        const aqi = data.airQuality || {};
 
-        const temp = (current.temperature_2m !== undefined) ? Math.round(current.temperature_2m) : '--';
-        const feelsLike = (current.apparent_temperature !== undefined) ? Math.round(current.apparent_temperature) : temp;
-        const humidity = current.relative_humidity_2m || 0;
-        const wind = current.wind_speed_10m || 0;
+        const unitSymbol = this.config.unit === 'F' ? '°F' : '°C';
+        const windUnitLabel = this.config.unit === 'F' ? 'mph' : 'km/h';
+        const temp = current.temperature_2m !== undefined ? Math.round(current.temperature_2m) : '--';
+        const feelsLike = current.apparent_temperature !== undefined ? Math.round(current.apparent_temperature) : temp;
+        const humidity = current.relative_humidity_2m ?? 0;
+        const wind = Math.round(current.wind_speed_10m ?? 0);
+        const windDir = degToCompass(current.wind_direction_10m ?? 0);
+        const precip = current.precipitation !== undefined ? Number(current.precipitation).toFixed(1) : '0.0';
+        const pressure = current.surface_pressure ? Math.round(current.surface_pressure) : 1016;
+        const clouds = current.cloud_cover !== undefined ? Math.round(current.cloud_cover) : 0;
+        const uvVal = current.uv_index !== undefined ? Number(current.uv_index).toFixed(1) : '0.0';
+        const uvMeta = getUvLevel(uvVal);
+        const aqiMeta = getAqiLevel(aqi.us_aqi);
+        const pm25 = aqi.pm2_5 !== undefined ? Number(aqi.pm2_5).toFixed(1) : '--';
         const isDay = current.is_day !== undefined ? current.is_day : 1;
-        const weatherInfo = this.getWeatherInfo(current.weather_code || 0, isDay);
+        const weatherInfo = this.getWeatherInfo(current.weather_code ?? 0, isDay);
 
-        const highToday = (daily.temperature_2m_max && daily.temperature_2m_max[0] !== undefined) ? Math.round(daily.temperature_2m_max[0]) : temp;
-        const lowToday = (daily.temperature_2m_min && daily.temperature_2m_min[0] !== undefined) ? Math.round(daily.temperature_2m_min[0]) : temp;
+        const highToday = (daily.temperature_2m_max?.[0] !== undefined) ? Math.round(daily.temperature_2m_max[0]) : temp;
+        const lowToday = (daily.temperature_2m_min?.[0] !== undefined) ? Math.round(daily.temperature_2m_min[0]) : temp;
+        const sunrise = formatClockTime(daily.sunrise?.[0]);
+        const sunset = formatClockTime(daily.sunset?.[0]);
+        const rainProbToday = daily.precipitation_probability_max?.[0] ?? 0;
 
-        const coordsH = (this.config.h !== undefined) ? this.config.h : 2;
-        const coordsW = (this.config.w !== undefined) ? this.config.w : 2;
-        const isCompact = (coordsH === 1);
-        const isWide = (coordsW >= 4 && coordsH >= 2);
-        ensureWeatherStyles();
+        return {
+            data, current, daily, hourly, aqi,
+            unitSymbol, windUnitLabel, temp, feelsLike, humidity, wind, windDir,
+            precip, pressure, clouds, uvVal, uvMeta, aqiMeta, pm25,
+            isDay, weatherInfo, highToday, lowToday, sunrise, sunset, rainProbToday,
+            utcOffset: data.utc_offset_seconds ?? 0
+        };
+    }
 
-        // Universal Top Bar
-        const topBarHtml = `
-            <div class="wtr-top-bar">
-                <div class="wtr-loc-badge" title="${city}, ${country}">
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="color:#60a5fa; flex-shrink:0;">
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                        <circle cx="12" cy="10" r="3"></circle>
-                    </svg>
-                    <span>${city}</span>
+    renderDailyStrip(snap, count = 4) {
+        const { daily, temp } = snap;
+        if (!Array.isArray(daily.time) || !daily.time.length) return '';
+        let html = '<div class="wtr-forecast-strip">';
+        for (let i = 0; i < Math.min(count, daily.time.length); i++) {
+            const d = new Date(daily.time[i] + 'T00:00:00');
+            const dayName = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+            const info = this.getWeatherInfo(daily.weather_code?.[i] ?? 0, 1);
+            const maxT = Math.round(daily.temperature_2m_max?.[i] ?? temp);
+            const minT = Math.round(daily.temperature_2m_min?.[i] ?? temp);
+            html += `
+                <div class="wtr-forecast-day">
+                    <span class="wtr-day-label">${dayName}</span>
+                    <div style="width:15px; height:15px; display:flex; align-items:center; justify-content:center;">
+                        ${this.scaleSvg(info.iconSvg, 14)}
+                    </div>
+                    <span class="wtr-day-temp">${maxT}°</span>
+                    <span class="wtr-day-low">${minT}°</span>
                 </div>
-                <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-                    <span class="wtr-unit-badge">${unitSymbol}</span>
-                    <button type="button" class="wtr-icon-btn" id="wtr-refresh-${id}" title="Refresh Weather" aria-label="Refresh">
-                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <polyline points="1 20 1 14 7 14"></polyline>
-                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                        </svg>
-                    </button>
+            `;
+        }
+        return html + '</div>';
+    }
+
+    renderMiniHourly(snap, count = 5) {
+        const { hourly, temp, utcOffset } = snap;
+        const items = [];
+        if (hourly && Array.isArray(hourly.time) && hourly.time.length) {
+            const start = findCurrentHourIndex(hourly.time, utcOffset);
+            for (let i = start; i < Math.min(hourly.time.length, start + count); i++) {
+                const hr = parseInt(hourly.time[i].split('T')[1].split(':')[0], 10);
+                const label = i === start ? 'Now' : `${String(hr).padStart(2, '0')}h`;
+                const info = this.getWeatherInfo(hourly.weather_code?.[i] ?? 0, (hr >= 6 && hr < 18) ? 1 : 0);
+                const t = Math.round(hourly.temperature_2m?.[i] ?? temp);
+                items.push({ label, iconSvg: info.iconSvg, t, isNow: i === start });
+            }
+        } else {
+            for (let h = 0; h < count; h++) {
+                const d = new Date(Date.now() + h * 3600000);
+                const label = h === 0 ? 'Now' : `${String(d.getHours()).padStart(2, '0')}h`;
+                items.push({ label, iconSvg: snap.weatherInfo.iconSvg, t: temp, isNow: h === 0 });
+            }
+        }
+        return `
+            <div class="wtr-mini-hourly" style="grid-template-columns: repeat(${items.length}, minmax(0, 1fr));">
+                ${items.map(it => `
+                    <div class="wtr-mini-hour" style="${it.isNow ? 'background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.3);' : ''}">
+                        <span style="color:${it.isNow ? '#38bdf8' : 'var(--text-secondary)'}; font-weight:700;">${it.label}</span>
+                        ${this.scaleSvg(it.iconSvg, 14)}
+                        <span style="color:var(--text-primary); font-weight:800;">${it.t}°</span>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    renderDailyRows(snap, count = 5) {
+        const { daily, temp } = snap;
+        const times = Array.isArray(daily.time) ? daily.time.slice(0, count) : [];
+        if (!times.length) return '';
+        const allMax = times.map((_, i) => Math.round(daily.temperature_2m_max?.[i] ?? temp));
+        const allMin = times.map((_, i) => Math.round(daily.temperature_2m_min?.[i] ?? temp));
+        const globalMax = Math.max(...allMax);
+        const globalMin = Math.min(...allMin);
+
+        return `<div class="wtr-daily-list">
+            ${times.map((dateStr, i) => {
+                const d = new Date(dateStr + 'T00:00:00');
+                const dayName = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+                const info = this.getWeatherInfo(daily.weather_code?.[i] ?? 0, 1);
+                const maxT = allMax[i];
+                const minT = allMin[i];
+                const bar = computeTempBarRange(minT, maxT, globalMin, globalMax);
+                return `
+                    <div class="wtr-daily-row">
+                        <span style="font-weight:700; color:var(--text-primary);">${dayName}</span>
+                        <div style="display:flex; align-items:center; justify-content:center;">${this.scaleSvg(info.iconSvg, 15)}</div>
+                        <div class="wtr-bar-track"><div class="wtr-bar-fill" style="left:${bar.leftPct}%; width:${bar.widthPct}%;"></div></div>
+                        <span style="text-align:right; color:var(--text-primary); font-weight:700;">${maxT}° <span style="opacity:0.6; font-weight:600;">${minT}°</span></span>
+                    </div>
+                `;
+            }).join('')}
+        </div>`;
+    }
+
+    renderNoForecastCards(snap) {
+        return `
+            <div class="wtr-forecast-strip" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+                <div class="wtr-forecast-day">
+                    <span class="wtr-day-label">Sun</span>
+                    <span class="wtr-day-temp">${snap.sunrise}</span>
+                    <span class="wtr-day-low">↗ ${snap.sunset}</span>
+                </div>
+                <div class="wtr-forecast-day">
+                    <span class="wtr-day-label">Press</span>
+                    <span class="wtr-day-temp">${snap.pressure}</span>
+                    <span class="wtr-day-low">hPa</span>
+                </div>
+                <div class="wtr-forecast-day">
+                    <span class="wtr-day-label">AQI</span>
+                    <span class="wtr-day-temp" style="color:${snap.aqiMeta.color};">${snap.aqiMeta.val}</span>
+                    <span class="wtr-day-low">${snap.aqiMeta.label}</span>
                 </div>
             </div>
         `;
+    }
 
-        let bodyHtml = '';
+    render() {
+        ensureWeatherStyles();
+        const id = this.config.id;
+        const w = Number(this.config.w ?? 2);
+        const h = Number(this.config.h ?? 2);
+        const city = this.config.city || 'Tehran';
+        const showForecast = this.config.showForecast !== false;
+        const snap = this.getTelemetrySnapshot();
+        const toneClass = `wtr-tone-${snap.weatherInfo.tone} ${snap.isDay ? 'wtr-day' : 'wtr-night'}`;
 
-        // 1. Compact Mode (2x1, 3x1, 4x1)
-        if (isCompact) {
-            bodyHtml = `
-                <div class="wtr-compact-row">
-                    <div style="display:flex; align-items:center; gap:7px; min-width:0; flex:1;">
-                        <div style="width:24px; height:24px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                            ${weatherInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="24" height="24"')}
+        // 1. Micro 1x1 Tile
+        if (w === 1 && h === 1) {
+            return `
+                <div class="wtr-box wtr-size-1x1 ${toneClass}" id="wtr-box-${id}">
+                    <div class="wtr-micro-body">
+                        <div class="wtr-micro-top">
+                            ${this.scaleSvg(snap.weatherInfo.iconSvg, 22)}
+                            <span class="wtr-pill-badge" style="font-size:8px; padding:1px 4px;">${snap.highToday}°/${snap.lowToday}°</span>
                         </div>
-                        <div style="min-width:0; flex:1;">
-                            <div class="wtr-compact-temp">${temp}${unitSymbol}</div>
-                            <div style="font-size:9.5px; color:var(--text-secondary); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${weatherInfo.desc}</div>
-                        </div>
-                    </div>
-                    <div class="wtr-compact-meta">
-                        <span style="font-size:10px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums;">H:${highToday}°</span>
-                        <span style="font-size:9px; color:var(--text-secondary); font-variant-numeric:tabular-nums;">L:${lowToday}°</span>
-                    </div>
-                </div>
-            `;
-        } 
-        // 2. Wide Dashboard Mode (4x2 or larger wide layout)
-        else if (isWide) {
-            let wideForecastHtml = '';
-            if (daily && Array.isArray(daily.time)) {
-                const count = Math.min(7, daily.time.length);
-                for (let i = 0; i < count; i++) {
-                    const dateStr = daily.time[i];
-                    const dayDate = new Date(dateStr + 'T00:00:00');
-                    const dayName = (i === 0) ? 'Today' : dayDate.toLocaleDateString('en-US', { weekday: 'short' });
-                    const code = daily.weather_code ? daily.weather_code[i] : 0;
-                    const dayInfo = this.getWeatherInfo(code, 1);
-                    const maxT = Math.round(daily.temperature_2m_max[i] || temp);
-                    const minT = Math.round(daily.temperature_2m_min[i] || temp);
-
-                    wideForecastHtml += `
-                        <div class="wtr-wide-day-card" title="${dayName}: ${dayInfo.desc}, High: ${maxT}°, Low: ${minT}°">
-                            <span class="wtr-day-label">${dayName}</span>
-                            <div class="wtr-day-icon">
-                                ${dayInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="15" height="15"')}
-                            </div>
-                            <span class="wtr-day-temp">${maxT}°</span>
-                            <span class="wtr-day-low">${minT}°</span>
-                        </div>
-                    `;
-                }
-            }
-
-            bodyHtml = `
-                <div class="wtr-wide-dashboard">
-                    <div class="wtr-wide-left">
-                        <div class="wtr-wide-hero">
-                            <div class="wtr-wide-icon-box">
-                                ${weatherInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="30" height="30"')}
-                            </div>
-                            <div style="min-width:0; flex:1;">
-                                <div class="wtr-wide-temp">${temp}${unitSymbol}</div>
-                                <div class="wtr-desc-text" style="font-size:11px;">${weatherInfo.desc}</div>
-                                <div class="wtr-hl-text">H: ${highToday}° • L: ${lowToday}°</div>
-                            </div>
-                        </div>
-                        <div class="wtr-metrics-pills">
-                            <span class="wtr-metric-pill" title="Feels like">
-                                <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>
-                                <span>${feelsLike}°</span>
-                            </span>
-                            <span class="wtr-metric-pill" title="Humidity">
-                                <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
-                                <span>${humidity}%</span>
-                            </span>
-                            <span class="wtr-metric-pill" title="Wind">
-                                <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>
-                                <span>${wind} km/h</span>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="wtr-wide-right">
-                        <div class="wtr-wide-right-head">
-                            <span>7-Day Outlook</span>
-                            <span style="opacity:0.75; font-size:8px;">Forecast</span>
-                        </div>
-                        <div class="wtr-wide-forecast-row">
-                            ${wideForecastHtml}
+                        <div class="wtr-micro-temp">${snap.temp}°</div>
+                        <div style="width:100%;">
+                            <div class="wtr-micro-city">${city}</div>
+                            <div class="wtr-micro-sub">${snap.weatherInfo.desc}</div>
                         </div>
                     </div>
                 </div>
             `;
         }
-        // 3. Standard Medium Mode (2x2, 3x2)
-        else {
-            let forecastCardsHtml = '';
-            // In 2x2, 4 days fit perfectly without any horizontal cramping or text clipping
-            const daysCount = (coordsW >= 3) ? 5 : 4;
-            if (daily && Array.isArray(daily.time)) {
-                for (let i = 0; i < Math.min(daysCount, daily.time.length); i++) {
-                    const dateStr = daily.time[i];
-                    const dayDate = new Date(dateStr + 'T00:00:00');
-                    const dayName = (i === 0) ? 'Today' : dayDate.toLocaleDateString('en-US', { weekday: 'short' });
-                    const code = daily.weather_code ? daily.weather_code[i] : 0;
-                    const dayInfo = this.getWeatherInfo(code, 1);
-                    const maxT = Math.round(daily.temperature_2m_max[i] || temp);
-                    const minT = Math.round(daily.temperature_2m_min[i] || temp);
 
-                    forecastCardsHtml += `
-                        <div class="wtr-forecast-day" title="${dayName}: ${dayInfo.desc}, Max: ${maxT}°, Min: ${minT}°">
-                            <span class="wtr-day-label">${dayName}</span>
-                            <div class="wtr-day-icon">
-                                ${dayInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}
+        // 2. Horizontal Row Strip (2x1, 3x1, 4x1)
+        if (h === 1) {
+            return `
+                <div class="wtr-box wtr-size-row ${toneClass}" id="wtr-box-${id}">
+                    <div class="wtr-row-layout">
+                        <div class="wtr-row-primary">
+                            ${this.scaleSvg(snap.weatherInfo.iconSvg, 28)}
+                            <span class="wtr-row-temp">${snap.temp}°</span>
+                            <div class="wtr-row-info">
+                                <span class="wtr-loc-name">${city}</span>
+                                <span style="font-size:9.5px; font-weight:600; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${snap.weatherInfo.desc}</span>
                             </div>
-                            <span class="wtr-day-temp">${maxT}°</span>
-                            <span class="wtr-day-low">${minT}°</span>
                         </div>
-                    `;
-                }
-            }
-
-            bodyHtml = `
-                <div class="wtr-hero-row">
-                    <div class="wtr-hero-left">
-                        <div class="wtr-temp-hero">${temp}${unitSymbol}</div>
-                        <div class="wtr-desc-text">${weatherInfo.desc}</div>
-                        <div class="wtr-hl-text">H: ${highToday}° • L: ${lowToday}°</div>
+                        <div class="wtr-row-chips">
+                            <span class="wtr-chip">H ${snap.highToday}° L ${snap.lowToday}°</span>
+                            ${w >= 3 ? `<span class="wtr-chip">💧 ${snap.humidity}%</span>` : ''}
+                            ${w >= 3 ? `<span class="wtr-chip">💨 ${snap.wind} ${snap.windUnitLabel}</span>` : ''}
+                            ${w >= 4 ? `<span class="wtr-chip" style="color:${snap.aqiMeta.color};">AQI ${snap.aqiMeta.val}</span>` : ''}
+                            ${this.renderRefreshBtn(id, true)}
+                        </div>
                     </div>
-                    <div class="wtr-hero-icon">
-                        ${weatherInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="32" height="32"')}
-                    </div>
-                </div>
-                <div class="wtr-metrics-pills">
-                    <span class="wtr-metric-pill" title="Feels like temperature">
-                        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>
-                        <span>${feelsLike}°</span>
-                    </span>
-                    <span class="wtr-metric-pill" title="Relative Humidity">
-                        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
-                        <span>${humidity}%</span>
-                    </span>
-                    <span class="wtr-metric-pill" title="Wind Speed">
-                        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>
-                        <span>${wind}k</span>
-                    </span>
-                </div>
-                <div class="wtr-forecast-strip">
-                    ${forecastCardsHtml}
                 </div>
             `;
         }
 
+        // 3. Vertical Narrow Column (1x2, 1x3, 1x4)
+        if (w === 1) {
+            const dayCount = h === 2 ? 2 : (h === 3 ? 3 : 4);
+            return `
+                <div class="wtr-box wtr-size-col ${toneClass}" id="wtr-box-${id}">
+                    <div class="wtr-top-bar" style="min-height:16px;">
+                        <span class="wtr-loc-name" style="font-size:10px;">${city}</span>
+                        ${this.renderRefreshBtn(id, true)}
+                    </div>
+                    <div class="wtr-col-layout">
+                        <div class="wtr-col-hero">
+                            ${this.scaleSvg(snap.weatherInfo.iconSvg, 28)}
+                            <div class="wtr-temp-hero" style="font-size:24px; margin-top:2px;">${snap.temp}°</div>
+                            <span style="font-size:9px; font-weight:600; color:var(--text-secondary); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${snap.weatherInfo.desc}</span>
+                        </div>
+                        ${h >= 3 ? `
+                            <div class="wtr-col-stats">
+                                <div class="wtr-col-stat"><span class="wtr-day-label">Humid</span><span class="wtr-day-temp">${snap.humidity}%</span></div>
+                                <div class="wtr-col-stat"><span class="wtr-day-label">Wind</span><span class="wtr-day-temp">${snap.wind}</span></div>
+                            </div>
+                        ` : ''}
+                        <div class="wtr-col-days">
+                            ${showForecast && Array.isArray(snap.daily.time) ? snap.daily.time.slice(0, dayCount).map((dateStr, i) => {
+                                const d = new Date(dateStr + 'T00:00:00');
+                                const dayName = i === 0 ? 'Now' : d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+                                const info = this.getWeatherInfo(snap.daily.weather_code?.[i] ?? 0, 1);
+                                const maxT = Math.round(snap.daily.temperature_2m_max?.[i] ?? snap.temp);
+                                return `
+                                    <div class="wtr-col-day-row">
+                                        <span style="color:var(--text-secondary); font-weight:700;">${dayName}</span>
+                                        ${this.scaleSvg(info.iconSvg, 13)}
+                                        <span style="color:var(--text-primary); font-weight:800;">${maxT}°</span>
+                                    </div>
+                                `;
+                            }).join('') : `
+                                <div class="wtr-col-day-row"><span style="color:var(--text-secondary);">H/L</span><span style="font-weight:800;">${snap.highToday}°/${snap.lowToday}°</span></div>
+                                <div class="wtr-col-day-row"><span style="color:var(--text-secondary);">UV</span><span style="font-weight:800; color:${snap.uvMeta.color};">${snap.uvVal}</span></div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 4. Wide Bento Dashboard (3x2, 4x2, 3x3, 4x3, 4x4)
+        if (w >= 3) {
+            const rowCount = h >= 3 ? 6 : 4;
+            return `
+                <div class="wtr-box ${toneClass}" id="wtr-box-${id}">
+                    <div class="wtr-top-bar">
+                        <div class="wtr-loc-group">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                            <span class="wtr-loc-name">${city}</span>
+                            <span class="wtr-aqi-pill" style="background:${snap.aqiMeta.color}22; color:${snap.aqiMeta.color};">AQI ${snap.aqiMeta.val}</span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:5px;">
+                            <span class="wtr-pill-badge">UV ${snap.uvVal}</span>
+                            ${this.renderRefreshBtn(id)}
+                        </div>
+                    </div>
+                    <div class="wtr-wide-grid">
+                        <div class="wtr-wide-left">
+                            <div class="wtr-hero-row">
+                                <div>
+                                    <div class="wtr-temp-hero" style="font-size:${h >= 3 ? '36px' : '32px'};">${snap.temp}${snap.unitSymbol}</div>
+                                    <div class="wtr-desc-text">${snap.weatherInfo.desc}</div>
+                                    <div class="wtr-hl-text">Feels ${snap.feelsLike}° · H ${snap.highToday}° L ${snap.lowToday}°</div>
+                                </div>
+                                <div class="wtr-hero-icon-wrap" style="width:46px; height:46px;">
+                                    ${this.scaleSvg(snap.weatherInfo.iconSvg, 34)}
+                                </div>
+                            </div>
+                            <div class="wtr-metrics-strip">
+                                <div class="wtr-metric-pill" title="Humidity"><span>💧 ${snap.humidity}%</span></div>
+                                <div class="wtr-metric-pill" title="Wind"><span>💨 ${snap.wind} ${snap.windDir}</span></div>
+                                <div class="wtr-metric-pill" title="Pressure"><span>⏱ ${snap.pressure}</span></div>
+                            </div>
+                            ${h >= 3 ? this.renderMiniHourly(snap, 4) : ''}
+                        </div>
+                        <div class="wtr-wide-right">
+                            ${showForecast
+                                ? this.renderDailyRows(snap, rowCount)
+                                : `${this.renderMiniHourly(snap, 5)}${this.renderNoForecastCards(snap)}`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 5. Standard 2x2 / 2x3 / 2x4 Card
         return `
-            <div class="wtr-box" id="wtr-box-${id}">
-                ${topBarHtml}
-                ${bodyHtml}
+            <div class="wtr-box ${toneClass}" id="wtr-box-${id}">
+                <div class="wtr-top-bar">
+                    <div class="wtr-loc-group">
+                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        <span class="wtr-loc-name">${city}</span>
+                        <span class="wtr-pill-badge">${snap.unitSymbol}</span>
+                    </div>
+                    ${this.renderRefreshBtn(id, true)}
+                </div>
+
+                <div class="wtr-hero-row">
+                    <div style="min-width:0; flex:1;">
+                        <div class="wtr-temp-hero">${snap.temp}°</div>
+                        <div class="wtr-desc-text">${snap.weatherInfo.desc}</div>
+                        <div class="wtr-hl-text">H ${snap.highToday}° · L ${snap.lowToday}° · Feels ${snap.feelsLike}°</div>
+                    </div>
+                    <div class="wtr-hero-icon-wrap">
+                        ${this.scaleSvg(snap.weatherInfo.iconSvg, 30)}
+                    </div>
+                </div>
+
+                <div class="wtr-metrics-strip">
+                    <div class="wtr-metric-pill" title="Humidity"><span>💧 ${snap.humidity}%</span></div>
+                    <div class="wtr-metric-pill" title="Wind"><span>💨 ${snap.wind}</span></div>
+                    <div class="wtr-metric-pill" title="Air Quality"><span style="color:${snap.aqiMeta.color};">AQI ${snap.aqiMeta.val}</span></div>
+                </div>
+
+                ${h >= 3 ? this.renderMiniHourly(snap, 4) : ''}
+
+                ${showForecast
+                    ? (h >= 3 ? this.renderDailyRows(snap, h >= 4 ? 5 : 4) : this.renderDailyStrip(snap, 4))
+                    : this.renderNoForecastCards(snap)
+                }
             </div>
         `;
     }
@@ -631,16 +1000,15 @@ export default class WeatherWidget extends BaseWidget {
         const box = el.querySelector(`#wtr-box-${id}`);
         if (!box) return;
 
-        // Auto-fetch if data is older than 30 minutes and online
         const now = Date.now();
         const last = this.config.lastUpdate || 0;
-        if (navigator.onLine && (now - last > 1800000)) {
+        const needsSync = (now - last > 1800000) || last === 0 || !this.doesCacheMatchConfig();
+        if (typeof navigator !== 'undefined' && navigator.onLine !== false && needsSync && !this.isLoading) {
             this.fetchLiveWeather().then(() => {
                 if (window.renderGrid) window.renderGrid();
             });
         }
 
-        // Tap/click on widget to open interactive details popup modal (especially valuable for 2x1 & 2x2)
         box.style.cursor = 'pointer';
         let pointerDownPos = null;
         box.addEventListener('pointerdown', (e) => {
@@ -649,7 +1017,6 @@ export default class WeatherWidget extends BaseWidget {
         box.addEventListener('click', (e) => {
             if (e.target.closest(`#wtr-refresh-${id}`)) return;
             if (document.body.classList.contains('edit-mode') || window.isEditMode) return;
-            // Prevent accidental opening when dragging
             if (pointerDownPos) {
                 const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
                 if (dist > 8) return;
@@ -657,14 +1024,13 @@ export default class WeatherWidget extends BaseWidget {
             this.openDetailModal();
         });
 
-        // Refresh button
         const refreshBtn = box.querySelector(`#wtr-refresh-${id}`);
         if (refreshBtn) {
             refreshBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
             refreshBtn.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 if (!navigator.onLine) {
-                    if (window.showToast) window.showToast('You are currently offline (showing cached forecast)');
+                    if (window.showToast) window.showToast('Offline: showing cached forecast');
                     return;
                 }
                 refreshBtn.classList.add('spinning');
@@ -672,225 +1038,209 @@ export default class WeatherWidget extends BaseWidget {
                 refreshBtn.classList.remove('spinning');
                 if (window.renderGrid) window.renderGrid();
                 if (window.showToast) window.showToast(`Updated weather for ${this.config.city || 'location'}`);
-                if (navigator.vibrate) navigator.vibrate(30);
+                if (navigator.vibrate) navigator.vibrate(25);
             });
         }
+    }
+
+    buildModalHtml() {
+        const city = this.config.city || 'Tehran';
+        const country = this.config.country || this.config.countryCode || 'Iran';
+        const latStr = Number(this.config.lat ?? 35.6892).toFixed(2);
+        const lonStr = Number(this.config.lon ?? 51.3890).toFixed(2);
+        const snap = this.getTelemetrySnapshot();
+
+        // 24h Hourly Timeline starting at target city's local hour
+        let hourlyPills = '';
+        if (snap.hourly && Array.isArray(snap.hourly.time) && snap.hourly.time.length > 0) {
+            const startIdx = findCurrentHourIndex(snap.hourly.time, snap.utcOffset);
+            const count = Math.min(24, snap.hourly.time.length - startIdx);
+            for (let i = startIdx; i < startIdx + count; i++) {
+                const tStr = snap.hourly.time[i];
+                const hourNum = parseInt(tStr.split('T')[1].split(':')[0], 10);
+                const isNow = i === startIdx;
+                const label = isNow ? 'Now' : `${String(hourNum).padStart(2, '0')}:00`;
+                const code = snap.hourly.weather_code?.[i] ?? 0;
+                const info = this.getWeatherInfo(code, (hourNum >= 6 && hourNum < 18) ? 1 : 0);
+                const tVal = Math.round(snap.hourly.temperature_2m?.[i] ?? snap.temp);
+                const prob = snap.hourly.precipitation_probability?.[i] ?? 0;
+
+                hourlyPills += `
+                    <div class="wtr-modal-hour-pill ${isNow ? 'is-now' : ''}">
+                        <span style="font-size:10px; font-weight:700; color:${isNow ? '#38bdf8' : 'var(--text-secondary, #94a3b8)'};">${label}</span>
+                        ${this.scaleSvg(info.iconSvg, 20)}
+                        <span style="font-size:12px; font-weight:800;">${tVal}°</span>
+                        <span style="font-size:9px; color:${prob >= 20 ? '#38bdf8' : 'var(--text-secondary, #94a3b8)'}; opacity:${prob >= 20 ? 1 : 0.65};">${prob > 0 ? `${prob}%` : '—'}</span>
+                    </div>
+                `;
+            }
+        } else {
+            hourlyPills = `<div style="font-size:11px; color:var(--text-secondary); padding:8px 0;">Hourly telemetry syncs when online.</div>`;
+        }
+
+        // 7-Day Extended Forecast with visual min/max range bars
+        let dailyItems = '';
+        if (Array.isArray(snap.daily.time) && snap.daily.time.length > 0) {
+            const count = Math.min(7, snap.daily.time.length);
+            const maxArr = snap.daily.time.slice(0, count).map((_, i) => Math.round(snap.daily.temperature_2m_max?.[i] ?? snap.temp));
+            const minArr = snap.daily.time.slice(0, count).map((_, i) => Math.round(snap.daily.temperature_2m_min?.[i] ?? snap.temp));
+            const globalMax = Math.max(...maxArr);
+            const globalMin = Math.min(...minArr);
+
+            for (let i = 0; i < count; i++) {
+                const dayDate = new Date(snap.daily.time[i] + 'T00:00:00');
+                const dayName = i === 0 ? 'Today' : dayDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                const dayInfo = this.getWeatherInfo(snap.daily.weather_code?.[i] ?? 0, 1);
+                const maxT = maxArr[i];
+                const minT = minArr[i];
+                const prob = snap.daily.precipitation_probability_max?.[i] ?? 0;
+                const bar = computeTempBarRange(minT, maxT, globalMin, globalMax);
+
+                dailyItems += `
+                    <div class="wtr-modal-daily-row">
+                        <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${dayName}</span>
+                        <div style="display:flex; align-items:center; justify-content:center;">${this.scaleSvg(dayInfo.iconSvg, 19)}</div>
+                        <span style="font-size:10px; font-weight:700; color:#38bdf8; text-align:right;">${prob >= 15 ? `${prob}%` : ''}</span>
+                        <div class="wtr-bar-track" style="height:5px;"><div class="wtr-bar-fill" style="left:${bar.leftPct}%; width:${bar.widthPct}%;"></div></div>
+                        <span style="text-align:right; font-weight:800;">${maxT}° <span style="opacity:0.55; font-weight:600;">${minT}°</span></span>
+                    </div>
+                `;
+            }
+        }
+
+        const updatedTime = snap.data.timestamp
+            ? new Date(snap.data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : 'Cached';
+
+        return `
+            <div class="wtr-modal-overlay">
+                <div class="wtr-modal-sheet">
+                    <div class="wtr-modal-head">
+                        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.3" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                            <div style="min-width:0;">
+                                <div style="font-size:14px; font-weight:800; letter-spacing:-0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${city}, ${country}</div>
+                                <div style="font-size:10px; color:var(--text-secondary, #94a3b8); font-family:monospace;">${latStr}°, ${lonStr}° · Updated ${updatedTime}</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" class="wtr-modal-btn" id="wtr-modal-sync-btn" title="Refresh Live Data">Sync</button>
+                            <button type="button" class="wtr-modal-close" style="background:rgba(148,163,184,0.16); border:none; color:inherit; width:28px; height:28px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
+                        </div>
+                    </div>
+
+                    <div class="wtr-modal-hero">
+                        <div>
+                            <div class="wtr-modal-temp-huge">${snap.temp}${snap.unitSymbol}</div>
+                            <div style="font-size:14px; font-weight:700; margin-top:4px;">${snap.weatherInfo.desc}</div>
+                            <div style="font-size:11.5px; color:var(--text-secondary, #94a3b8); margin-top:2px;">
+                                Feels like ${snap.feelsLike}${snap.unitSymbol} · High ${snap.highToday}° · Low ${snap.lowToday}°
+                            </div>
+                            <div style="margin-top:8px; display:inline-flex; align-items:center; gap:6px;">
+                                <span class="wtr-aqi-pill" style="background:${snap.aqiMeta.color}24; color:${snap.aqiMeta.color}; padding:3px 8px; font-size:10px;">
+                                    US AQI ${snap.aqiMeta.val} · ${snap.aqiMeta.label}
+                                </span>
+                                <span style="font-size:10px; color:var(--text-secondary, #94a3b8);">PM2.5: ${snap.pm25} µg/m³</span>
+                            </div>
+                        </div>
+                        <div class="wtr-hero-icon-wrap" style="width:62px; height:62px; border-radius:16px;">
+                            ${this.scaleSvg(snap.weatherInfo.iconSvg, 46)}
+                        </div>
+                    </div>
+
+                    <div class="wtr-modal-grid">
+                        <div class="wtr-modal-card">
+                            <div class="wtr-modal-card-label">UV Index</div>
+                            <div class="wtr-modal-card-val">${snap.uvVal}</div>
+                            <div class="wtr-modal-card-sub" style="color:${snap.uvMeta.color}; font-weight:700;">${snap.uvMeta.label}</div>
+                        </div>
+                        <div class="wtr-modal-card">
+                            <div class="wtr-modal-card-label">Wind</div>
+                            <div class="wtr-modal-card-val">${snap.wind} ${snap.windUnitLabel}</div>
+                            <div class="wtr-modal-card-sub">Direction: ${snap.windDir}</div>
+                        </div>
+                        <div class="wtr-modal-card">
+                            <div class="wtr-modal-card-label">Humidity</div>
+                            <div class="wtr-modal-card-val">${snap.humidity}%</div>
+                            <div class="wtr-modal-card-sub">Clouds: ${snap.clouds}%</div>
+                        </div>
+                        <div class="wtr-modal-card">
+                            <div class="wtr-modal-card-label">Sunrise &amp; Sunset</div>
+                            <div class="wtr-modal-card-val" style="font-size:12.5px;">${snap.sunrise} / ${snap.sunset}</div>
+                            <div class="wtr-modal-card-sub">Local Daylight</div>
+                        </div>
+                        <div class="wtr-modal-card">
+                            <div class="wtr-modal-card-label">Pressure</div>
+                            <div class="wtr-modal-card-val">${snap.pressure} hPa</div>
+                            <div class="wtr-modal-card-sub">Surface Level</div>
+                        </div>
+                        <div class="wtr-modal-card">
+                            <div class="wtr-modal-card-label">Precipitation</div>
+                            <div class="wtr-modal-card-val">${snap.precip} mm</div>
+                            <div class="wtr-modal-card-sub">Peak Chance: ${snap.rainProbToday}%</div>
+                        </div>
+                    </div>
+
+                    <div class="wtr-modal-section">
+                        <div class="wtr-modal-sec-title">24-Hour Hourly Timeline</div>
+                        <div class="wtr-modal-track">${hourlyPills}</div>
+                    </div>
+
+                    <div class="wtr-modal-section">
+                        <div class="wtr-modal-sec-title">7-Day Temperature Range</div>
+                        <div style="display:flex; flex-direction:column;">${dailyItems}</div>
+                    </div>
+
+                    <div class="wtr-modal-footer">
+                        <span>Open-Meteo Weather &amp; Air Quality</span>
+                        <button type="button" class="wtr-modal-btn wtr-modal-done">Close</button>
+                    </div>
+                </div>
+            </div>
+        `;
     }
 
     openDetailModal() {
         const existing = document.getElementById('wtr-detail-modal');
         if (existing) existing.remove();
 
-        const city = this.config.city || 'Tehran';
-        const country = this.config.country || this.config.countryCode || 'Iran';
-        const unitSymbol = this.config.unit === 'F' ? '°F' : '°C';
-        const data = this.cachedData || this.loadCachedWeather();
-        const current = data.current || {};
-        const daily = data.daily || {};
-        const hourly = data.hourly || null;
-
-        const temp = (current.temperature_2m !== undefined) ? Math.round(current.temperature_2m) : '--';
-        const feelsLike = (current.apparent_temperature !== undefined) ? Math.round(current.apparent_temperature) : temp;
-        const humidity = current.relative_humidity_2m || 0;
-        const wind = current.wind_speed_10m || 0;
-        const precip = current.precipitation !== undefined ? current.precipitation : 0.0;
-        const isDay = current.is_day !== undefined ? current.is_day : 1;
-        const weatherInfo = this.getWeatherInfo(current.weather_code || 0, isDay);
-
-        const highToday = (daily.temperature_2m_max && daily.temperature_2m_max[0] !== undefined) ? Math.round(daily.temperature_2m_max[0]) : temp;
-        const lowToday = (daily.temperature_2m_min && daily.temperature_2m_min[0] !== undefined) ? Math.round(daily.temperature_2m_min[0]) : temp;
-
-        // Build 24-hour hourly track
-        let hourlyPills = '';
-        if (hourly && Array.isArray(hourly.time) && hourly.time.length > 0) {
-            const nowIsoHour = new Date().toISOString().slice(0, 13);
-            let startIdx = hourly.time.findIndex(t => t.startsWith(nowIsoHour));
-            if (startIdx === -1) startIdx = 0;
-            const count = Math.min(24, hourly.time.length - startIdx);
-            for (let i = startIdx; i < startIdx + count; i++) {
-                const tStr = hourly.time[i];
-                const hourNum = parseInt(tStr.split('T')[1].split(':')[0], 10);
-                const isNow = (i === startIdx);
-                const label = isNow ? 'Now' : `${hourNum}:00`;
-                const code = hourly.weather_code ? hourly.weather_code[i] : 0;
-                const isD = (hourNum >= 6 && hourNum < 18) ? 1 : 0;
-                const info = this.getWeatherInfo(code, isD);
-                const tVal = Math.round(hourly.temperature_2m[i] || temp);
-
-                hourlyPills += `
-                    <div class="wtr-modal-hour-pill" style="${isNow ? 'background:rgba(59,130,246,0.18); border-color:rgba(59,130,246,0.35);' : ''}">
-                        <span style="font-size:10px; font-weight:600; color:${isNow ? '#60a5fa' : '#94a3b8'};">${label}</span>
-                        <div style="width:20px; height:20px; display:flex; align-items:center; justify-content:center;">
-                            ${info.iconSvg.replace(/width="\d+" height="\d+"/, 'width="18" height="18"')}
-                        </div>
-                        <span style="font-size:11px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums;">${tVal}°</span>
-                    </div>
-                `;
-            }
-        } else {
-            // Synthetic 12h preview when hourly is not in cache yet
-            for (let h = 0; h < 12; h++) {
-                const hourTime = new Date(Date.now() + h * 3600000);
-                const hourNum = hourTime.getHours();
-                const label = (h === 0) ? 'Now' : `${hourNum}:00`;
-                const approxT = Math.round(temp + Math.sin(h / 3) * 2);
-                hourlyPills += `
-                    <div class="wtr-modal-hour-pill" style="${h === 0 ? 'background:rgba(59,130,246,0.18); border-color:rgba(59,130,246,0.35);' : ''}">
-                        <span style="font-size:10px; font-weight:600; color:${h === 0 ? '#60a5fa' : '#94a3b8'};">${label}</span>
-                        <div style="width:20px; height:20px; display:flex; align-items:center; justify-content:center;">
-                            ${weatherInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="18" height="18"')}
-                        </div>
-                        <span style="font-size:11px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums;">${approxT}°</span>
-                    </div>
-                `;
-            }
-        }
-
-        // Build 7-day daily forecast list
-        let dailyItems = '';
-        if (daily && Array.isArray(daily.time)) {
-            for (let i = 0; i < Math.min(7, daily.time.length); i++) {
-                const dateStr = daily.time[i];
-                const dayDate = new Date(dateStr + 'T00:00:00');
-                const dayName = (i === 0) ? 'Today' : dayDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-                const code = daily.weather_code ? daily.weather_code[i] : 0;
-                const dayInfo = this.getWeatherInfo(code, 1);
-                const maxT = Math.round(daily.temperature_2m_max[i] || temp);
-                const minT = Math.round(daily.temperature_2m_min[i] || temp);
-                const prob = daily.precipitation_probability_max ? daily.precipitation_probability_max[i] : 0;
-
-                dailyItems += `
-                    <div class="wtr-modal-daily-item">
-                        <div style="display:flex; align-items:center; gap:8px; min-width:115px;">
-                            <div style="width:22px; height:22px; display:flex; align-items:center; justify-content:center;">
-                                ${dayInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="20" height="20"')}
-                            </div>
-                            <span style="font-weight:700; color:#fff;">${dayName}</span>
-                        </div>
-                        <span style="color:#94a3b8; font-size:11px; flex:1; text-align:left; padding:0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${dayInfo.desc}</span>
-                        <div style="display:flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums;">
-                            ${prob > 15 ? `<span style="font-size:9.5px; color:#60a5fa; font-weight:600;">💧${prob}%</span>` : ''}
-                            <span style="font-weight:700; color:#fff; font-size:12px;">${maxT}°</span>
-                            <span style="color:#64748b; font-size:11px;">${minT}°</span>
-                        </div>
-                    </div>
-                `;
-            }
-        }
-
         const modal = document.createElement('div');
         modal.id = 'wtr-detail-modal';
-        modal.innerHTML = `
-            <div class="wtr-modal-overlay">
-                <div class="wtr-modal-sheet">
-                    <!-- Modal Header -->
-                    <div class="wtr-modal-head">
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#60a5fa" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                                <circle cx="12" cy="10" r="3"></circle>
-                            </svg>
-                            <span style="font-size:14px; font-weight:700; letter-spacing:-0.2px;">${city}, ${country}</span>
-                            <span class="wtr-unit-badge" style="margin-left:4px;">${unitSymbol}</span>
-                        </div>
-                        <button type="button" class="wtr-modal-close" style="background:rgba(255,255,255,0.08); border:none; color:#94a3b8; width:26px; height:26px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.15s, color 0.15s;">✕</button>
-                    </div>
+        modal.innerHTML = this.buildModalHtml();
 
-                    <!-- Hero Section -->
-                    <div class="wtr-modal-hero">
-                        <div class="wtr-modal-hero-left">
-                            <div class="wtr-modal-temp-huge">${temp}${unitSymbol}</div>
-                            <div style="font-size:13px; font-weight:600; color:#cbd5e1; margin-top:2px;">${weatherInfo.desc}</div>
-                            <div style="font-size:11px; font-weight:600; color:#94a3b8; margin-top:1px;">High: ${highToday}° • Low: ${lowToday}°</div>
-                        </div>
-                        <div style="width:56px; height:56px; display:flex; align-items:center; justify-content:center; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08);">
-                            ${weatherInfo.iconSvg.replace(/width="\d+" height="\d+"/, 'width="42" height="42"')}
-                        </div>
-                    </div>
+        const bindModalEvents = () => {
+            const closeModal = () => {
+                modal.style.opacity = '0';
+                modal.style.transition = 'opacity 0.15s ease';
+                setTimeout(() => modal.remove(), 150);
+                document.removeEventListener('keydown', handleKey);
+            };
+            const handleKey = (e) => {
+                if (e.key === 'Escape') closeModal();
+            };
 
-                    <!-- 4-Card Detailed Metrics Grid -->
-                    <div class="wtr-modal-grid">
-                        <div class="wtr-modal-grid-card">
-                            <div style="display:flex; align-items:center; gap:5px; color:#94a3b8; font-size:10px; font-weight:600; text-transform:uppercase;">
-                                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>
-                                <span>Feels Like</span>
-                            </div>
-                            <div style="font-size:15px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums;">${feelsLike}${unitSymbol}</div>
-                        </div>
-                        <div class="wtr-modal-grid-card">
-                            <div style="display:flex; align-items:center; gap:5px; color:#94a3b8; font-size:10px; font-weight:600; text-transform:uppercase;">
-                                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
-                                <span>Humidity</span>
-                            </div>
-                            <div style="font-size:15px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums;">${humidity}%</div>
-                        </div>
-                        <div class="wtr-modal-grid-card">
-                            <div style="display:flex; align-items:center; gap:5px; color:#94a3b8; font-size:10px; font-weight:600; text-transform:uppercase;">
-                                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>
-                                <span>Wind Speed</span>
-                            </div>
-                            <div style="font-size:15px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums;">${wind} km/h</div>
-                        </div>
-                        <div class="wtr-modal-grid-card">
-                            <div style="display:flex; align-items:center; gap:5px; color:#94a3b8; font-size:10px; font-weight:600; text-transform:uppercase;">
-                                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path></svg>
-                                <span>Precipitation</span>
-                            </div>
-                            <div style="font-size:15px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums;">${precip} mm</div>
-                        </div>
-                    </div>
-
-                    <!-- 24-Hour Hourly Timeline -->
-                    <div class="wtr-modal-hourly-sec">
-                        <div style="font-size:10px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.4px;">
-                            24-Hour Hourly Forecast
-                        </div>
-                        <div class="wtr-modal-track">
-                            ${hourlyPills}
-                        </div>
-                    </div>
-
-                    <!-- 7-Day Outlook -->
-                    <div class="wtr-modal-daily-sec">
-                        <div style="font-size:10px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:8px;">
-                            7-Day Extended Forecast
-                        </div>
-                        <div style="display:flex; flex-direction:column;">
-                            ${dailyItems}
-                        </div>
-                    </div>
-
-                    <!-- Footer -->
-                    <div style="padding:10px 18px 16px 18px; display:flex; align-items:center; justify-content:space-between; border-top:1px solid rgba(255,255,255,0.06); font-size:10px; color:#64748b;">
-                        <span>Open-Meteo High-Resolution Model</span>
-                        <button type="button" class="wtr-modal-done" style="padding:6px 14px; border-radius:8px; background:rgba(255,255,255,0.08); color:#f8fafc; font-size:11px; font-weight:600; border:1px solid rgba(255,255,255,0.1); cursor:pointer;">Close</button>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        const closeModal = () => {
-            modal.style.opacity = '0';
-            modal.style.transition = 'opacity 0.15s ease';
-            setTimeout(() => modal.remove(), 150);
-            document.removeEventListener('keydown', handleKey);
+            modal.querySelector('.wtr-modal-close')?.addEventListener('click', closeModal);
+            modal.querySelector('.wtr-modal-done')?.addEventListener('click', closeModal);
+            modal.querySelector('.wtr-modal-overlay')?.addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeModal();
+            });
+            modal.querySelector('#wtr-modal-sync-btn')?.addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                btn.textContent = 'Syncing...';
+                btn.disabled = true;
+                await this.fetchLiveWeather();
+                if (window.renderGrid) window.renderGrid();
+                modal.innerHTML = this.buildModalHtml();
+                bindModalEvents();
+            });
+            document.addEventListener('keydown', handleKey);
         };
 
-        const handleKey = (e) => {
-            if (e.key === 'Escape') closeModal();
-        };
-
-        modal.querySelector('.wtr-modal-close').addEventListener('click', closeModal);
-        modal.querySelector('.wtr-modal-done').addEventListener('click', closeModal);
-        modal.querySelector('.wtr-modal-overlay').addEventListener('click', (e) => {
-            if (e.target === e.currentTarget) closeModal();
-        });
-
-        document.addEventListener('keydown', handleKey);
+        bindModalEvents();
         document.body.appendChild(modal);
     }
 }
 
-if (window.WidgetGlobals) {
+if (typeof window !== 'undefined' && window.WidgetGlobals) {
     window.WidgetGlobals.register(WeatherWidget);
 }
