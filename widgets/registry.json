@@ -72,7 +72,7 @@
     "id": "finance",
     "name": "Markets & Crypto",
     "author": "MR Prog",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "downloads": "64",
     "category": "finance",
     "defaultW": 3,
@@ -82,7 +82,7 @@
     "maxW": 4,
     "maxH": 4,
     "verified": true,
-    "description": "Pro TradingView & Binance OHLC candlestick terminal with universal coin search, real-time WebSocket stream, EMA overlay, and TMN/USD pricing.",
+    "description": "Live TradingView & scrollable OHLC candlestick terminal with 1D/1W/1M/1Y ranges, connection status dot, and 15s smart background sync.",
     "scriptUrl": "./widgets/community/finance.js"
   },
   {

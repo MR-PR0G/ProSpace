@@ -2,16 +2,23 @@ import { BaseWidget } from '../base.js';
 
 const MARKET_CACHE_KEY = 'progrid_market_rates_cache';
 const MARKET_HISTORY_KEY = 'progrid_market_history_cache';
-const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v2';
+const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v3';
 const MARKET_CUSTOM_ASSETS_KEY = 'progrid_custom_market_assets';
+const LIVE_REFRESH_INTERVAL_MS = 15000;
 
-const CHART_TIMEFRAMES = {
-    '15m': { label: '15m', tv: '15', bn: '15m', limit: 64, cgDays: '1', stepMs: 15 * 60 * 1000 },
-    '1H':  { label: '1H',  tv: '60', bn: '1h',  limit: 64, cgDays: '3', stepMs: 60 * 60 * 1000 },
-    '4H':  { label: '4H',  tv: '240', bn: '4h', limit: 64, cgDays: '14', stepMs: 4 * 60 * 60 * 1000 },
-    '1D':  { label: '1D',  tv: 'D',  bn: '1d',  limit: 64, cgDays: '60', stepMs: 24 * 60 * 60 * 1000 },
-    '1W':  { label: '1W',  tv: 'W',  bn: '1w',  limit: 52, cgDays: '365', stepMs: 7 * 24 * 60 * 60 * 1000 }
+export const CHART_TIMEFRAMES = {
+    '15m': { label: '15m', tv: '15', tvRange: '1D', bn: '15m', limit: 240, defaultVisible: 48, cgDays: '3', stepMs: 15 * 60 * 1000 },
+    '1D':  { label: '1D',  tv: '30', tvRange: '1D', bn: '30m', limit: 240, defaultVisible: 48, cgDays: '7', stepMs: 30 * 60 * 1000 },
+    '1W':  { label: '1W',  tv: '120', tvRange: '5D', bn: '2h',  limit: 240, defaultVisible: 64, cgDays: '30', stepMs: 2 * 60 * 60 * 1000 },
+    '1M':  { label: '1M',  tv: '360', tvRange: '1M', bn: '6h',  limit: 240, defaultVisible: 72, cgDays: '90', stepMs: 6 * 60 * 60 * 1000 },
+    '3M':  { label: '3M',  tv: 'D',   tvRange: '3M', bn: '1d',  limit: 240, defaultVisible: 90, cgDays: '180', stepMs: 24 * 60 * 60 * 1000 },
+    '1Y':  { label: '1Y',  tv: 'W',   tvRange: '12M', bn: '3d', limit: 240, defaultVisible: 84, cgDays: '365', stepMs: 3 * 24 * 60 * 60 * 1000 },
+    '1H':  { label: '1H',  tv: '60',  tvRange: '5D', bn: '1h',  limit: 240, defaultVisible: 52, cgDays: '14', stepMs: 60 * 60 * 1000 },
+    '4H':  { label: '4H',  tv: '240', tvRange: '1M', bn: '4h',  limit: 240, defaultVisible: 60, cgDays: '30', stepMs: 4 * 60 * 60 * 1000 }
 };
+
+export const WIDGET_QUICK_RANGES = ['1D', '1W', '1M', '1Y'];
+export const MODAL_RANGES = ['15m', '1D', '1W', '1M', '3M', '1Y'];
 
 const TV_SYMBOLS = {
     BTC: 'BINANCE:BTCUSDT',
@@ -144,24 +151,78 @@ const EXTRA_CRYPTO_CATALOG = [
     { id: 'XLM', symbol: 'XLM', name: 'Stellar', price: 0.42, change: 2.8, high: 0.45, low: 0.4, type: 'crypto', unit: '$' }
 ];
 
-// Global cached Binance 24h all-symbol index for instant search across all coins
 let _binanceAllTickersCache = null;
 let _binanceAllTickersTs = 0;
 
+/* ==========================================================================
+   Chart Viewport, Vertical Scaling & Connection State Helpers
+   ========================================================================== */
+export function getConnectionStatus({ isOnline = true, isLoading = false, diag = null } = {}) {
+    if (!isOnline || (diag && diag.state === 'offline')) {
+        return { state: 'offline', dotClass: 'offline', label: 'Offline (Cached)' };
+    }
+    if (isLoading || (diag && diag.state === 'syncing')) {
+        return { state: 'syncing', dotClass: 'syncing', label: isLoading ? 'Syncing Live Feed...' : 'Weak / Partial Connection' };
+    }
+    if (diag && diag.ok === false) {
+        return { state: 'offline', dotClass: 'offline', label: 'Connection Lost (Cached)' };
+    }
+    if (diag && Number(diag.latency) > 2500) {
+        return { state: 'syncing', dotClass: 'syncing', label: `Slow Network (${diag.latency}ms)` };
+    }
+    return { state: 'live', dotClass: 'live', label: 'Live Connected' };
+}
+
+export function computeVisibleSlice(bars, visibleCount = 44, rightOffsetBars = 0) {
+    if (!Array.isArray(bars) || bars.length === 0) {
+        return { slice: [], startIdx: 0, endIdx: 0, maxOffset: 0, clampedOffset: 0 };
+    }
+    const count = Math.max(8, Math.min(bars.length, Math.floor(visibleCount)));
+    const maxOffset = Math.max(0, bars.length - count);
+    const clampedOffset = Math.max(0, Math.min(maxOffset, Math.round(rightOffsetBars)));
+    const endIdx = bars.length - clampedOffset;
+    const startIdx = Math.max(0, endIdx - count);
+    return {
+        slice: bars.slice(startIdx, endIdx),
+        startIdx,
+        endIdx,
+        maxOffset,
+        clampedOffset
+    };
+}
+
+export function computeYBounds(bars, padRatio = 0.06) {
+    if (!Array.isArray(bars) || bars.length === 0) return { minP: 0, maxP: 1, range: 1 };
+    let minP = Infinity;
+    let maxP = -Infinity;
+    for (let i = 0; i < bars.length; i++) {
+        const b = bars[i];
+        const lo = Array.isArray(b) ? b[3] : b;
+        const hi = Array.isArray(b) ? b[2] : b;
+        if (Number.isFinite(lo) && lo < minP) minP = lo;
+        if (Number.isFinite(hi) && hi > maxP) maxP = hi;
+    }
+    if (!Number.isFinite(minP) || !Number.isFinite(maxP)) return { minP: 0, maxP: 1, range: 1 };
+    const rawSpan = maxP - minP;
+    const minSpan = Math.max(rawSpan, Math.abs(maxP) * 0.0008, 1e-8);
+    const pad = minSpan * padRatio;
+    const adjMin = Math.max(0, minP - pad);
+    const adjMax = maxP + pad;
+    return { minP: adjMin, maxP: adjMax, range: Math.max(1e-8, adjMax - adjMin) };
+}
+
 function loadCustomAssetsStore() {
+    if (typeof localStorage === 'undefined') return [];
     try {
         const raw = localStorage.getItem(MARKET_CUSTOM_ASSETS_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
+    } catch { return []; }
 }
 
 function saveCustomAssetsStore(list) {
-    try {
-        localStorage.setItem(MARKET_CUSTOM_ASSETS_KEY, JSON.stringify(list));
-    } catch {}
+    if (typeof localStorage === 'undefined') return;
+    try { localStorage.setItem(MARKET_CUSTOM_ASSETS_KEY, JSON.stringify(list)); } catch {}
 }
 
 function resolveAssetIcon(assetOrId) {
@@ -208,19 +269,19 @@ function upsertCustomAssetStore(coin) {
     else list.push(entry);
     saveCustomAssetsStore(list);
 
-    // Sync into main cached assets store as well
-    try {
-        const raw = localStorage.getItem(MARKET_CACHE_KEY);
-        const arr = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(ASSET_REGISTRY));
-        if (Array.isArray(arr)) {
-            const aIdx = arr.findIndex(a => a.id === cleanId);
-            const withIcon = { ...entry, icon: resolveAssetIcon(entry) };
-            if (aIdx !== -1) arr[aIdx] = { ...arr[aIdx], ...withIcon };
-            else arr.push(withIcon);
-            localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify(arr));
-        }
-    } catch {}
-
+    if (typeof localStorage !== 'undefined') {
+        try {
+            const raw = localStorage.getItem(MARKET_CACHE_KEY);
+            const arr = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(ASSET_REGISTRY));
+            if (Array.isArray(arr)) {
+                const aIdx = arr.findIndex(a => a.id === cleanId);
+                const withIcon = { ...entry, icon: resolveAssetIcon(entry) };
+                if (aIdx !== -1) arr[aIdx] = { ...arr[aIdx], ...withIcon };
+                else arr.push(withIcon);
+                localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify(arr));
+            }
+        } catch {}
+    }
     return { ...entry, icon: resolveAssetIcon(entry) };
 }
 
@@ -238,18 +299,16 @@ async function searchCryptoMarkets(query) {
         resultsMap.set(id, merged);
     };
 
-    // 1. Instant local match
     catalog.forEach(item => {
         if (!q || item.id.toLowerCase().includes(q) || (item.symbol || '').toLowerCase().includes(q) || (item.name || '').toLowerCase().includes(q)) {
             addResult(item);
         }
     });
 
-    if (!q || typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (!q || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         return Array.from(resultsMap.values()).slice(0, 18);
     }
 
-    // 2. Search across ALL Binance USDT Spot pairs (cached 10 mins)
     try {
         if (!_binanceAllTickersCache || Date.now() - _binanceAllTickersTs > 600000) {
             const res = await fetch('https://api.binance.com/api/v3/ticker/24hr', { signal: AbortSignal.timeout(4000) });
@@ -290,7 +349,6 @@ async function searchCryptoMarkets(query) {
         }
     } catch (_) {}
 
-    // 3. CoinGecko Fallback / Name enrichment if still sparse
     if (resultsMap.size < 6 && q.length >= 2) {
         try {
             const cgRes = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(3500) });
@@ -333,9 +391,9 @@ if (typeof window !== 'undefined') {
 const FINANCE_STYLES_CSS = `
     .fin-w-box {
         width: 100%; height: 100%; box-sizing: border-box;
-        padding: 7px 9px; display: flex; flex-direction: column;
+        padding: 8px 10px; display: flex; flex-direction: column;
         justify-content: space-between; overflow: hidden; position: relative;
-        user-select: none;
+        user-select: none; gap: 4px;
     }
     .fin-top-bar {
         display: flex; align-items: center; justify-content: space-between;
@@ -343,10 +401,13 @@ const FINANCE_STYLES_CSS = `
     }
     .fin-asset-badge {
         display: inline-flex; align-items: center; gap: 5px;
-        padding: 2.5px 7px; border-radius: 7px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 2.5px 7px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.09);
         min-width: 0; overflow: hidden;
+    }
+    body.light-mode .fin-asset-badge {
+        background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.1);
     }
     .fin-asset-icon {
         display: inline-flex; align-items: center; justify-content: center;
@@ -354,146 +415,179 @@ const FINANCE_STYLES_CSS = `
     }
     .fin-asset-icon svg { width: 16px; height: 16px; display: block; }
     .fin-asset-sym {
-        font-size: 11px; font-weight: 700; color: var(--text-primary);
+        font-size: 11px; font-weight: 800; color: var(--text-primary);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .fin-asset-fullname {
-        font-size: 9.5px; color: var(--text-secondary); max-width: 85px;
+        font-size: 9.5px; color: var(--text-secondary); max-width: 82px;
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .fin-currency-indicator {
-        font-size: 9px; font-weight: 700; padding: 1px 4.5px; border-radius: 4px;
-        background: rgba(96, 165, 250, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25);
+        font-size: 8.5px; font-weight: 800; padding: 1px 4.5px; border-radius: 4px;
+        background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.28);
         flex-shrink: 0;
     }
     .fin-controls-right {
         display: flex; align-items: center; gap: 4px; flex-shrink: 0;
     }
+    /* Connection Indicator Dot: Green=Live, Orange=Syncing/Weak, Red=Offline */
     .fin-diag-dot {
-        width: 6px; height: 6px; border-radius: 50%;
-        background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+        width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+        background: #10b981; box-shadow: 0 0 7px rgba(16, 185, 129, 0.85);
         transition: background 0.2s, box-shadow 0.2s;
     }
-    .fin-diag-dot.warn { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.6); }
-    .fin-diag-dot.error { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.6); }
+    .fin-diag-dot.syncing {
+        background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, 0.9);
+        animation: finPulseOrange 1s infinite alternate;
+    }
+    .fin-diag-dot.offline {
+        background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.85);
+    }
+    @keyframes finPulseOrange {
+        0% { opacity: 0.45; transform: scale(0.85); }
+        100% { opacity: 1; transform: scale(1.18); }
+    }
     .fin-icon-btn {
         width: 22px; height: 22px; border-radius: 50%;
-        background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09);
         color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
-        cursor: pointer; transition: transform 0.2s, background 0.15s, color 0.15s;
+        cursor: pointer; transition: transform 0.2s, background 0.15s, color 0.15s; padding: 0;
     }
-    .fin-icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+    body.light-mode .fin-icon-btn {
+        background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.09);
+    }
+    .fin-icon-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.15); }
     .fin-icon-btn.spinning svg { animation: finSpin 0.75s linear infinite; }
     @keyframes finSpin { 100% { transform: rotate(360deg); } }
 
     .fin-compact-row {
         display: flex; align-items: stretch; gap: 4px; width: 100%;
-        flex: 1; min-height: 0; margin-top: 2px; overflow-x: auto;
+        flex: 1; min-height: 0; overflow-x: auto;
     }
     .fin-compact-card {
         flex: 1; min-width: 64px; background: rgba(0, 0, 0, 0.18);
         border: 1px solid var(--panel-border); border-radius: 8px;
-        padding: 2.5px 4.5px; display: flex; flex-direction: column;
+        padding: 3px 5px; display: flex; flex-direction: column;
         justify-content: center; gap: 1px; overflow: hidden; box-sizing: border-box;
     }
     body.light-mode .fin-compact-card,
     body.light-mode .fin-compact-single {
-        background: rgba(0, 0, 0, 0.04);
+        background: rgba(15, 23, 42, 0.04);
     }
-    .fin-compact-head {
-        display: flex; align-items: center; justify-content: space-between;
-        gap: 2px; min-width: 0; width: 100%;
-    }
-    .fin-compact-sym {
-        font-size: 9px; font-weight: 700; color: var(--text-primary);
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .fin-mini-chip {
-        font-size: 7.5px !important; padding: 0.5px 2px !important; line-height: 1.1;
-        letter-spacing: -0.2px; border-radius: 4px;
-    }
+    .fin-compact-head { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; width: 100%; }
+    .fin-compact-sym { font-size: 9px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fin-mini-chip { font-size: 7.5px !important; padding: 0.5px 2.5px !important; line-height: 1.1; border-radius: 4px; }
     .fin-compact-price {
         font-size: clamp(9.5px, 2.5vw, 11px); font-weight: 800; color: var(--text-primary);
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        font-variant-numeric: tabular-nums; margin-top: 1px; letter-spacing: -0.3px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
     }
     .fin-cur-toggle {
         font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
-        background: rgba(59, 130, 246, 0.14); color: #60a5fa;
-        border: 1px solid rgba(59, 130, 246, 0.25); cursor: pointer;
-        transition: background 0.15s, transform 0.12s; line-height: 1.2; flex-shrink: 0;
+        background: rgba(56, 189, 248, 0.14); color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.25); cursor: pointer; flex-shrink: 0;
     }
-    .fin-cur-toggle:hover { background: rgba(59, 130, 246, 0.28); }
-    .fin-cur-toggle:active { transform: scale(0.92); }
     .fin-compact-single {
         flex: 1; display: flex; align-items: center; justify-content: space-between;
         padding: 4px 10px; background: rgba(0, 0, 0, 0.18);
-        border: 1px solid var(--panel-border); border-radius: 9px; margin-top: 3px;
+        border: 1px solid var(--panel-border); border-radius: 9px;
     }
 
-    .fin-hero-section { display: flex; flex-direction: column; gap: 2px; margin: 2px 0; flex-shrink: 0; }
-    .fin-price-large {
-        font-size: 20px; font-weight: 800; color: var(--text-primary);
-        letter-spacing: -0.4px; line-height: 1.15; font-variant-numeric: tabular-nums;
+    /* Single-Asset Inline Pro Hero + Tall Interactive Chart */
+    .fin-hero-inline {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 6px; flex-shrink: 0; flex-wrap: nowrap;
     }
-    .fin-hero-meta { display: flex; align-items: center; gap: 6px; font-size: 10px; flex-wrap: wrap; }
+    .fin-hero-price-row {
+        display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden;
+    }
+    .fin-price-large {
+        font-size: 18px; font-weight: 800; color: var(--text-primary);
+        letter-spacing: -0.5px; line-height: 1.1; font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
     .fin-change-chip {
-        font-size: 9.5px; font-weight: 700; padding: 1.5px 5.5px; border-radius: 5px;
-        display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums;
+        font-size: 9px; font-weight: 700; padding: 1.5px 5px; border-radius: 5px;
+        display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; flex-shrink: 0;
     }
     .fin-change-chip.up { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.28); }
     .fin-change-chip.down { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.28); }
-    .fin-hl-text { color: var(--text-secondary); font-size: 9.5px; }
+    body.light-mode .fin-change-chip.up { color: #059669; }
+    body.light-mode .fin-change-chip.down { color: #dc2626; }
+
+    .fin-range-bar {
+        display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 1.5px; border-radius: 7px;
+    }
+    body.light-mode .fin-range-bar {
+        background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.08);
+    }
+    .fin-range-btn {
+        background: transparent; border: none; color: var(--text-secondary);
+        font-size: 8.5px; font-weight: 700; padding: 2px 5px; border-radius: 5px;
+        cursor: pointer; transition: all 0.14s; line-height: 1.1;
+    }
+    .fin-range-btn.active {
+        background: #3b82f6; color: #fff;
+    }
 
     .fin-chart-wrap {
-        flex: 1; width: 100%; min-height: 48px; position: relative;
-        margin-top: 3px; display: flex; align-items: flex-end; cursor: crosshair;
+        flex: 1 1 auto; width: 100%; min-height: 76px; position: relative;
+        border-radius: 10px; overflow: hidden;
+        background: rgba(0, 0, 0, 0.16); border: 1px solid rgba(255, 255, 255, 0.06);
+        cursor: grab; touch-action: pan-y;
     }
-    .fin-chart-svg { width: 100%; height: 100%; overflow: visible; }
-    .fin-xhair-line {
-        position: absolute; top: 0; bottom: 0; width: 1px;
-        background: rgba(96, 165, 250, 0.7); pointer-events: none;
-        display: none;
+    body.light-mode .fin-chart-wrap {
+        background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.08);
     }
-    .fin-xhair-dot {
-        position: absolute; width: 6px; height: 6px; border-radius: 50%;
-        background: #60a5fa; border: 1.5px solid #fff;
-        transform: translate(-50%, -50%); pointer-events: none; display: none;
+    .fin-chart-wrap.is-panning { cursor: grabbing; }
+    .fin-inline-canvas { width: 100%; height: 100%; display: block; }
+    .fin-inline-hud {
+        position: absolute; top: 4px; left: 6px; right: 6px;
+        display: flex; align-items: center; justify-content: space-between;
+        pointer-events: none; font-size: 8.5px; font-weight: 700;
+        color: var(--text-secondary); font-variant-numeric: tabular-nums;
     }
-    .fin-tooltip-tag {
-        position: absolute; top: -15px; right: 0;
-        font-size: 9px; font-weight: 700; color: #cbd5e1;
-        background: rgba(15, 23, 42, 0.72); padding: 1.5px 6px; border-radius: 5px;
-        opacity: 0; transition: opacity 0.15s; pointer-events: none;
-        white-space: nowrap; font-variant-numeric: tabular-nums;
+    .fin-jump-live-btn {
+        pointer-events: auto; background: rgba(59, 130, 246, 0.85); color: #fff;
+        border: none; border-radius: 5px; padding: 1px 6px; font-size: 8px;
+        font-weight: 800; cursor: pointer; display: none;
     }
-    .fin-chart-wrap:hover .fin-tooltip-tag { opacity: 1; }
 
+    /* Multi-Asset Cards */
     .fin-dual-grid {
         flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-        align-items: stretch; margin-top: 4px; min-height: 0;
+        align-items: stretch; min-height: 0;
     }
     .fin-dual-card {
         background: rgba(0, 0, 0, 0.18); border: 1px solid var(--panel-border);
-        border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column;
-        justify-content: space-between; overflow: hidden; position: relative;
+        border-radius: 11px; padding: 7px 8px; display: flex; flex-direction: column;
+        justify-content: space-between; overflow: hidden; position: relative; gap: 3px;
     }
-    .fin-dual-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    body.light-mode .fin-dual-card { background: rgba(15, 23, 42, 0.035); }
+    .fin-dual-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-shrink: 0; }
     .fin-dual-price {
-        font-size: 12.5px; font-weight: 700; color: var(--text-primary);
-        margin: 2px 0 3px 0; font-variant-numeric: tabular-nums;
+        font-size: 13px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; flex-shrink: 0;
     }
-    .fin-mini-sparkline { width: 100%; height: 24px; }
+    .fin-mini-sparkline {
+        width: 100%; flex: 1 1 auto; min-height: 54px; display: block;
+        border-radius: 7px; background: rgba(0, 0, 0, 0.14);
+    }
+    body.light-mode .fin-mini-sparkline {
+        background: rgba(15, 23, 42, 0.035);
+    }
 
     .fin-tri-container {
         flex: 1; display: grid; grid-template-columns: 1fr 1fr;
-        grid-template-rows: auto 1fr; gap: 6px; margin-top: 4px; overflow: hidden; min-height: 0;
+        grid-template-rows: auto 1fr; gap: 6px; overflow: hidden; min-height: 0;
     }
     .fin-tri-featured {
         grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
-        padding: 6px 9px; border-radius: 9px;
+        padding: 6px 9px; border-radius: 10px;
         background: rgba(0, 0, 0, 0.22); border: 1px solid var(--panel-border); gap: 8px;
     }
+    body.light-mode .fin-tri-featured { background: rgba(15, 23, 42, 0.04); }
     .fin-tri-featured-left { display: flex; flex-direction: column; gap: 1px; }
     .fin-tri-featured-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
     .fin-tri-subcard {
@@ -501,39 +595,39 @@ const FINANCE_STYLES_CSS = `
         border-radius: 9px; padding: 5px 7px; display: flex; flex-direction: column;
         justify-content: space-between; overflow: hidden; min-width: 0;
     }
+    body.light-mode .fin-tri-subcard { background: rgba(15, 23, 42, 0.035); }
     .fin-tri-subcard-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
     .fin-tri-subcard-price {
         font-size: 11.5px; font-weight: 700; color: var(--text-primary);
-        margin: 2px 0 1px 0; font-variant-numeric: tabular-nums;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
     .fin-quad-grid {
         flex: 1; display: grid; grid-template-columns: 1fr 1fr;
-        grid-auto-rows: minmax(48px, 1fr); gap: 5px; margin-top: 4px;
-        overflow-y: auto; min-height: 0;
+        grid-auto-rows: minmax(52px, 1fr); gap: 5px; overflow-y: auto; min-height: 0;
     }
     .fin-quad-card {
         background: rgba(0, 0, 0, 0.18); border: 1px solid var(--panel-border);
-        border-radius: 8px; padding: 4px 6px; display: flex; flex-direction: column;
+        border-radius: 9px; padding: 5px 7px; display: flex; flex-direction: column;
         justify-content: space-between; overflow: hidden; min-width: 0;
     }
+    body.light-mode .fin-quad-card { background: rgba(15, 23, 42, 0.035); }
     .fin-quad-top { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
     .fin-quad-price {
-        font-size: 11px; font-weight: 700; color: var(--text-primary);
-        margin: 1px 0; font-variant-numeric: tabular-nums; white-space: nowrap;
-        overflow: hidden; text-overflow: ellipsis;
+        font-size: 11px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .fin-quad-sparkline { width: 100%; height: 16px; }
+    .fin-quad-sparkline { width: 100%; height: 22px; display: block; }
 `;
 
 function ensureFinanceStyles() {
     if (typeof document === 'undefined') return;
-    if (document.getElementById('finance-widget-css')) return;
-    const s = document.createElement('style');
-    s.id = 'finance-widget-css';
-    s.textContent = FINANCE_STYLES_CSS;
-    document.head.appendChild(s);
+    if (!document.getElementById('finance-widget-css')) {
+        const s = document.createElement('style');
+        s.id = 'finance-widget-css';
+        s.textContent = FINANCE_STYLES_CSS;
+        document.head.appendChild(s);
+    }
 }
 
 export default class FinanceWidget extends BaseWidget {
@@ -546,15 +640,16 @@ export default class FinanceWidget extends BaseWidget {
             minW: 3, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.0.0',
+            version: '3.1.0',
             downloads: '11.2k',
-            description: 'Pro TradingView & Binance OHLC candlestick terminal with universal coin search, real-time WebSocket stream, EMA overlay, and TMN/USD pricing.',
+            description: 'Live TradingView & scrollable OHLC candlestick terminal with 1D/1W/1M/1Y ranges, connection status dot, and 15s smart background sync.',
             defaultConfig: {
                 assets: ['USDIRR', 'GOLD_18K'],
                 primaryAsset: 'USDIRR',
                 secondaryAsset: 'GOLD_18K',
                 baseCurrency: 'IRT',
                 chartStyle: 'candles',
+                chartRange: '1D',
                 assetCurrencies: {},
                 showChart: true,
                 lastUpdate: Date.now(),
@@ -569,25 +664,34 @@ export default class FinanceWidget extends BaseWidget {
         this.historyCache = this.loadCachedHistory();
         this.ohlcCache = this.loadCachedOhlc();
         this.isLoading = false;
+        this.inlineScrollOffset = 0;
+        this.inlineVisibleBars = 44;
+        this.inlineHoverIdx = -1;
+        this._liveTimer = null;
+        this._netListenersBound = false;
+        const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
         this.diagnostics = {
-            status: 'Live Connected',
-            httpCode: 200,
-            source: 'Parallel CDN + Binance Spot/Klines',
+            state: online ? 'live' : 'offline',
+            status: online ? 'Live Connected' : 'Offline (Cached)',
+            httpCode: online ? 200 : 0,
+            source: 'TradingView / Binance Spot + CDN',
             latency: 38,
             timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
-            ok: true
+            ok: online
         };
     }
 
     loadCachedAssets() {
         let base = JSON.parse(JSON.stringify(ASSET_REGISTRY));
-        try {
-            const raw = localStorage.getItem(MARKET_CACHE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) base = parsed;
-            }
-        } catch {}
+        if (typeof localStorage !== 'undefined') {
+            try {
+                const raw = localStorage.getItem(MARKET_CACHE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) base = parsed;
+                }
+            } catch {}
+        }
 
         const existingIds = new Set(base.map(a => a.id));
         [...ASSET_REGISTRY, ...EXTRA_CRYPTO_CATALOG, ...loadCustomAssetsStore()].forEach(regItem => {
@@ -600,44 +704,39 @@ export default class FinanceWidget extends BaseWidget {
         base.forEach(a => {
             a.icon = resolveAssetIcon(a);
             if (a.id === 'USDIRR') {
-                a.name = 'US Dollar';
-                a.symbol = 'USD';
+                a.name = 'US Dollar'; a.symbol = 'USD';
                 if (a.price > 2000000 || a.price < 290000) {
                     a.price = 297500; a.high = 299000; a.low = 292550; a.change = 1.65;
                 }
             } else if (a.id === 'USDT') {
-                a.name = 'Tether (Nobitex)';
-                a.symbol = 'USDT';
+                a.name = 'Tether (Nobitex)'; a.symbol = 'USDT';
                 if (a.price > 2000000 || a.price < 290000) {
                     a.price = 297500; a.high = 299000; a.low = 293297; a.change = 1.48;
                 }
             } else if (a.id === 'GOLD_18K') {
-                a.name = 'Gold 18K (Gram)';
-                a.symbol = 'GOLD 18K';
+                a.name = 'Gold 18K (Gram)'; a.symbol = 'GOLD 18K';
                 if (!a.price || a.price < 5000000 || a.price > 100000000) {
                     a.price = 25797800; a.high = 25948800; a.low = 25473200; a.change = 0.32;
                 }
             } else if (a.id === 'COIN') {
-                a.name = 'Emami Gold Coin';
-                a.symbol = 'COIN';
+                a.name = 'Emami Gold Coin'; a.symbol = 'COIN';
                 if (!a.price || a.price < 50000000 || a.price > 800000000) {
                     a.price = 264735000; a.high = 267400000; a.low = 264280000; a.change = -0.28;
                 }
             } else if (a.id === 'GOLD') {
-                a.name = 'Gold (Troy Ounce)';
-                a.symbol = 'GOLD (oz)';
+                a.name = 'Gold (Troy Ounce)'; a.symbol = 'GOLD (oz)';
             }
         });
         return base;
     }
 
     saveCachedAssets() {
-        try {
-            localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify(this.assets));
-        } catch {}
+        if (typeof localStorage === 'undefined') return;
+        try { localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify(this.assets)); } catch {}
     }
 
     loadCachedHistory() {
+        if (typeof localStorage === 'undefined') return {};
         try {
             const raw = localStorage.getItem(MARKET_HISTORY_KEY);
             return raw ? JSON.parse(raw) : {};
@@ -645,10 +744,12 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     saveCachedHistory() {
+        if (typeof localStorage === 'undefined') return;
         try { localStorage.setItem(MARKET_HISTORY_KEY, JSON.stringify(this.historyCache)); } catch {}
     }
 
     loadCachedOhlc() {
+        if (typeof localStorage === 'undefined') return {};
         try {
             const raw = localStorage.getItem(MARKET_OHLC_KEY);
             return raw ? JSON.parse(raw) : {};
@@ -656,6 +757,7 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     saveCachedOhlc() {
+        if (typeof localStorage === 'undefined') return;
         try { localStorage.setItem(MARKET_OHLC_KEY, JSON.stringify(this.ohlcCache)); } catch {}
     }
 
@@ -714,36 +816,38 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     generateSynthetic24h(asset) {
-        return this.generateOhlcSeries(asset, '1H').map(b => b[4]);
+        return this.generateOhlcSeries(asset, '1D').map(b => b[4]);
     }
 
-    // Standard bar format: [timestampMs, open, high, low, close, volume]
-    generateOhlcSeries(asset, tfKey = '1H') {
-        const tf = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1H'];
+    generateOhlcSeries(asset, tfKey = '1D') {
+        const tf = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1D'];
         const bars = [];
         const base = asset.price || 1;
         const change = asset.change || 0;
-        const tfScale = tfKey === '15m' ? 0.45 : (tfKey === '4H' ? 1.8 : (tfKey === '1D' ? 3.2 : (tfKey === '1W' ? 5.5 : 1)));
-        const startPrice = base / (1 + (change * Math.min(2.5, tfScale * 0.5)) / 100);
-        const hiBound = Math.max(base, asset.high || base * 1.012);
-        const loBound = Math.min(base, asset.low || base * 0.988);
+        const multMap = { '15m': 0.5, '1D': 1, '1H': 1.1, '4H': 1.8, '1W': 2.6, '1M': 4.8, '3M': 7.5, '1Y': 12 };
+        const tfScale = multMap[tfKey] || 1.2;
+        const startPrice = base / (1 + (change * Math.min(3.5, tfScale * 0.45)) / 100);
+        const hiBound = Math.max(base, asset.high || base * 1.015);
+        const loBound = Math.min(base, asset.low || base * 0.985);
         const steps = tf.limit;
         const nowMs = Date.now();
-        let seed = tfKey.charCodeAt(0);
+        let seed = tfKey.charCodeAt(0) + (tfKey.charCodeAt(1) || 0);
         for (let i = 0; i < asset.id.length; i++) seed += asset.id.charCodeAt(i);
 
         let prevClose = startPrice;
         for (let i = 0; i < steps; i++) {
             const p = i / (steps - 1);
             const target = startPrice + (base - startPrice) * p;
-            const osc = Math.sin(p * Math.PI * 4 + seed) * (base * 0.005 * Math.sqrt(tfScale))
-                + Math.cos(p * Math.PI * 7 + seed * 1.3) * (base * 0.003 * Math.sqrt(tfScale));
+            const osc = Math.sin(p * Math.PI * 6 + seed) * (base * 0.007 * Math.sqrt(tfScale))
+                + Math.cos(p * Math.PI * 11 + seed * 1.3) * (base * 0.004 * Math.sqrt(tfScale));
             const open = prevClose;
             let close = i === steps - 1 ? base : (target + osc);
-            if (tfKey === '1H') close = Math.max(loBound * 0.995, Math.min(hiBound * 1.005, close));
+            if (tfKey === '1D' && i > steps - 48) {
+                close = Math.max(loBound * 0.996, Math.min(hiBound * 1.004, close));
+            }
             const spread = Math.abs(close - open) + base * 0.0025 * Math.sqrt(tfScale);
             const high = Math.max(open, close) + spread * 0.45;
-            const low = Math.max(0.00000001, Math.min(open, close) - spread * 0.45);
+            const low = Math.max(1e-8, Math.min(open, close) - spread * 0.45);
             const tMs = nowMs - ((steps - 1 - i) * tf.stepMs);
             const vol = Math.round((1000 + Math.abs(Math.sin(i + seed)) * 3500) * (1 + Math.abs(close - open) / (base * 0.01)));
             const dp = base > 100 ? 2 : (base >= 1 ? 4 : 7);
@@ -753,27 +857,29 @@ export default class FinanceWidget extends BaseWidget {
         return bars;
     }
 
-    getOhlcSeries(asset, tfKey = '1H') {
+    getOhlcSeries(asset, tfKey = '1D') {
         const key = `${asset.id}_${tfKey}`;
         const cached = this.ohlcCache && this.ohlcCache[key];
-        if (Array.isArray(cached) && cached.length >= 6) {
+        if (Array.isArray(cached) && cached.length >= 16) {
             return cached.map(b => b.length >= 6 ? b : [Date.now(), b[0], b[1], b[2], b[3], 0]);
         }
         return this.generateOhlcSeries(asset, tfKey);
     }
 
-    async fetchKlinesForTimeframe(assetId, tfKey = '1H') {
+    async fetchKlinesForTimeframe(assetId, tfKey = '1D') {
         const asset = this.getAsset(assetId);
-        const tf = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1H'];
+        const tf = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1D'];
         const key = `${assetId}_${tfKey}`;
-        if (!navigator.onLine) return this.getOhlcSeries(asset, tfKey);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return this.getOhlcSeries(asset, tfKey);
+        }
 
         const bnPair = this.getBinancePair(asset);
         if (bnPair) {
             try {
                 const res = await fetch(
                     `https://api.binance.com/api/v3/klines?symbol=${bnPair}&interval=${tf.bn}&limit=${tf.limit}`,
-                    { signal: AbortSignal.timeout(4500) }
+                    { signal: AbortSignal.timeout(4800) }
                 );
                 if (res.ok) {
                     const raw = await res.json();
@@ -790,9 +896,7 @@ export default class FinanceWidget extends BaseWidget {
                         const lastBar = bars[bars.length - 1];
                         if (lastBar && lastBar[4] > 0) {
                             asset.price = lastBar[4];
-                            if (tfKey === '1H') {
-                                this.historyCache[assetId] = bars.slice(-24).map(b => b[4]);
-                            }
+                            this.historyCache[assetId] = bars.slice(-48).map(b => b[4]);
                         }
                         this.saveCachedOhlc();
                         return bars;
@@ -801,18 +905,17 @@ export default class FinanceWidget extends BaseWidget {
             } catch (_) {}
         }
 
-        // Fallback to CoinGecko OHLC API
         const cgId = asset.cgId || COINGECKO_IDS[assetId];
         if (cgId) {
             try {
                 const res = await fetch(
                     `https://api.coingecko.com/api/v3/coins/${cgId}/ohlc?vs_currency=usd&days=${tf.cgDays}`,
-                    { signal: AbortSignal.timeout(4500) }
+                    { signal: AbortSignal.timeout(4800) }
                 );
                 if (res.ok) {
                     const raw = await res.json();
                     if (Array.isArray(raw) && raw.length > 0) {
-                        const bars = raw.slice(-tf.limit).map(k => [Number(k[0]), k[1], k[2], k[3], k[4], 0]);
+                        const bars = raw.map(k => [Number(k[0]), k[1], k[2], k[3], k[4], 0]);
                         this.ohlcCache[key] = bars;
                         this.saveCachedOhlc();
                         return bars;
@@ -826,54 +929,21 @@ export default class FinanceWidget extends BaseWidget {
         return derived;
     }
 
-    buildCandlestickSvg(bars, width, height) {
-        if (!bars || bars.length === 0) return '';
-        const slice = bars.slice(-28);
-        let min = Infinity;
-        let max = -Infinity;
-        for (let i = 0; i < slice.length; i++) {
-            if (slice[i][3] < min) min = slice[i][3];
-            if (slice[i][2] > max) max = slice[i][2];
-        }
-        const range = (max - min) || 1;
-        const padY = 4;
-        const effH = height - padY * 2;
-        const slotW = width / slice.length;
-        const bodyW = Math.max(2, Math.min(6.5, slotW * 0.62));
-        const toY = (v) => height - padY - ((v - min) / range) * effH;
-
-        const lastClose = slice[slice.length - 1][4];
-        const lastY = toY(lastClose).toFixed(1);
-        let out = `<line x1="0" y1="${lastY}" x2="${width}" y2="${lastY}" stroke="rgba(96,165,250,0.32)" stroke-width="0.7" stroke-dasharray="2.5 2.5"/>`;
-
-        for (let i = 0; i < slice.length; i++) {
-            const [, o, h, l, c] = slice[i];
-            const up = c >= o;
-            const col = up ? '#10b981' : '#ef4444';
-            const cx = (i + 0.5) * slotW;
-            const yH = toY(h);
-            const yL = toY(l);
-            const yO = toY(o);
-            const yC = toY(c);
-            const top = Math.min(yO, yC);
-            const rectH = Math.max(1.4, Math.abs(yO - yC));
-            out += `<line x1="${cx.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${col}" stroke-width="1"/>`;
-            out += `<rect x="${(cx - bodyW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${rectH.toFixed(1)}" rx="0.8" fill="${col}"/>`;
-        }
-        return out;
-    }
-
+    // Tight-bounded crisp sparkline for 2x2/multi-asset subcards
     buildSmoothSvgPath(points, width, height) {
         if (!points || points.length === 0) return { lineD: '', areaD: '' };
         const min = Math.min(...points);
         const max = Math.max(...points);
-        const range = (max - min) || 1;
-        const padY = 4;
+        const rawSpan = max - min;
+        const pad = Math.max(rawSpan * 0.05, Math.abs(max) * 0.0005, 1e-8);
+        const effMin = min - pad;
+        const range = (max + pad - effMin) || 1;
+        const padY = 2;
         const effectiveH = height - padY * 2;
 
         const coords = points.map((p, i) => {
-            const x = (i / (points.length - 1)) * width;
-            const y = height - padY - ((p - min) / range) * effectiveH;
+            const x = points.length === 1 ? width / 2 : (i / (points.length - 1)) * width;
+            const y = height - padY - ((p - effMin) / range) * effectiveH;
             return [x, y];
         });
 
@@ -893,17 +963,83 @@ export default class FinanceWidget extends BaseWidget {
         return { lineD, areaD };
     }
 
-    async fetchLiveRates() {
+    buildCandlestickSvg(bars, width, height) {
+        if (!bars || bars.length === 0) return '';
+        const slice = bars.slice(-34);
+        const { minP, range } = computeYBounds(slice, 0.05);
+        const padY = 2;
+        const effH = height - padY * 2;
+        const slotW = width / slice.length;
+        const bodyW = Math.max(2, Math.min(6.5, slotW * 0.66));
+        const toY = (v) => height - padY - ((v - minP) / range) * effH;
+
+        const lastClose = slice[slice.length - 1][4];
+        const lastY = toY(lastClose).toFixed(1);
+        let out = `<line x1="0" y1="${lastY}" x2="${width}" y2="${lastY}" stroke="rgba(96,165,250,0.35)" stroke-width="0.7" stroke-dasharray="2.5 2.5"/>`;
+
+        for (let i = 0; i < slice.length; i++) {
+            const [, o, h, l, c] = slice[i];
+            const up = c >= o;
+            const col = up ? '#10b981' : '#ef4444';
+            const cx = (i + 0.5) * slotW;
+            const yH = toY(h);
+            const yL = toY(l);
+            const yO = toY(o);
+            const yC = toY(c);
+            const top = Math.min(yO, yC);
+            const rectH = Math.max(1.6, Math.abs(yO - yC));
+            out += `<line x1="${cx.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${col}" stroke-width="1"/>`;
+            out += `<rect x="${(cx - bodyW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${rectH.toFixed(1)}" rx="0.8" fill="${col}"/>`;
+        }
+        return out;
+    }
+
+    getUiConnectionStatus() {
+        const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        return getConnectionStatus({
+            isOnline: online,
+            isLoading: this.isLoading,
+            diag: this.diagnostics
+        });
+    }
+
+    updateConnectionDotDom(boxEl = null) {
+        const root = boxEl || (typeof document !== 'undefined' ? document.getElementById(`fin-w-${this.config.id}`) : null);
+        if (!root) return;
+        const dot = root.querySelector(`#fin-diag-dot-${this.config.id}`);
+        const btn = root.querySelector(`#fin-diag-${this.config.id}`);
+        if (!dot) return;
+        const st = this.getUiConnectionStatus();
+        dot.className = `fin-diag-dot ${st.dotClass}`;
+        if (btn) btn.title = `${st.label} — Tap for Feed Diagnostics`;
+    }
+
+    async fetchLiveRates(activeBox = null) {
         if (this.isLoading) return;
-        if (!navigator.onLine) return;
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        if (!isOnline) {
+            this.diagnostics = {
+                state: 'offline',
+                status: 'Offline (Cached)',
+                httpCode: 0,
+                source: 'Offline Cache Storage',
+                latency: 0,
+                timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
+                ok: false
+            };
+            this.updateConnectionDotDom(activeBox);
+            return;
+        }
+
         this.isLoading = true;
+        this.updateConnectionDotDom(activeBox);
         const startTime = performance.now();
 
         const trackedIds = Array.isArray(this.config.assets) && this.config.assets.length > 0
             ? this.config.assets
             : [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'];
+        const activeRange = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
 
-        // Build dynamic Binance symbols batch covering defaults + any searched crypto
         const binancePairsMap = {};
         const pairSet = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'TONUSDT', 'PAXGUSDT']);
         trackedIds.forEach(aid => {
@@ -920,14 +1056,17 @@ export default class FinanceWidget extends BaseWidget {
         binancePairsMap['TONUSDT'] = 'TON';
         binancePairsMap['PAXGUSDT'] = 'GOLD';
 
-        // Task 1: Binance Multi-Ticker Batch + CoinGecko fallback
+        let cryptoFetched = false;
+        let irRateFetched = false;
+        let selectedCdn = '';
+
         const cryptoTask = (async () => {
             try {
                 const symbolsParam = JSON.stringify(Array.from(pairSet));
                 const cryptoRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4500) });
                 if (cryptoRes.ok) {
                     const arr = await cryptoRes.json();
-                    if (Array.isArray(arr)) {
+                    if (Array.isArray(arr) && arr.length > 0) {
                         arr.forEach(item => {
                             const assetId = binancePairsMap[item.symbol] || item.symbol.replace('USDT', '');
                             const target = this.getAsset(assetId);
@@ -938,6 +1077,7 @@ export default class FinanceWidget extends BaseWidget {
                                 target.low = parseFloat(item.lowPrice);
                             }
                         });
+                        cryptoFetched = true;
                         return;
                     }
                 }
@@ -958,18 +1098,17 @@ export default class FinanceWidget extends BaseWidget {
                         if (match && cg[cgKey]?.usd) {
                             match.price = cg[cgKey].usd;
                             if (cg[cgKey].usd_24h_change !== undefined) match.change = cg[cgKey].usd_24h_change;
+                            cryptoFetched = true;
                         }
                     });
                 }
             } catch {}
         })();
 
-        // Task 2: Parallel 1h Klines for all tracked Binance assets
         const klinesTask = Promise.allSettled(
-            trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, '1H'))
+            trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, activeRange))
         );
 
-        // Task 3: Parallel CDN Race for USD/TMN, Gold 18K & Coin
         const CDN_ENDPOINTS = [
             'https://cdn.statically.io/gh/iran-market/iran-market.github.io/main/data/popular.json',
             'https://raw.githack.com/iran-market/iran-market.github.io/main/data/popular.json',
@@ -977,9 +1116,6 @@ export default class FinanceWidget extends BaseWidget {
             'https://iran-market.github.io/data/popular.json',
             'https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/popular.json'
         ];
-
-        let irRateFetched = false;
-        let selectedCdn = '';
 
         const applyOpenMarketData = (openData, endpoint) => {
             if (!openData || !Array.isArray(openData.data)) return false;
@@ -1005,7 +1141,7 @@ export default class FinanceWidget extends BaseWidget {
                 usdtTarget.price = usdtItem?.price ? Math.round(usdtItem.price) : marketPrice;
                 if (usdtItem?.high) usdtTarget.high = Math.round(usdtItem.high);
                 if (usdtItem?.low) usdtTarget.low = Math.round(usdtItem.low);
-                if (usdtItem?.change_pct !== undefined && usdtItem?.change_pct !== null) {
+                if (usdtItem?.change_pct !== undefined && usdtItem.change_pct !== null) {
                     usdtTarget.change = parseFloat(usdtItem.change_pct) || usdtTarget.change;
                 }
             }
@@ -1073,6 +1209,25 @@ export default class FinanceWidget extends BaseWidget {
                     }
                 } catch (_) {}
             }
+
+            if (!irRateFetched) {
+                try {
+                    const nbRes = await fetch('https://api.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls', { signal: AbortSignal.timeout(3200) });
+                    if (nbRes.ok) {
+                        const nbData = await nbRes.json();
+                        const stat = nbData?.stats?.['usdt-rls'];
+                        const tomanPrice = stat?.latest ? Math.round(parseFloat(stat.latest) / 10) : 0;
+                        if (tomanPrice >= 50000) {
+                            const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
+                            const usdtTarget = this.assets.find(f => f.id === 'USDT');
+                            if (tmnTarget) tmnTarget.price = tomanPrice;
+                            if (usdtTarget) usdtTarget.price = tomanPrice;
+                            irRateFetched = true;
+                            selectedCdn = 'api.nobitex.ir';
+                        }
+                    }
+                } catch (_) {}
+            }
         })();
 
         const onsTask = (async () => {
@@ -1097,7 +1252,7 @@ export default class FinanceWidget extends BaseWidget {
         await Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask]);
 
         this.assets.forEach(a => {
-            if (!this.getBinancePair(a) || !this.ohlcCache[`${a.id}_1H`]) {
+            if (!this.getBinancePair(a) || !this.ohlcCache[`${a.id}_${activeRange}`]) {
                 this.historyCache[a.id] = this.generateSynthetic24h(a);
             }
         });
@@ -1105,17 +1260,27 @@ export default class FinanceWidget extends BaseWidget {
         this.saveCachedOhlc();
 
         const latency = Math.round(performance.now() - startTime);
+        const needsIr = trackedIds.some(aid => ['USDIRR', 'USDT', 'GOLD_18K', 'COIN'].includes(aid));
+        const anyOk = cryptoFetched || irRateFetched;
+        const primaryOk = needsIr ? irRateFetched : anyOk;
+
+        let connState = 'live';
+        if (!anyOk) connState = 'offline';
+        else if (!primaryOk || latency > 2500) connState = 'syncing';
+
         this.diagnostics = {
-            status: irRateFetched ? 'Live Connected' : 'Cached Fallback',
-            httpCode: irRateFetched ? 200 : (navigator.onLine ? 503 : 0),
-            source: irRateFetched ? `Parallel CDN (${selectedCdn})` : 'Offline Cache Storage',
-            latency: irRateFetched ? Math.max(12, latency) : 0,
+            state: connState,
+            status: connState === 'live' ? 'Live Connected' : (connState === 'syncing' ? 'Weak / Partial Feed' : 'Offline (Cached)'),
+            httpCode: anyOk ? 200 : 0,
+            source: anyOk ? `Binance + ${selectedCdn || 'Spot APIs'}` : 'Offline Cache Storage',
+            latency: anyOk ? Math.max(12, latency) : 0,
             timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
-            ok: irRateFetched
+            ok: anyOk
         };
 
         this.isLoading = false;
         this.saveCachedAssets();
+        this.updateConnectionDotDom(activeBox);
     }
 
     formatPrice(val, asset, isCompact = false) {
@@ -1171,6 +1336,167 @@ export default class FinanceWidget extends BaseWidget {
         return `$${val.toFixed(7)}`;
     }
 
+    drawInlineCanvas(box, asset) {
+        const id = this.config.id;
+        const canvas = box.querySelector(`#fin-inline-canvas-${id}`);
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.floor(rect.width);
+        const h = Math.floor(rect.height);
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const tfKey = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
+        const allBars = this.getOhlcSeries(asset, tfKey);
+        const { slice, clampedOffset } = computeVisibleSlice(allBars, this.inlineVisibleBars, this.inlineScrollOffset);
+        this.inlineScrollOffset = clampedOffset;
+        if (!slice.length) return;
+
+        const isLight = typeof document !== 'undefined' && document.body.classList.contains('light-mode');
+        const rightAxisW = Math.min(62, Math.max(46, Math.round(w * 0.16)));
+        const plotW = w - rightAxisW;
+        const topPad = 14;
+        const bottomPad = 14;
+        const plotH = Math.max(20, h - topPad - bottomPad);
+
+        const { minP, maxP, range } = computeYBounds(slice, 0.06);
+        const toY = (val) => topPad + ((maxP - val) / range) * plotH;
+        const slotW = plotW / slice.length;
+        const bodyW = Math.max(2, Math.min(9, slotW * 0.64));
+        const chartStyle = this.config.chartStyle || 'candles';
+        const isUpOverall = slice[slice.length - 1][4] >= slice[0][1];
+
+        // Minimal Horizontal Grid & High/Mid/Low Right Price Labels
+        ctx.font = '600 8.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (let g = 0; g <= 2; g++) {
+            const ratio = g / 2;
+            const y = Math.round(topPad + ratio * plotH) + 0.5;
+            const pVal = maxP - ratio * range;
+            ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.07)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(plotW, y);
+            ctx.stroke();
+            ctx.fillStyle = isLight ? '#475569' : '#94a3b8';
+            ctx.fillText(this.formatPrice(pVal, asset, true), plotW + 4, y);
+        }
+
+        if (chartStyle === 'line') {
+            const col = isUpOverall ? '#10b981' : '#ef4444';
+            const grad = ctx.createLinearGradient(0, topPad, 0, topPad + plotH);
+            grad.addColorStop(0, isUpOverall ? 'rgba(16,185,129,0.32)' : 'rgba(239,68,68,0.32)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.beginPath();
+            slice.forEach((b, i) => {
+                const x = (i + 0.5) * slotW;
+                const y = toY(b[4]);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.lineTo((slice.length - 0.5) * slotW, topPad + plotH);
+            ctx.lineTo(0.5 * slotW, topPad + plotH);
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.fill();
+        } else {
+            slice.forEach((b, i) => {
+                const [, o, hi, lo, c] = b;
+                const up = c >= o;
+                const col = up ? '#10b981' : '#ef4444';
+                const cx = Math.round((i + 0.5) * slotW) + 0.5;
+                const yH = toY(hi);
+                const yL = toY(lo);
+                const yO = toY(o);
+                const yC = toY(c);
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.moveTo(cx, yH);
+                ctx.lineTo(cx, yL);
+                ctx.stroke();
+                ctx.fillStyle = col;
+                ctx.fillRect(cx - bodyW / 2, Math.min(yO, yC), bodyW, Math.max(1.6, Math.abs(yO - yC)));
+            });
+        }
+
+        // Bottom X-axis time marks
+        ctx.font = '600 8px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = isLight ? '#64748b' : '#94a3b8';
+        const stepLbl = Math.max(4, Math.floor(slice.length / 4));
+        for (let i = 0; i < slice.length; i += stepLbl) {
+            const x = (i + 0.5) * slotW;
+            const dt = new Date(slice[i][0]);
+            const lbl = (tfKey === '1M' || tfKey === '3M' || tfKey === '1Y')
+                ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                : dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+            ctx.fillText(lbl, Math.max(16, Math.min(plotW - 16, x)), h - 2);
+        }
+
+        // Hover crosshair
+        if (this.inlineHoverIdx >= 0 && this.inlineHoverIdx < slice.length) {
+            const b = slice[this.inlineHoverIdx];
+            const hx = Math.round((this.inlineHoverIdx + 0.5) * slotW) + 0.5;
+            const hy = Math.round(toY(b[4])) + 0.5;
+            ctx.save();
+            ctx.setLineDash([2.5, 2.5]);
+            ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.5)' : 'rgba(255,255,255,0.5)';
+            ctx.beginPath();
+            ctx.moveTo(hx, topPad);
+            ctx.lineTo(hx, topPad + plotH);
+            ctx.moveTo(0, hy);
+            ctx.lineTo(plotW, hy);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect(plotW + 2, hy - 7, rightAxisW - 3, 14);
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.font = '700 8px system-ui, sans-serif';
+            ctx.fillText(this.formatPrice(b[4], asset, true), plotW + 4, hy);
+        }
+
+        const hudTextEl = box.querySelector(`#fin-inline-hud-text-${id}`);
+        const jumpBtn = box.querySelector(`#fin-jump-live-${id}`);
+        const heroPriceEl = box.querySelector(`#fin-hero-price-${id}`);
+        if (jumpBtn) jumpBtn.style.display = clampedOffset > 0 ? 'inline-block' : 'none';
+
+        const targetB = (this.inlineHoverIdx >= 0 && this.inlineHoverIdx < slice.length) ? slice[this.inlineHoverIdx] : slice[slice.length - 1];
+        if (targetB && hudTextEl) {
+            const dt = new Date(targetB[0]);
+            const tStr = (tfKey === '1M' || tfKey === '3M' || tfKey === '1Y')
+                ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                : `${dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+            if (this.inlineHoverIdx >= 0) {
+                hudTextEl.textContent = `${tStr} • O:${this.formatPrice(targetB[1], asset, true)} H:${this.formatPrice(targetB[2], asset, true)} L:${this.formatPrice(targetB[3], asset, true)} C:${this.formatPrice(targetB[4], asset, true)}`;
+                if (heroPriceEl) heroPriceEl.textContent = this.formatPrice(targetB[4], asset);
+            } else {
+                const rangeStr = clampedOffset > 0 ? `${tfKey} • History (-${clampedOffset})` : `${tfKey} • Drag to scroll`;
+                hudTextEl.textContent = `${rangeStr} • H:${this.formatPrice(maxP, asset, true)} L:${this.formatPrice(minP, asset, true)}`;
+                if (heroPriceEl) heroPriceEl.textContent = this.formatPrice(asset.price, asset);
+            }
+        }
+    }
+
     render() {
         const id = this.config.id;
         let trackedIds = [];
@@ -1179,7 +1505,7 @@ export default class FinanceWidget extends BaseWidget {
         } else {
             trackedIds = [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'].filter(Boolean);
         }
-        if (trackedIds.length === 0) trackedIds = ['BTC', 'USDIRR'];
+        if (trackedIds.length === 0) trackedIds = ['BTC'];
 
         const trackedAssets = trackedIds.map(assetId => this.getAsset(assetId));
         const showChart = this.config.showChart !== false;
@@ -1187,6 +1513,8 @@ export default class FinanceWidget extends BaseWidget {
         const isIRT = this.config.baseCurrency === 'IRT';
         const coordsH = (this.config.h !== undefined) ? this.config.h : (this.config.defaultH || 2);
         const isCompact = (coordsH === 1);
+        const activeRange = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
+        const conn = this.getUiConnectionStatus();
         ensureFinanceStyles();
 
         const topBarHtml = `
@@ -1200,7 +1528,7 @@ export default class FinanceWidget extends BaseWidget {
                     <span class="fin-currency-indicator">${isIRT ? 'TMN' : 'USD'}</span>
                 </div>
                 <div class="fin-controls-right">
-                    <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="TradingView & Pro Chart" aria-label="TradingView Chart">
+                    <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="Open Full Pro Terminal & TradingView" aria-label="TradingView Chart">
                         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3 3v18h18"></path>
                             <rect x="7" y="10" width="3" height="7" rx="0.5"></rect>
@@ -1209,15 +1537,15 @@ export default class FinanceWidget extends BaseWidget {
                             <line x1="14.5" y1="4" x2="14.5" y2="6"></line>
                         </svg>
                     </button>
-                    <button type="button" class="fin-icon-btn" id="fin-diag-${id}" title="Feed Health & Diagnostics" aria-label="Diagnostics">
-                        <span class="fin-diag-dot ${this.diagnostics?.ok !== false ? 'active' : 'warn'}"></span>
-                    </button>
                     <button type="button" class="fin-icon-btn" id="fin-refresh-${id}" title="Refresh Live Rates" aria-label="Refresh">
                         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="23 4 23 10 17 10"></polyline>
                             <polyline points="1 20 1 14 7 14"></polyline>
                             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
                         </svg>
+                    </button>
+                    <button type="button" class="fin-icon-btn" id="fin-diag-${id}" title="${conn.label} — Tap for Feed Diagnostics" aria-label="Connection Status">
+                        <span class="fin-diag-dot ${conn.dotClass}" id="fin-diag-dot-${id}"></span>
                     </button>
                 </div>
             </div>
@@ -1236,7 +1564,7 @@ export default class FinanceWidget extends BaseWidget {
                             <span style="font-size:12px; font-weight:700; color:var(--text-primary);">${asset.symbol}</span>
                             <span class="fin-change-chip ${isUp ? 'up' : 'down'}" style="font-size:9px; padding:1px 4.5px;">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                         </div>
-                        <div style="font-size:14px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;">
+                        <div style="font-size:14px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;" id="fin-hero-price-${id}">
                             ${this.formatPrice(asset.price, asset)}
                         </div>
                     </div>
@@ -1251,7 +1579,7 @@ export default class FinanceWidget extends BaseWidget {
                                 <span class="fin-compact-sym">${asset.symbol}</span>
                                 <span class="fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                             </div>
-                            <div class="fin-compact-price">${this.formatPrice(asset.price, asset, true)}</div>
+                            <div class="fin-compact-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset, true)}</div>
                         </div>
                     `;
                 }).join('');
@@ -1261,57 +1589,47 @@ export default class FinanceWidget extends BaseWidget {
             if (count === 1) {
                 const asset = trackedAssets[0];
                 const isUp = (asset.change || 0) >= 0;
-                const chartStyle = this.config.chartStyle || 'candles';
-                const ohlcBars = this.getOhlcSeries(asset, '1H');
-                const points = ohlcBars.slice(-24).map(b => b[4]);
-                const { lineD, areaD } = this.buildSmoothSvgPath(points, 240, 56);
-                const candlesHtml = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 240, 56) : '';
+                const rangesHtml = WIDGET_QUICK_RANGES.map(rk => `
+                    <button type="button" class="fin-range-btn ${activeRange === rk ? 'active' : ''}" data-range="${rk}">${rk}</button>
+                `).join('');
 
                 bodyHtml = `
-                    <div class="fin-hero-section">
-                        <div class="fin-price-large" id="fin-hero-price-${id}">
-                            ${this.formatPrice(asset.price, asset)}
-                        </div>
-                        <div class="fin-hero-meta">
-                            <span class="fin-change-chip ${isUp ? 'up' : 'down'}">
+                    <div class="fin-hero-inline">
+                        <div class="fin-hero-price-row">
+                            <span class="fin-price-large" id="fin-hero-price-${id}">${this.formatPrice(asset.price, asset)}</span>
+                            <span class="fin-change-chip ${isUp ? 'up' : 'down'}" id="fin-hero-chg-${id}">
                                 ${isUp ? '▲' : '▼'} ${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%
                             </span>
-                            <span class="fin-hl-text">H: ${this.formatPrice(asset.high || asset.price * 1.01, asset)}</span>
-                            <span class="fin-hl-text">L: ${this.formatPrice(asset.low || asset.price * 0.99, asset)}</span>
+                        </div>
+                        <div class="fin-range-bar" id="fin-range-bar-${id}">
+                            ${rangesHtml}
                         </div>
                     </div>
                     ${showChart ? `
-                        <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Hover to inspect candles • Tap for TradingView">
-                            <div class="fin-xhair-line" id="fin-xhair-${id}"></div>
-                            <div class="fin-xhair-dot" id="fin-xdot-${id}"></div>
-                            <div class="fin-tooltip-tag" id="fin-tooltip-${id}">${chartStyle === 'candles' ? '1H Candles • Tap for TV' : '24h Trend • Tap for TV'}</div>
-                            <svg class="fin-chart-svg" viewBox="0 0 240 56" preserveAspectRatio="none">
-                                ${chartStyle === 'candles' ? candlesHtml : `
-                                    <defs>
-                                        <linearGradient id="fin-grad-${id}" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
-                                            <stop offset="100%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.0" />
-                                        </linearGradient>
-                                    </defs>
-                                    <path d="${areaD}" fill="url(#fin-grad-${id})" />
-                                    <path d="${lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="2" stroke-linecap="round" />
-                                `}
-                            </svg>
+                        <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Drag horizontally to scroll history • Tap to open Pro Terminal">
+                            <canvas class="fin-inline-canvas" id="fin-inline-canvas-${id}"></canvas>
+                            <div class="fin-inline-hud">
+                                <span id="fin-inline-hud-text-${id}">${activeRange} • Drag to scroll</span>
+                                <button type="button" class="fin-jump-live-btn" id="fin-jump-live-${id}">Live &rsaquo;|</button>
+                            </div>
                         </div>
                     ` : ''}
                 `;
             } else if (count === 2) {
                 const chartStyle = this.config.chartStyle || 'candles';
+                const rangesHtml = WIDGET_QUICK_RANGES.map(rk => `
+                    <button type="button" class="fin-range-btn ${activeRange === rk ? 'active' : ''}" data-range="${rk}">${rk}</button>
+                `).join('');
                 const cardsHtml = trackedAssets.map(asset => {
                     const isUp = (asset.change || 0) >= 0;
-                    const ohlcBars = this.getOhlcSeries(asset, '1H');
-                    const pts = ohlcBars.slice(-24).map(b => b[4]);
-                    const chart = this.buildSmoothSvgPath(pts, 100, 24);
-                    const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 100, 24) : '';
+                    const ohlcBars = this.getOhlcSeries(asset, activeRange);
+                    const pts = ohlcBars.slice(-44).map(b => b[4]);
+                    const chart = this.buildSmoothSvgPath(pts, 140, 56);
+                    const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 140, 56) : '';
                     const fullPriceStr = this.formatPrice(asset.price, asset);
                     const curBtn = asset.id === 'USDIRR' ? '' : `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
                     return `
-                        <div class="fin-dual-card" data-tv-asset="${asset.id}" style="cursor:pointer;" title="${asset.name || asset.symbol}: ${fullPriceStr} (Tap for Pro Chart)">
+                        <div class="fin-dual-card" data-tv-asset="${asset.id}" style="cursor:pointer;" title="${asset.name || asset.symbol}: ${fullPriceStr} (Tap for Scrollable Pro Chart)">
                             <div class="fin-dual-top">
                                 <div style="display:flex; align-items:center; gap:4px; min-width:0;">
                                     <span class="fin-asset-icon">${asset.icon}</span>
@@ -1320,21 +1638,35 @@ export default class FinanceWidget extends BaseWidget {
                                 </div>
                                 <span class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                             </div>
-                            <div class="fin-dual-price">${fullPriceStr}</div>
-                            <svg class="fin-mini-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none">
-                                ${chartStyle === 'candles' ? candleSvg : `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>`}
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                <div class="fin-dual-price" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
+                            </div>
+                            <svg class="fin-mini-sparkline" viewBox="0 0 140 56" preserveAspectRatio="none">
+                                ${chartStyle === 'candles' ? candleSvg : `
+                                    <defs>
+                                        <linearGradient id="fin-dgrad-${id}-${asset.id}" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
+                                            <stop offset="100%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.02" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="${chart.areaD}" fill="url(#fin-dgrad-${id}-${asset.id})"/>
+                                    <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="2" stroke-linecap="round"/>
+                                `}
                             </svg>
                         </div>
                     `;
                 }).join('');
-                bodyHtml = `<div class="fin-dual-grid">${cardsHtml}</div>`;
+                bodyHtml = `
+                    <div class="fin-range-bar" style="align-self:flex-end; margin-top:-2px;">${rangesHtml}</div>
+                    <div class="fin-dual-grid">${cardsHtml}</div>
+                `;
             } else if (count === 3) {
                 const heroAsset = trackedAssets[0];
                 const heroIsUp = (heroAsset.change || 0) >= 0;
                 const subCardsHtml = trackedAssets.slice(1).map(sub => {
                     const isUp = (sub.change || 0) >= 0;
-                    const pts = this.getOhlcSeries(sub, '1H').slice(-24).map(b => b[4]);
-                    const chart = this.buildSmoothSvgPath(pts, 70, 16);
+                    const pts = this.getOhlcSeries(sub, activeRange).slice(-32).map(b => b[4]);
+                    const chart = this.buildSmoothSvgPath(pts, 80, 22);
                     return `
                         <div class="fin-tri-subcard" data-tv-asset="${sub.id}" style="cursor:pointer;">
                             <div class="fin-tri-subcard-top">
@@ -1344,9 +1676,9 @@ export default class FinanceWidget extends BaseWidget {
                                 </div>
                                 <span class="fin-change-chip ${isUp ? 'up' : 'down'}" style="font-size:8.5px; padding:1px 3.5px;">${isUp ? '+' : ''}${(sub.change || 0).toFixed(1)}%</span>
                             </div>
-                            <div class="fin-tri-subcard-price">${this.formatPrice(sub.price, sub)}</div>
-                            <svg style="width:100%; height:14px;" viewBox="0 0 70 14" preserveAspectRatio="none">
-                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.6" stroke-linecap="round"/>
+                            <div class="fin-tri-subcard-price" data-live-asset-price="${sub.id}">${this.formatPrice(sub.price, sub)}</div>
+                            <svg style="width:100%; height:22px;" viewBox="0 0 80 22" preserveAspectRatio="none">
+                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>
                             </svg>
                         </div>
                     `;
@@ -1361,7 +1693,7 @@ export default class FinanceWidget extends BaseWidget {
                                     <span style="font-size:11px; font-weight:700; color:var(--text-primary);">${heroAsset.symbol}</span>
                                     <span style="font-size:9px; color:var(--text-secondary);">${heroAsset.name}</span>
                                 </div>
-                                <div style="font-size:13px; font-weight:800; color:var(--text-primary); margin-top:1px;">${this.formatPrice(heroAsset.price, heroAsset)}</div>
+                                <div style="font-size:13px; font-weight:800; color:var(--text-primary); margin-top:1px;" data-live-asset-price="${heroAsset.id}">${this.formatPrice(heroAsset.price, heroAsset)}</div>
                             </div>
                             <div class="fin-tri-featured-right">
                                 <span class="fin-change-chip ${heroIsUp ? 'up' : 'down'}">${heroIsUp ? '▲' : '▼'} ${heroIsUp ? '+' : ''}${(heroAsset.change || 0).toFixed(1)}%</span>
@@ -1374,8 +1706,8 @@ export default class FinanceWidget extends BaseWidget {
             } else {
                 const quadHtml = trackedAssets.map(asset => {
                     const isUp = (asset.change || 0) >= 0;
-                    const pts = this.getOhlcSeries(asset, '1H').slice(-24).map(b => b[4]);
-                    const chart = this.buildSmoothSvgPath(pts, 70, 16);
+                    const pts = this.getOhlcSeries(asset, activeRange).slice(-28).map(b => b[4]);
+                    const chart = this.buildSmoothSvgPath(pts, 70, 22);
                     return `
                         <div class="fin-quad-card" data-tv-asset="${asset.id}" style="cursor:pointer;">
                             <div class="fin-quad-top">
@@ -1385,9 +1717,9 @@ export default class FinanceWidget extends BaseWidget {
                                 </div>
                                 <span class="fin-change-chip ${isUp ? 'up' : 'down'}" style="font-size:8.5px; padding:1px 3px;">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                             </div>
-                            <div class="fin-quad-price">${this.formatPrice(asset.price, asset)}</div>
-                            <svg class="fin-quad-sparkline" viewBox="0 0 70 16" preserveAspectRatio="none">
-                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.6" stroke-linecap="round"/>
+                            <div class="fin-quad-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset)}</div>
+                            <svg class="fin-quad-sparkline" viewBox="0 0 70 22" preserveAspectRatio="none">
+                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>
                             </svg>
                         </div>
                     `;
@@ -1404,24 +1736,99 @@ export default class FinanceWidget extends BaseWidget {
         `;
     }
 
+    patchLiveDom(box) {
+        if (!box) return;
+        const id = this.config.id;
+        const trackedIds = Array.isArray(this.config.assets) && this.config.assets.length > 0
+            ? this.config.assets
+            : [this.config.primaryAsset || 'BTC'];
+
+        const primaryAsset = this.getAsset(trackedIds[0]);
+        const heroPriceEl = box.querySelector(`#fin-hero-price-${id}`);
+        const heroChgEl = box.querySelector(`#fin-hero-chg-${id}`);
+        if (heroPriceEl && this.inlineHoverIdx < 0) {
+            heroPriceEl.textContent = this.formatPrice(primaryAsset.price, primaryAsset);
+        }
+        if (heroChgEl) {
+            const isUp = (primaryAsset.change || 0) >= 0;
+            heroChgEl.className = `fin-change-chip ${isUp ? 'up' : 'down'}`;
+            heroChgEl.textContent = `${isUp ? '▲' : '▼'} ${isUp ? '+' : ''}${(primaryAsset.change || 0).toFixed(2)}%`;
+        }
+
+        box.querySelectorAll('[data-live-asset-price]').forEach(el => {
+            const aid = el.getAttribute('data-live-asset-price');
+            const asset = this.getAsset(aid);
+            if (asset) {
+                const isMini = el.classList.contains('fin-compact-price');
+                el.textContent = this.formatPrice(asset.price, asset, isMini);
+            }
+        });
+
+        this.updateConnectionDotDom(box);
+        if (trackedIds.length === 1 && box.querySelector(`#fin-inline-canvas-${id}`)) {
+            this.drawInlineCanvas(box, primaryAsset);
+        }
+    }
+
+    ensureBackgroundSync(box) {
+        if (typeof window === 'undefined') return;
+
+        if (!this._netListenersBound) {
+            this._netListenersBound = true;
+            window.addEventListener('online', () => {
+                const curBox = document.getElementById(`fin-w-${this.config.id}`);
+                this.fetchLiveRates(curBox).then(() => this.patchLiveDom(document.getElementById(`fin-w-${this.config.id}`)));
+            });
+            window.addEventListener('offline', () => {
+                this.diagnostics = { ...this.diagnostics, state: 'offline', status: 'Offline (Cached)', httpCode: 0, ok: false };
+                this.updateConnectionDotDom(document.getElementById(`fin-w-${this.config.id}`));
+            });
+        }
+
+        if (this._liveTimer) clearInterval(this._liveTimer);
+        this._liveTimer = setInterval(() => {
+            const curBox = document.getElementById(`fin-w-${this.config.id}`);
+            if (!curBox) {
+                clearInterval(this._liveTimer);
+                this._liveTimer = null;
+                return;
+            }
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            if (typeof document !== 'undefined' && document.body.classList.contains('edit-mode')) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                this.diagnostics = { ...this.diagnostics, state: 'offline', ok: false };
+                this.updateConnectionDotDom(curBox);
+                return;
+            }
+            if (this.isLoading) return;
+            this.fetchLiveRates(curBox).then(() => {
+                this.config.lastUpdate = Date.now();
+                this.patchLiveDom(document.getElementById(`fin-w-${this.config.id}`));
+            });
+        }, LIVE_REFRESH_INTERVAL_MS);
+
+        if (typeof this._liveTimer?.unref === 'function') this._liveTimer.unref();
+    }
+
     postRender(el) {
         const id = this.config.id;
         const box = el.querySelector(`#fin-w-${id}`);
         if (!box) return;
 
-        // Auto-fetch if data is older than 2 minutes and online
+        // Sync right away if stale (>15s), then maintain clean 15s polling
         const now = Date.now();
         const last = this.config.lastUpdate || 0;
-        if (navigator.onLine && (now - last > 120000)) {
-            this.fetchLiveRates().then(() => {
+        if (navigator.onLine && (now - last > LIVE_REFRESH_INTERVAL_MS) && !this.isLoading) {
+            this.fetchLiveRates(box).then(() => {
                 this.config.lastUpdate = Date.now();
-                this.updateConfig({ lastUpdate: this.config.lastUpdate }, true);
+                this.patchLiveDom(document.getElementById(`fin-w-${id}`));
             });
         }
+        this.ensureBackgroundSync(box);
 
         box.querySelectorAll('.fin-cur-toggle').forEach(btn => {
-            btn.addEventListener('pointerdown', (e) => e.stopPropagation());
-            btn.addEventListener('click', (e) => {
+            btn.addEventListener('pointerdown', e => e.stopPropagation());
+            btn.addEventListener('click', e => {
                 e.stopPropagation();
                 const assetId = btn.getAttribute('data-asset-id');
                 if (!assetId) return;
@@ -1430,26 +1837,66 @@ export default class FinanceWidget extends BaseWidget {
                 map[assetId] = (current === 'IRT') ? 'USD' : 'IRT';
                 this.config.assetCurrencies = map;
                 this.updateConfig({ assetCurrencies: map }, true);
-                if (navigator.vibrate) try { navigator.vibrate(20); } catch(_) {}
             });
         });
 
+        box.querySelectorAll('.fin-range-btn').forEach(btn => {
+            btn.addEventListener('pointerdown', e => e.stopPropagation());
+            btn.addEventListener('click', async e => {
+                e.stopPropagation();
+                const rk = btn.getAttribute('data-range');
+                if (!rk || !CHART_TIMEFRAMES[rk]) return;
+                this.config.chartRange = rk;
+                this.inlineScrollOffset = 0;
+                this.inlineHoverIdx = -1;
+                box.querySelectorAll('.fin-range-btn').forEach(b => b.classList.toggle('active', b === btn));
+                const tracked = Array.isArray(this.config.assets) && this.config.assets.length > 0
+                    ? this.config.assets
+                    : [this.config.primaryAsset || 'BTC'];
+                const asset = this.getAsset(tracked[0]);
+                this.drawInlineCanvas(box, asset);
+                if (navigator.onLine) {
+                    this.isLoading = true;
+                    this.updateConnectionDotDom(box);
+                    await Promise.allSettled(tracked.map(tId => this.fetchKlinesForTimeframe(tId, rk)));
+                    this.isLoading = false;
+                    this.updateConnectionDotDom(box);
+                }
+                if (tracked.length > 1) {
+                    this.updateConfig({ chartRange: rk }, true);
+                } else {
+                    this.drawInlineCanvas(box, asset);
+                    this.updateConfig({ chartRange: rk }, false);
+                }
+            });
+        });
+
+        const jumpLiveBtn = box.querySelector(`#fin-jump-live-${id}`);
+        if (jumpLiveBtn) {
+            jumpLiveBtn.addEventListener('pointerdown', e => e.stopPropagation());
+            jumpLiveBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                this.inlineScrollOffset = 0;
+                const aid = (Array.isArray(this.config.assets) && this.config.assets[0]) || this.config.primaryAsset || 'BTC';
+                this.drawInlineCanvas(box, this.getAsset(aid));
+            });
+        }
+
         const tvBtn = box.querySelector(`#fin-tv-${id}`);
         if (tvBtn) {
-            tvBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-            tvBtn.addEventListener('click', (e) => {
+            tvBtn.addEventListener('pointerdown', e => e.stopPropagation());
+            tvBtn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (document.body.classList.contains('edit-mode')) return;
                 const tracked = Array.isArray(this.config.assets) && this.config.assets.length > 0
                     ? this.config.assets
                     : [this.config.primaryAsset || 'BTC'];
-                const preferred = tracked.find(aid => this.getTvSymbol(this.getAsset(aid))) || tracked[0] || 'BTC';
-                this.openTradingViewModal(preferred);
+                this.openTradingViewModal(tracked[0] || 'BTC');
             });
         }
 
         box.querySelectorAll('[data-tv-asset]').forEach(card => {
-            card.addEventListener('click', (e) => {
+            card.addEventListener('click', e => {
                 if (document.body.classList.contains('edit-mode')) return;
                 if (e.target.closest('.fin-cur-toggle')) return;
                 e.stopPropagation();
@@ -1460,8 +1907,8 @@ export default class FinanceWidget extends BaseWidget {
 
         const diagBtn = box.querySelector(`#fin-diag-${id}`);
         if (diagBtn) {
-            diagBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-            diagBtn.addEventListener('click', (e) => {
+            diagBtn.addEventListener('pointerdown', e => e.stopPropagation());
+            diagBtn.addEventListener('click', e => {
                 e.stopPropagation();
                 this.openDiagnosticsModal();
             });
@@ -1469,98 +1916,99 @@ export default class FinanceWidget extends BaseWidget {
 
         const refreshBtn = box.querySelector(`#fin-refresh-${id}`);
         if (refreshBtn) {
-            refreshBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-            refreshBtn.addEventListener('click', async (e) => {
+            refreshBtn.addEventListener('pointerdown', e => e.stopPropagation());
+            refreshBtn.addEventListener('click', async e => {
                 e.stopPropagation();
                 if (!navigator.onLine) {
-                    if (window.showToast) window.showToast('You are currently offline');
+                    if (window.showToast) window.showToast('Offline — showing cached data');
                     return;
                 }
                 refreshBtn.classList.add('spinning');
-                await this.fetchLiveRates();
+                await this.fetchLiveRates(box);
                 this.config.lastUpdate = Date.now();
                 refreshBtn.classList.remove('spinning');
-                this.updateConfig({ lastUpdate: this.config.lastUpdate }, true);
-                if (navigator.vibrate) navigator.vibrate(30);
+                this.patchLiveDom(box);
+                if (navigator.vibrate) try { navigator.vibrate(25); } catch {}
             });
         }
 
-        // Interactive crosshair scrub on single-asset widget chart
+        // Scrollable + Hover-Inspectable Inline Chart Canvas
         const chartWrap = box.querySelector(`#fin-chart-wrap-${id}`);
-        const heroPrice = box.querySelector(`#fin-hero-price-${id}`);
-        const tooltip = box.querySelector(`#fin-tooltip-${id}`);
-        const xhair = box.querySelector(`#fin-xhair-${id}`);
-        const xdot = box.querySelector(`#fin-xdot-${id}`);
+        const canvas = box.querySelector(`#fin-inline-canvas-${id}`);
+        if (chartWrap && canvas) {
+            const aid = (Array.isArray(this.config.assets) && this.config.assets[0]) || this.config.primaryAsset || 'BTC';
+            const primaryAsset = this.getAsset(aid);
 
-        if (chartWrap && heroPrice) {
-            const trackedIds = Array.isArray(this.config.assets) && this.config.assets.length > 0
-                ? this.config.assets
-                : [this.config.primaryAsset || 'BTC'];
-            const primaryAsset = this.getAsset(trackedIds[0] || 'BTC');
-            const chartStyle = this.config.chartStyle || 'candles';
-            const slice = this.getOhlcSeries(primaryAsset, '1H').slice(-28);
-            let minVal = Infinity, maxVal = -Infinity;
-            slice.forEach(b => {
-                if (b[3] < minVal) minVal = b[3];
-                if (b[2] > maxVal) maxVal = b[2];
-            });
-            const rng = (maxVal - minVal) || 1;
+            requestAnimationFrame(() => this.drawInlineCanvas(box, primaryAsset));
+
             let didDrag = false;
+            let dragStartX = 0;
+            let dragStartOffset = 0;
 
-            const updateScrub = (clientX) => {
-                const rect = chartWrap.getBoundingClientRect();
-                const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
-                const idx = Math.min(slice.length - 1, Math.round(ratio * (slice.length - 1)));
-                const b = slice[idx];
-                if (!b) return;
-                const d = new Date(b[0]);
-                const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-                heroPrice.textContent = this.formatPrice(b[4], primaryAsset);
-                if (xhair) {
-                    xhair.style.display = 'block';
-                    xhair.style.left = `${((idx + 0.5) / slice.length) * 100}%`;
-                }
-                if (xdot) {
-                    const yPct = 4 + ((maxVal - b[4]) / rng) * (rect.height - 8);
-                    xdot.style.display = 'block';
-                    xdot.style.left = `${((idx + 0.5) / slice.length) * 100}%`;
-                    xdot.style.top = `${Math.max(4, Math.min(rect.height - 4, yPct))}px`;
-                }
-                if (tooltip) {
-                    tooltip.textContent = `${timeStr} • O:${this.formatPrice(b[1], primaryAsset, true)} H:${this.formatPrice(b[2], primaryAsset, true)} L:${this.formatPrice(b[3], primaryAsset, true)}`;
-                    tooltip.style.opacity = '1';
-                }
-            };
-
-            const resetScrub = () => {
-                heroPrice.textContent = this.formatPrice(primaryAsset.price, primaryAsset);
-                if (xhair) xhair.style.display = 'none';
-                if (xdot) xdot.style.display = 'none';
-                if (tooltip) {
-                    tooltip.textContent = chartStyle === 'candles' ? '1H Candles • Tap for TV' : '24h Trend • Tap for TV';
-                    tooltip.style.opacity = '';
-                }
-            };
-
-            chartWrap.addEventListener('pointerdown', (e) => {
-                if (document.body.classList.contains('edit-mode')) return;
+            chartWrap.addEventListener('pointerdown', e => {
+                if (document.body.classList.contains('edit-mode') || e.target.closest(`#fin-jump-live-${id}`)) return;
+                e.stopPropagation();
                 didDrag = false;
-                const startX = e.clientX;
+                dragStartX = e.clientX;
+                dragStartOffset = this.inlineScrollOffset;
+                chartWrap.classList.add('is-panning');
+
                 const onMove = (ev) => {
-                    if (Math.abs(ev.clientX - startX) > 4) didDrag = true;
-                    updateScrub(ev.clientX);
+                    const dx = ev.clientX - dragStartX;
+                    if (Math.abs(dx) > 5) didDrag = true;
+                    if (didDrag) {
+                        const rect = canvas.getBoundingClientRect();
+                        const pxPerBar = Math.max(4, (rect.width - 52) / this.inlineVisibleBars);
+                        const deltaBars = Math.round(dx / pxPerBar);
+                        this.inlineScrollOffset = dragStartOffset + deltaBars;
+                        this.inlineHoverIdx = -1;
+                        this.drawInlineCanvas(box, primaryAsset);
+                    }
                 };
                 const onUp = () => {
+                    chartWrap.classList.remove('is-panning');
                     window.removeEventListener('pointermove', onMove);
                     window.removeEventListener('pointerup', onUp);
                 };
                 window.addEventListener('pointermove', onMove);
                 window.addEventListener('pointerup', onUp);
             });
-            chartWrap.addEventListener('pointermove', (e) => updateScrub(e.clientX));
-            chartWrap.addEventListener('pointerleave', resetScrub);
-            chartWrap.addEventListener('click', (e) => {
-                if (document.body.classList.contains('edit-mode') || didDrag) return;
+
+            chartWrap.addEventListener('pointermove', e => {
+                if (chartWrap.classList.contains('is-panning')) return;
+                const rect = canvas.getBoundingClientRect();
+                const rightAxisW = Math.min(62, Math.max(46, Math.round(rect.width * 0.16)));
+                const plotW = Math.max(20, rect.width - rightAxisW);
+                const x = Math.max(0, Math.min(plotW - 1, e.clientX - rect.left));
+                const idx = Math.floor((x / plotW) * this.inlineVisibleBars);
+                if (idx !== this.inlineHoverIdx) {
+                    this.inlineHoverIdx = idx;
+                    this.drawInlineCanvas(box, primaryAsset);
+                }
+            });
+
+            chartWrap.addEventListener('pointerleave', () => {
+                this.inlineHoverIdx = -1;
+                this.drawInlineCanvas(box, primaryAsset);
+            });
+
+            chartWrap.addEventListener('wheel', e => {
+                if (document.body.classList.contains('edit-mode')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                    this.inlineScrollOffset -= Math.sign(e.deltaX) * 3;
+                } else if (e.ctrlKey || e.metaKey) {
+                    this.inlineVisibleBars = Math.max(16, Math.min(120, this.inlineVisibleBars + Math.sign(e.deltaY) * 6));
+                } else {
+                    // Standard mouse wheel scrolls backward/forward in history
+                    this.inlineScrollOffset += Math.sign(e.deltaY) * 4;
+                }
+                this.drawInlineCanvas(box, primaryAsset);
+            }, { passive: false });
+
+            chartWrap.addEventListener('click', e => {
+                if (document.body.classList.contains('edit-mode') || didDrag || e.target.closest(`#fin-jump-live-${id}`)) return;
                 e.stopPropagation();
                 this.openTradingViewModal(primaryAsset.id);
             });
@@ -1576,12 +2024,14 @@ export default class FinanceWidget extends BaseWidget {
             : [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'];
 
         let activeAssetId = initialAssetId || getTrackedIds()[0] || 'BTC';
-        let activeTfKey = '1H';
+        let activeTfKey = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
         let chartEngine = (this.getTvSymbol(this.getAsset(activeAssetId)) && navigator.onLine) ? 'tv' : 'ohlc';
         let activeWs = null;
         let pollTimer = null;
         let activeBars = [];
         let hoverIndex = -1;
+        let modalVisibleCount = 60;
+        let modalScrollOffset = 0;
         let searchDebounce = null;
 
         const isLight = document.body.classList.contains('light-mode');
@@ -1609,15 +2059,13 @@ export default class FinanceWidget extends BaseWidget {
             if (!bars || bars.length === 0) return [];
             const k = 2 / (period + 1);
             const res = [bars[0][4]];
-            for (let i = 1; i < bars.length; i++) {
-                res.push(bars[i][4] * k + res[i - 1] * (1 - k));
-            }
+            for (let i = 1; i < bars.length; i++) res.push(bars[i][4] * k + res[i - 1] * (1 - k));
             return res;
         };
 
         const formatAxisTime = (tsMs, tfKey) => {
             const d = new Date(tsMs);
-            if (tfKey === '1D' || tfKey === '1W') {
+            if (tfKey === '1M' || tfKey === '3M' || tfKey === '1Y' || tfKey === '1D' && activeBars.length > 80) {
                 return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             }
             return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -1626,13 +2074,14 @@ export default class FinanceWidget extends BaseWidget {
         const formatFullTime = (tsMs, tfKey) => {
             const d = new Date(tsMs);
             const datePart = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
-            if (tfKey === '1D' || tfKey === '1W') return datePart;
+            if (tfKey === '3M' || tfKey === '1Y') return datePart;
             return `${datePart} ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
         };
 
         const drawProCanvas = () => {
             const canvas = modal.querySelector('#fin-pro-canvas');
             const readout = modal.querySelector('#fin-pro-hud');
+            const jumpBtn = modal.querySelector('#fin-pro-jump-live');
             if (!canvas) return;
             const rect = canvas.getBoundingClientRect();
             if (rect.width < 20 || rect.height < 20) return;
@@ -1648,8 +2097,12 @@ export default class FinanceWidget extends BaseWidget {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, w, h);
 
-            const bars = activeBars;
-            if (!bars || bars.length === 0) return;
+            if (!activeBars || activeBars.length === 0) return;
+
+            const { slice, startIdx, clampedOffset } = computeVisibleSlice(activeBars, modalVisibleCount, modalScrollOffset);
+            modalScrollOffset = clampedOffset;
+            if (jumpBtn) jumpBtn.style.display = clampedOffset > 0 ? 'inline-flex' : 'none';
+            if (!slice.length) return;
 
             const asset = this.getAsset(activeAssetId);
             const rightAxisW = Math.min(82, Math.max(58, Math.round(w * 0.14)));
@@ -1661,27 +2114,18 @@ export default class FinanceWidget extends BaseWidget {
             const volAreaTop = priceAreaTop + priceAreaH + 6;
             const volAreaH = Math.max(12, plotH - volAreaTop - 4);
 
-            let minP = Infinity, maxP = -Infinity, maxV = 0;
-            bars.forEach(b => {
-                if (b[3] < minP) minP = b[3];
-                if (b[2] > maxP) maxP = b[2];
-                if ((b[5] || 0) > maxV) maxV = b[5] || 0;
-            });
-            const pad = (maxP - minP) * 0.08 || maxP * 0.01 || 1;
-            minP = Math.max(0, minP - pad);
-            maxP = maxP + pad;
-            const pRange = (maxP - minP) || 1;
+            const { minP, maxP, range: pRange } = computeYBounds(slice, 0.06);
+            let maxV = 0;
+            slice.forEach(b => { if ((b[5] || 0) > maxV) maxV = b[5] || 0; });
             const toY = (val) => priceAreaTop + ((maxP - val) / pRange) * priceAreaH;
-            const slotW = plotW / bars.length;
-            const bodyW = Math.max(2, Math.min(11, slotW * 0.64));
+            const slotW = plotW / slice.length;
+            const bodyW = Math.max(2, Math.min(12, slotW * 0.65));
 
-            // Horizontal Gridlines & Right Y-Axis Price Labels
             ctx.font = '600 10px system-ui, sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
-            const gridRows = 4;
-            for (let g = 0; g <= gridRows; g++) {
-                const ratio = g / gridRows;
+            for (let g = 0; g <= 4; g++) {
+                const ratio = g / 4;
                 const y = Math.round(priceAreaTop + ratio * priceAreaH) + 0.5;
                 const priceVal = maxP - ratio * pRange;
                 ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
@@ -1695,25 +2139,22 @@ export default class FinanceWidget extends BaseWidget {
                 ctx.fillText(this.formatPrice(priceVal, asset, true), plotW + 6, y);
             }
 
-            // Bottom X-Axis Timestamps
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            const labelEvery = Math.max(4, Math.floor(bars.length / 5));
-            for (let i = 0; i < bars.length; i += labelEvery) {
+            const labelEvery = Math.max(4, Math.floor(slice.length / 5));
+            for (let i = 0; i < slice.length; i += labelEvery) {
                 const x = (i + 0.5) * slotW;
                 ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.04)';
                 ctx.beginPath();
                 ctx.moveTo(Math.round(x) + 0.5, 0);
                 ctx.lineTo(Math.round(x) + 0.5, plotH);
                 ctx.stroke();
-
                 ctx.fillStyle = textMuted;
-                ctx.fillText(formatAxisTime(bars[i][0], activeTfKey), x, plotH + 5);
+                ctx.fillText(formatAxisTime(slice[i][0], activeTfKey), x, plotH + 5);
             }
 
-            // Volume Bars
             if (maxV > 0) {
-                bars.forEach((b, i) => {
+                slice.forEach((b, i) => {
                     const up = b[4] >= b[1];
                     const vh = Math.max(1, ((b[5] || 0) / maxV) * volAreaH);
                     const vx = i * slotW + (slotW - bodyW) / 2;
@@ -1722,13 +2163,13 @@ export default class FinanceWidget extends BaseWidget {
                 });
             }
 
-            // EMA-9 Line
-            const ema = computeEma(bars, 9);
-            if (ema.length > 1) {
-                ctx.strokeStyle = 'rgba(245, 158, 11, 0.78)';
+            const fullEma = computeEma(activeBars, 9);
+            const emaSlice = fullEma.slice(startIdx, startIdx + slice.length);
+            if (emaSlice.length > 1) {
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
                 ctx.lineWidth = 1.4;
                 ctx.beginPath();
-                ema.forEach((ev, i) => {
+                emaSlice.forEach((ev, i) => {
                     const x = (i + 0.5) * slotW;
                     const y = toY(ev);
                     if (i === 0) ctx.moveTo(x, y);
@@ -1737,63 +2178,53 @@ export default class FinanceWidget extends BaseWidget {
                 ctx.stroke();
             }
 
-            // Candlesticks
-            bars.forEach((b, i) => {
+            slice.forEach((b, i) => {
                 const [, o, hi, lo, c] = b;
                 const up = c >= o;
                 const col = up ? '#10b981' : '#ef4444';
                 const cx = Math.round((i + 0.5) * slotW) + 0.5;
-                const yH = toY(hi);
-                const yL = toY(lo);
-                const yO = toY(o);
-                const yC = toY(c);
-
                 ctx.strokeStyle = col;
                 ctx.lineWidth = 1.2;
                 ctx.beginPath();
-                ctx.moveTo(cx, yH);
-                ctx.lineTo(cx, yL);
+                ctx.moveTo(cx, toY(hi));
+                ctx.lineTo(cx, toY(lo));
                 ctx.stroke();
-
-                const rectTop = Math.min(yO, yC);
-                const rectH = Math.max(1.5, Math.abs(yO - yC));
                 ctx.fillStyle = col;
-                ctx.fillRect(cx - bodyW / 2, rectTop, bodyW, rectH);
+                const yO = toY(o);
+                const yC = toY(c);
+                ctx.fillRect(cx - bodyW / 2, Math.min(yO, yC), bodyW, Math.max(1.5, Math.abs(yO - yC)));
             });
 
-            // Current Live Price Dashed Guide + Tag
-            const lastBar = bars[bars.length - 1];
-            const lastY = Math.round(toY(lastBar[4])) + 0.5;
-            const liveCol = lastBar[4] >= lastBar[1] ? '#10b981' : '#ef4444';
-            ctx.save();
-            ctx.setLineDash([4, 4]);
-            ctx.strokeStyle = liveCol;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(0, lastY);
-            ctx.lineTo(plotW, lastY);
-            ctx.stroke();
-            ctx.restore();
+            const liveBar = activeBars[activeBars.length - 1];
+            const lastY = Math.round(toY(liveBar[4])) + 0.5;
+            if (lastY >= priceAreaTop && lastY <= priceAreaTop + priceAreaH) {
+                const liveCol = liveBar[4] >= liveBar[1] ? '#10b981' : '#ef4444';
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = liveCol;
+                ctx.beginPath();
+                ctx.moveTo(0, lastY);
+                ctx.lineTo(plotW, lastY);
+                ctx.stroke();
+                ctx.restore();
 
-            ctx.fillStyle = liveCol;
-            ctx.fillRect(plotW + 2, lastY - 9, rightAxisW - 4, 18);
-            ctx.fillStyle = '#ffffff';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.font = '700 9.5px system-ui, sans-serif';
-            ctx.fillText(this.formatPrice(lastBar[4], asset, true), plotW + 5, lastY);
+                ctx.fillStyle = liveCol;
+                ctx.fillRect(plotW + 2, lastY - 9, rightAxisW - 4, 18);
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.font = '700 9.5px system-ui, sans-serif';
+                ctx.fillText(this.formatPrice(liveBar[4], asset, true), plotW + 5, lastY);
+            }
 
-            // Interactive Hover Crosshair
-            const activeIdx = (hoverIndex >= 0 && hoverIndex < bars.length) ? hoverIndex : bars.length - 1;
-            const targetBar = bars[activeIdx];
-            if (hoverIndex >= 0 && hoverIndex < bars.length) {
+            const activeIdx = (hoverIndex >= 0 && hoverIndex < slice.length) ? hoverIndex : slice.length - 1;
+            const targetBar = slice[activeIdx];
+            if (hoverIndex >= 0 && hoverIndex < slice.length) {
                 const hx = Math.round((hoverIndex + 0.5) * slotW) + 0.5;
                 const hy = Math.round(toY(targetBar[4])) + 0.5;
-
                 ctx.save();
                 ctx.setLineDash([3, 3]);
                 ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.45)' : 'rgba(255,255,255,0.45)';
-                ctx.lineWidth = 1;
                 ctx.beginPath();
                 ctx.moveTo(hx, 0);
                 ctx.lineTo(hx, plotH);
@@ -1802,19 +2233,17 @@ export default class FinanceWidget extends BaseWidget {
                 ctx.stroke();
                 ctx.restore();
 
-                // Hovered Price Tag
                 ctx.fillStyle = '#3b82f6';
                 ctx.fillRect(plotW + 2, hy - 9, rightAxisW - 4, 18);
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = '#fff';
                 ctx.fillText(this.formatPrice(targetBar[4], asset, true), plotW + 5, hy);
 
-                // Hovered Time Tag
                 const timeText = formatAxisTime(targetBar[0], activeTfKey);
                 const pillW = Math.max(46, timeText.length * 6.5 + 10);
                 const pillX = Math.max(2, Math.min(plotW - pillW - 2, hx - pillW / 2));
                 ctx.fillStyle = '#3b82f6';
                 ctx.fillRect(pillX, plotH + 2, pillW, 18);
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = '#fff';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(timeText, pillX + pillW / 2, plotH + 11);
@@ -1825,7 +2254,7 @@ export default class FinanceWidget extends BaseWidget {
                 const pctCol = pctBar >= 0 ? '#10b981' : '#ef4444';
                 const volStr = targetBar[5] > 0 ? ` • V: ${targetBar[5] >= 1000 ? (targetBar[5] / 1000).toFixed(1) + 'k' : targetBar[5].toFixed(1)}` : '';
                 readout.innerHTML = `
-                    <span><strong style="color:${textMain};">${formatFullTime(targetBar[0], activeTfKey)}</strong></span>
+                    <span><strong style="color:${textMain};">${formatFullTime(targetBar[0], activeTfKey)}</strong>${clampedOffset > 0 ? ` <em style="color:#60a5fa;">(-${clampedOffset} bars)</em>` : ''}</span>
                     <span>O:<strong style="color:${textMain}">${this.formatPrice(targetBar[1], asset)}</strong> H:<strong style="color:#10b981">${this.formatPrice(targetBar[2], asset)}</strong> L:<strong style="color:#ef4444">${this.formatPrice(targetBar[3], asset)}</strong> C:<strong style="color:${textMain}">${this.formatPrice(targetBar[4], asset)}</strong> (<strong style="color:${pctCol}">${pctBar >= 0 ? '+' : ''}${pctBar.toFixed(2)}%</strong>)${volStr}</span>
                 `;
             }
@@ -1846,11 +2275,13 @@ export default class FinanceWidget extends BaseWidget {
         const startRealtimeFeed = async () => {
             stopRealtime();
             const asset = this.getAsset(activeAssetId);
-            const tf = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1H'];
+            const tf = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1D'];
             const statusTag = modal.querySelector('#fin-tv-feed-status');
+            modalVisibleCount = tf.defaultVisible || 60;
+            modalScrollOffset = 0;
 
             if (chartEngine === 'ohlc') {
-                if (statusTag) statusTag.textContent = `Loading ${activeTfKey} candles...`;
+                if (statusTag) statusTag.textContent = `Loading ${activeTfKey} history (${tf.limit} bars)...`;
                 activeBars = await this.fetchKlinesForTimeframe(activeAssetId, activeTfKey);
                 syncLiveHeaderPrice();
                 drawProCanvas();
@@ -1860,7 +2291,7 @@ export default class FinanceWidget extends BaseWidget {
                     try {
                         activeWs = new WebSocket(`wss://stream.binance.com:9443/ws/${bnPair.toLowerCase()}@kline_${tf.bn}`);
                         activeWs.onopen = () => {
-                            if (statusTag) statusTag.textContent = `LIVE • Binance ${tf.label} Stream`;
+                            if (statusTag) statusTag.textContent = `LIVE • Binance ${tf.label} Stream (Drag chart to scroll history)`;
                         };
                         activeWs.onmessage = (ev) => {
                             try {
@@ -1881,21 +2312,21 @@ export default class FinanceWidget extends BaseWidget {
                             } catch (_) {}
                         };
                         activeWs.onerror = () => {
-                            if (statusTag) statusTag.textContent = `REST • ${tf.label} Candles`;
+                            if (statusTag) statusTag.textContent = `REST • ${tf.label} Candles (15s auto-sync)`;
                         };
                     } catch (_) {}
                 } else if (statusTag) {
-                    statusTag.textContent = navigator.onLine ? `${asset.name} • ${tf.label}` : `Offline Cached • ${tf.label}`;
+                    statusTag.textContent = navigator.onLine ? `${asset.name} • ${tf.label} (Drag to scroll)` : `Offline Cached • ${tf.label}`;
                 }
 
-                // Fallback periodic refresh every 15s while modal stays open
                 pollTimer = setInterval(async () => {
                     if (!document.getElementById('fin-tv-modal')) { stopRealtime(); return; }
                     if (activeWs && activeWs.readyState === 1) return;
+                    if (!navigator.onLine) return;
                     activeBars = await this.fetchKlinesForTimeframe(activeAssetId, activeTfKey);
                     syncLiveHeaderPrice();
                     drawProCanvas();
-                }, 15000);
+                }, LIVE_REFRESH_INTERVAL_MS);
             } else {
                 if (statusTag) statusTag.textContent = `TradingView Real-Time • ${this.getTvSymbol(asset)} (${tf.label})`;
             }
@@ -1908,7 +2339,7 @@ export default class FinanceWidget extends BaseWidget {
             if (chartEngine === 'tv' && !canUseTv) chartEngine = 'ohlc';
             const useTv = chartEngine === 'tv';
             const isUp = (asset.change || 0) >= 0;
-            const tfObj = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1H'];
+            const tfObj = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1D'];
             const trackedIds = getTrackedIds();
             const isTracked = trackedIds.includes(activeAssetId);
             const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'TON', 'BNB', 'XRP', 'GOLD']));
@@ -1923,18 +2354,17 @@ export default class FinanceWidget extends BaseWidget {
                 </button>`;
             }).join('');
 
-            const tfPillsHtml = Object.keys(CHART_TIMEFRAMES).map(k => {
+            const tfPillsHtml = MODAL_RANGES.map(k => {
                 const active = k === activeTfKey;
                 return `<button type="button" class="fin-tv-tf" data-tf="${k}" style="padding:4px 9px; border-radius:7px; border:1px solid ${active ? '#3b82f6' : 'transparent'}; background:${active ? 'rgba(59,130,246,0.22)' : 'transparent'}; color:${active ? '#60a5fa' : textMuted}; font-size:11px; font-weight:700; cursor:pointer;">${k}</button>`;
             }).join('');
 
             const tvUrl = useTv
-                ? `https://s3.tradingview.com/widgetembed/?frameElementId=tv_chart_${activeAssetId}_${activeTfKey}&symbol=${encodeURIComponent(tvSym)}&interval=${encodeURIComponent(tfObj.tv)}&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${isLight ? 'f1f3f6' : '131722'}&studies=MASimple%40tv-basicstudies&theme=${isLight ? 'light' : 'dark'}&style=1&timezone=Etc%2FUTC&withdateranges=1&locale=en`
+                ? `https://s3.tradingview.com/widgetembed/?frameElementId=tv_chart_${activeAssetId}_${activeTfKey}&symbol=${encodeURIComponent(tvSym)}&interval=${encodeURIComponent(tfObj.tv)}&range=${encodeURIComponent(tfObj.tvRange)}&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=${isLight ? 'f1f3f6' : '131722'}&studies=MASimple%40tv-basicstudies&theme=${isLight ? 'light' : 'dark'}&style=1&timezone=Etc%2FUTC&withdateranges=1&locale=en`
                 : '';
 
             modal.innerHTML = `
-                <div style="width:100%; max-width:860px; height:min(90dvh, 620px); background:${cardBg}; border:1px solid ${cardBorder}; border-radius:20px; padding:14px; box-shadow:0 24px 60px rgba(0,0,0,0.65); color:${textMain}; display:flex; flex-direction:column; gap:9px; box-sizing:border-box; overflow:hidden;">
-                    <!-- Top Header -->
+                <div style="width:100%; max-width:880px; height:min(90dvh, 640px); background:${cardBg}; border:1px solid ${cardBorder}; border-radius:20px; padding:14px; box-shadow:0 24px 60px rgba(0,0,0,0.65); color:${textMain}; display:flex; flex-direction:column; gap:9px; box-sizing:border-box; overflow:hidden;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; flex-wrap:wrap;">
                         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
                             <span class="fin-asset-icon">${asset.icon}</span>
@@ -1944,27 +2374,19 @@ export default class FinanceWidget extends BaseWidget {
                                     <span id="fin-tv-live-price" style="font-size:13px; font-weight:800; font-variant-numeric:tabular-nums;">${this.formatPrice(asset.price, asset)}</span>
                                     <span id="fin-tv-live-chg" class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%</span>
                                 </div>
-                                <span id="fin-tv-feed-status" style="font-size:10px; color:${textMuted};">${useTv ? `TradingView Real-Time • ${tvSym} (${activeTfKey})` : `Pro OHLC Terminal • ${activeTfKey}`}</span>
+                                <span id="fin-tv-feed-status" style="font-size:10px; color:${textMuted};">${useTv ? `TradingView Real-Time • ${tvSym} (${activeTfKey})` : `Pro Scrollable OHLC • ${activeTfKey}`}</span>
                             </div>
                         </div>
 
                         <div style="display:flex; align-items:center; gap:6px; flex-shrink:0; flex-wrap:wrap;">
-                            ${!isTracked ? `
-                                <button type="button" id="fin-tv-pin-btn" style="padding:5px 10px; border-radius:9px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.16); color:#34d399; font-size:11px; font-weight:700; cursor:pointer;">+ Track in Widget</button>
-                            ` : ''}
-                            ${asset.id !== 'USDIRR' ? `
-                                <button type="button" id="fin-tv-cur-btn" style="padding:5px 9px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.06); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">${isIRT ? 'TMN' : 'USD'}</button>
-                            ` : ''}
-                            ${canUseTv ? `
-                                <button type="button" id="fin-tv-mode-btn" style="padding:5px 10px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(59,130,246,0.16); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer;">
-                                    ${useTv ? 'Pro OHLC (Live)' : 'TradingView'}
-                                </button>
-                            ` : ''}
+                            ${!useTv ? `<button type="button" id="fin-pro-jump-live" style="display:none; padding:5px 10px; border-radius:9px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.22); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer;">Live &rsaquo;|</button>` : ''}
+                            ${!isTracked ? `<button type="button" id="fin-tv-pin-btn" style="padding:5px 10px; border-radius:9px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.16); color:#34d399; font-size:11px; font-weight:700; cursor:pointer;">+ Track in Widget</button>` : ''}
+                            ${asset.id !== 'USDIRR' ? `<button type="button" id="fin-tv-cur-btn" style="padding:5px 9px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.06); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer;">${isIRT ? 'TMN' : 'USD'}</button>` : ''}
+                            ${canUseTv ? `<button type="button" id="fin-tv-mode-btn" style="padding:5px 10px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(59,130,246,0.16); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer;">${useTv ? 'Scrollable OHLC' : 'TradingView'}</button>` : ''}
                             <button type="button" id="fin-tv-close" style="width:30px; height:30px; border-radius:50%; border:none; background:rgba(255,255,255,0.08); color:${textMuted}; font-size:17px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
                         </div>
                     </div>
 
-                    <!-- Search Any Coin + Quick Pills + Timeframes -->
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; flex-shrink:0; position:relative;">
                         <div style="position:relative; min-width:190px; flex:1; max-width:260px;">
                             <input type="text" id="fin-tv-search" placeholder="Search any coin (DOGE, XRP, SUI...)" autocomplete="off" style="width:100%; box-sizing:border-box; padding:6px 10px; border-radius:10px; border:1px solid ${cardBorder}; background:${isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)'}; color:${textMain}; font-size:12px; outline:none;">
@@ -1980,7 +2402,6 @@ export default class FinanceWidget extends BaseWidget {
                         ${assetPillsHtml}
                     </div>
 
-                    <!-- Chart Stage -->
                     <div id="fin-tv-stage" style="flex:1; min-height:0; border-radius:14px; overflow:hidden; border:1px solid ${cardBorder}; background:${isLight ? '#ffffff' : '#0b0f17'}; position:relative; display:flex; flex-direction:column;">
                         ${useTv ? `
                             <iframe id="fin-tv-iframe" src="${tvUrl}" style="width:100%; height:100%; border:none; display:block;" allowtransparency="true" loading="eager"></iframe>
@@ -1990,7 +2411,7 @@ export default class FinanceWidget extends BaseWidget {
                                     <span>Loading ${activeTfKey} real-time OHLCV...</span>
                                 </div>
                                 <div style="flex:1; min-height:0; position:relative; width:100%;">
-                                    <canvas id="fin-pro-canvas" style="width:100%; height:100%; display:block; cursor:crosshair; touch-action:none;"></canvas>
+                                    <canvas id="fin-pro-canvas" style="width:100%; height:100%; display:block; cursor:grab; touch-action:none;"></canvas>
                                 </div>
                             </div>
                         `}
@@ -1999,6 +2420,14 @@ export default class FinanceWidget extends BaseWidget {
             `;
 
             modal.querySelector('#fin-tv-close').addEventListener('click', closeTvModal);
+
+            const jumpLive = modal.querySelector('#fin-pro-jump-live');
+            if (jumpLive) {
+                jumpLive.addEventListener('click', () => {
+                    modalScrollOffset = 0;
+                    drawProCanvas();
+                });
+            }
 
             const curToggle = modal.querySelector('#fin-tv-cur-btn');
             if (curToggle) {
@@ -2037,6 +2466,7 @@ export default class FinanceWidget extends BaseWidget {
                 b.addEventListener('click', () => {
                     activeAssetId = b.getAttribute('data-aid');
                     hoverIndex = -1;
+                    modalScrollOffset = 0;
                     if (!this.getTvSymbol(this.getAsset(activeAssetId))) chartEngine = 'ohlc';
                     renderModal();
                 });
@@ -2046,21 +2476,18 @@ export default class FinanceWidget extends BaseWidget {
                 b.addEventListener('click', () => {
                     activeTfKey = b.getAttribute('data-tf');
                     hoverIndex = -1;
+                    modalScrollOffset = 0;
                     renderModal();
                 });
             });
 
-            // Live Crypto Search wiring
             const searchIn = modal.querySelector('#fin-tv-search');
             const searchDrop = modal.querySelector('#fin-tv-search-drop');
             if (searchIn && searchDrop) {
                 searchIn.addEventListener('input', () => {
                     clearTimeout(searchDebounce);
                     const q = searchIn.value.trim();
-                    if (!q) {
-                        searchDrop.style.display = 'none';
-                        return;
-                    }
+                    if (!q) { searchDrop.style.display = 'none'; return; }
                     searchDebounce = setTimeout(async () => {
                         const hits = await searchCryptoMarkets(q);
                         if (!hits.length) {
@@ -2098,6 +2525,7 @@ export default class FinanceWidget extends BaseWidget {
                                     this.assets = this.loadCachedAssets();
                                     activeAssetId = chosen.id;
                                     hoverIndex = -1;
+                                    modalScrollOffset = 0;
                                     searchDrop.style.display = 'none';
                                     searchIn.value = '';
                                     renderModal();
@@ -2106,34 +2534,75 @@ export default class FinanceWidget extends BaseWidget {
                         });
                     }, 180);
                 });
-                modal.addEventListener('click', (ev) => {
+                modal.addEventListener('click', ev => {
                     if (!searchIn.contains(ev.target) && !searchDrop.contains(ev.target)) {
                         searchDrop.style.display = 'none';
                     }
                 });
             }
 
-            // Crosshair pointer tracking on Pro Canvas
+            // Full Drag-to-Scroll History + Wheel Zoom/Pan + Crosshair on Pro Canvas
             const canvas = modal.querySelector('#fin-pro-canvas');
             if (canvas) {
-                const handleCanvasPtr = (clientX) => {
+                let isDragging = false;
+                let dragStartX = 0;
+                let dragStartOffset = 0;
+
+                canvas.addEventListener('pointerdown', ev => {
+                    isDragging = true;
+                    dragStartX = ev.clientX;
+                    dragStartOffset = modalScrollOffset;
+                    canvas.style.cursor = 'grabbing';
+                    canvas.setPointerCapture?.(ev.pointerId);
+                });
+
+                canvas.addEventListener('pointermove', ev => {
                     if (!activeBars.length) return;
                     const rect = canvas.getBoundingClientRect();
                     const rightAxisW = Math.min(82, Math.max(58, Math.round(rect.width * 0.14)));
                     const plotW = Math.max(20, rect.width - rightAxisW);
-                    const x = Math.max(0, Math.min(plotW - 1, clientX - rect.left));
-                    const idx = Math.min(activeBars.length - 1, Math.floor((x / plotW) * activeBars.length));
+
+                    if (isDragging) {
+                        const pxPerBar = Math.max(4, plotW / modalVisibleCount);
+                        const deltaBars = Math.round((ev.clientX - dragStartX) / pxPerBar);
+                        modalScrollOffset = dragStartOffset + deltaBars;
+                        hoverIndex = -1;
+                        drawProCanvas();
+                        return;
+                    }
+
+                    const x = Math.max(0, Math.min(plotW - 1, ev.clientX - rect.left));
+                    const idx = Math.min(modalVisibleCount - 1, Math.floor((x / plotW) * modalVisibleCount));
                     if (idx !== hoverIndex) {
                         hoverIndex = idx;
                         drawProCanvas();
                     }
+                });
+
+                const endDrag = () => {
+                    isDragging = false;
+                    canvas.style.cursor = 'grab';
                 };
-                canvas.addEventListener('pointermove', (ev) => handleCanvasPtr(ev.clientX));
-                canvas.addEventListener('pointerdown', (ev) => handleCanvasPtr(ev.clientX));
+                canvas.addEventListener('pointerup', endDrag);
+                canvas.addEventListener('pointercancel', endDrag);
                 canvas.addEventListener('pointerleave', () => {
+                    endDrag();
                     hoverIndex = -1;
                     drawProCanvas();
                 });
+
+                canvas.addEventListener('wheel', ev => {
+                    ev.preventDefault();
+                    if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {
+                        modalScrollOffset -= Math.sign(ev.deltaX) * 4;
+                    } else if (ev.shiftKey || Math.abs(ev.deltaY) < 40) {
+                        modalScrollOffset += Math.sign(ev.deltaY) * 5;
+                    } else {
+                        // Zoom candle density smoothly
+                        modalVisibleCount = Math.max(18, Math.min(activeBars.length, modalVisibleCount + Math.sign(ev.deltaY) * 8));
+                    }
+                    drawProCanvas();
+                }, { passive: false });
             }
 
             startRealtimeFeed();
@@ -2144,8 +2613,12 @@ export default class FinanceWidget extends BaseWidget {
             document.removeEventListener('keydown', onKey);
             modal.remove();
         };
-        const onKey = (e) => { if (e.key === 'Escape') closeTvModal(); };
-        modal.addEventListener('click', (e) => { if (e.target === modal) closeTvModal(); });
+        const onKey = (e) => {
+            if (e.key === 'Escape') closeTvModal();
+            if (e.key === 'ArrowLeft') { modalScrollOffset += 8; drawProCanvas(); }
+            if (e.key === 'ArrowRight') { modalScrollOffset = Math.max(0, modalScrollOffset - 8); drawProCanvas(); }
+        };
+        modal.addEventListener('click', e => { if (e.target === modal) closeTvModal(); });
         document.addEventListener('keydown', onKey);
         document.body.appendChild(modal);
         renderModal();
@@ -2155,15 +2628,9 @@ export default class FinanceWidget extends BaseWidget {
         const existing = document.getElementById('fin-diag-modal');
         if (existing) existing.remove();
 
-        const diag = this.diagnostics || {
-            status: 'Live Connected',
-            httpCode: 200,
-            source: 'Parallel CDN + Binance Spot/Klines',
-            latency: 35,
-            timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
-            ok: true
-        };
-
+        const diag = this.diagnostics || {};
+        const st = this.getUiConnectionStatus();
+        const dotColor = st.state === 'live' ? '#10b981' : (st.state === 'syncing' ? '#f59e0b' : '#ef4444');
         const usdRate = this.getUsdToTomanRate();
         const gold18k = this.getAsset('GOLD_18K');
         const coin = this.getAsset('COIN');
@@ -2176,23 +2643,23 @@ export default class FinanceWidget extends BaseWidget {
                 <div class="fin-modal-card" style="width:100%; max-width:400px; background:rgba(20,24,38,0.96); border:1px solid rgba(255,255,255,0.14); border-radius:18px; padding:20px; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
                         <div style="display:flex; align-items:center; gap:8px;">
-                            <span style="width:9px; height:9px; border-radius:50%; background:${diag.ok ? '#10b981' : '#f59e0b'}; box-shadow:0 0 8px ${diag.ok ? '#10b981' : '#f59e0b'};"></span>
+                            <span style="width:9px; height:9px; border-radius:50%; background:${dotColor}; box-shadow:0 0 8px ${dotColor};"></span>
                             <span style="font-size:14px; font-weight:700; letter-spacing:-0.2px;">Live Market Diagnostics</span>
                         </div>
                         <button type="button" class="fin-modal-close" style="background:rgba(255,255,255,0.08); border:none; color:#94a3b8; width:26px; height:26px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; margin-bottom:16px;">
                         <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Feed Health</span>
-                            <span style="font-weight:700; color:${diag.ok ? '#34d399' : '#fbbf24'};">${diag.status} (${diag.httpCode || 200})</span>
+                            <span style="color:#94a3b8;">Connection Status</span>
+                            <span style="font-weight:700; color:${dotColor};">${st.label} (${diag.httpCode || 0})</span>
                         </div>
                         <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
                             <span style="color:#94a3b8;">Primary Source</span>
-                            <span style="font-weight:600; color:#e2e8f0; font-size:11.5px;">${diag.source}</span>
+                            <span style="font-weight:600; color:#e2e8f0; font-size:11.5px;">${diag.source || 'Cached'}</span>
                         </div>
                         <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Roundtrip Latency</span>
-                            <span style="font-weight:700; color:#60a5fa; font-variant-numeric:tabular-nums;">${diag.latency || 28} ms</span>
+                            <span style="color:#94a3b8;">Latency / Auto-Sync</span>
+                            <span style="font-weight:700; color:#60a5fa; font-variant-numeric:tabular-nums;">${diag.latency || 0} ms • Every 15s</span>
                         </div>
                         <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
                             <span style="color:#94a3b8;">Free Market USD/TMN</span>
@@ -2212,13 +2679,11 @@ export default class FinanceWidget extends BaseWidget {
                         </div>
                         <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
                             <span style="color:#94a3b8;">Last Live Sync</span>
-                            <span style="font-weight:600; color:#94a3b8; font-variant-numeric:tabular-nums;">${diag.timestamp}</span>
+                            <span style="font-weight:600; color:#94a3b8; font-variant-numeric:tabular-nums;">${diag.timestamp || '--:--'}</span>
                         </div>
                     </div>
                     <div style="display:flex; gap:8px;">
-                        <button type="button" class="fin-modal-resync" style="flex:1; padding:9px 12px; border-radius:10px; background:#2563eb; color:#fff; font-size:12px; font-weight:700; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
-                            <span>Force Resync Feed</span>
-                        </button>
+                        <button type="button" class="fin-modal-resync" style="flex:1; padding:9px 12px; border-radius:10px; background:#2563eb; color:#fff; font-size:12px; font-weight:700; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">Force Resync Feed</button>
                         <button type="button" class="fin-modal-done" style="padding:9px 16px; border-radius:10px; background:rgba(255,255,255,0.08); color:#f8fafc; font-size:12px; font-weight:600; border:1px solid rgba(255,255,255,0.1); cursor:pointer;">Close</button>
                     </div>
                 </div>
@@ -2237,9 +2702,9 @@ export default class FinanceWidget extends BaseWidget {
         resyncBtn.addEventListener('click', async () => {
             resyncBtn.disabled = true;
             resyncBtn.textContent = 'Syncing...';
-            await this.fetchLiveRates();
+            await this.fetchLiveRates(document.getElementById(`fin-w-${this.config.id}`));
             this.config.lastUpdate = Date.now();
-            this.updateConfig({ lastUpdate: this.config.lastUpdate }, true);
+            this.patchLiveDom(document.getElementById(`fin-w-${this.config.id}`));
             closeModal();
             this.openDiagnosticsModal();
         });
@@ -2248,6 +2713,6 @@ export default class FinanceWidget extends BaseWidget {
     }
 }
 
-if (window.WidgetGlobals) {
+if (typeof window !== 'undefined' && window.WidgetGlobals) {
     window.WidgetGlobals.register(FinanceWidget);
 }
