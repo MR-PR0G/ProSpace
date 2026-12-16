@@ -328,8 +328,8 @@ const WEATHER_STYLES_CSS = `
     /* Pro Detail Modal */
     .wtr-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
-        background: rgba(5, 10, 20, 0.65); backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        background: rgba(5, 10, 20, 0.65); backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
         display: flex; align-items: center; justify-content: center;
         padding: 16px; animation: wtrFadeIn 0.16s ease;
     }
@@ -424,9 +424,59 @@ const WEATHER_STYLES_CSS = `
     }
     .wtr-modal-daily-row {
         display: grid; grid-template-columns: 105px 24px 34px 1fr 62px;
-        align-items: center; gap: 8px; padding: 8px 4px;
+        align-items: center; gap: 8px; padding: 8px 6px; border-radius: 10px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.06);
         font-variant-numeric: tabular-nums; font-size: 12px;
+        cursor: pointer; transition: background 0.14s, border-color 0.14s;
+    }
+    .wtr-modal-daily-row:hover {
+        background: rgba(255, 255, 255, 0.05);
+    }
+    body.light-mode .wtr-modal-daily-row:hover {
+        background: rgba(15, 23, 42, 0.04);
+    }
+    .wtr-modal-daily-row.is-active {
+        background: rgba(56, 189, 248, 0.14);
+        border-color: rgba(56, 189, 248, 0.3);
+    }
+    .wtr-day-nav-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        margin: 12px 18px 0; padding: 5px 6px; border-radius: 13px;
+        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    body.light-mode .wtr-day-nav-bar {
+        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.09);
+    }
+    .wtr-day-nav-btn {
+        width: 30px; height: 28px; border-radius: 9px; border: none;
+        background: rgba(255, 255, 255, 0.08); color: inherit;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 15px; font-weight: 800; cursor: pointer;
+        transition: background 0.15s, opacity 0.15s;
+    }
+    body.light-mode .wtr-day-nav-btn {
+        background: rgba(15, 23, 42, 0.07);
+    }
+    .wtr-day-nav-btn:hover:not(:disabled) {
+        background: rgba(56, 189, 248, 0.25); color: #38bdf8;
+    }
+    .wtr-day-nav-btn:disabled {
+        opacity: 0.32; cursor: default;
+    }
+    .wtr-day-nav-title {
+        font-size: 12px; font-weight: 800; letter-spacing: -0.1px;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .wtr-hour-detail-bar {
+        margin-top: 7px; padding: 6px 10px; border-radius: 10px;
+        background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.22);
+        font-size: 10.5px; font-weight: 600; display: flex; align-items: center;
+        justify-content: space-between; gap: 6px; flex-wrap: wrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .wtr-modal-hour-pill { cursor: pointer; transition: transform 0.12s, background 0.14s; }
+    .wtr-modal-hour-pill.is-selected {
+        background: rgba(56, 189, 248, 0.24); border-color: rgba(56, 189, 248, 0.7);
     }
     body.light-mode .wtr-modal-daily-row {
         border-bottom-color: rgba(15, 23, 42, 0.07);
@@ -520,7 +570,7 @@ export default class WeatherWidget extends BaseWidget {
             maxH: 4,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '2.0.2',
+            version: '2.1.0',
             downloads: '42',
             description: 'Minimal Open-Meteo & Air Quality dashboard adaptive across every 1x1 to 4x4 grid size with full telemetry popup.',
             defaultConfig: {
@@ -631,9 +681,10 @@ export default class WeatherWidget extends BaseWidget {
         const windUnit = unit === 'F' ? 'mph' : 'kmh';
 
         const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+            + `&forecast_days=7`
             + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,cloud_cover,uv_index`
-            + `&hourly=temperature_2m,weather_code,precipitation_probability,uv_index`
-            + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max`
+            + `&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,precipitation_probability,wind_speed_10m,uv_index`
+            + `&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant`
             + `&timezone=auto&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`;
 
         const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10&timezone=auto`;
@@ -1019,10 +1070,22 @@ export default class WeatherWidget extends BaseWidget {
 
         const now = Date.now();
         const last = this.config.lastUpdate || 0;
-        const needsSync = (now - last > 1800000) || last === 0 || !this.doesCacheMatchConfig();
+        const missingFull7d = !Array.isArray(this.cachedData?.hourly?.wind_speed_10m);
+        const needsSync = (now - last > 600000) || last === 0 || !this.doesCacheMatchConfig() || missingFull7d;
         if (typeof navigator !== 'undefined' && navigator.onLine !== false && needsSync && !this.isLoading) {
             this.fetchLiveWeather().then(() => {
                 if (window.renderGrid) window.renderGrid();
+            });
+        }
+
+        if (typeof window !== 'undefined' && !this._onlineSyncBound) {
+            this._onlineSyncBound = true;
+            window.addEventListener('online', () => {
+                if (!this.isLoading) {
+                    this.fetchLiveWeather().then(() => {
+                        if (window.renderGrid) window.renderGrid();
+                    });
+                }
             });
         }
 
@@ -1060,42 +1123,115 @@ export default class WeatherWidget extends BaseWidget {
         }
     }
 
-    buildModalHtml() {
+    buildModalHtml(selectedDayIdx = 0, selectedHourIdx = null) {
         const city = this.config.city || 'Tehran';
         const country = this.config.country || this.config.countryCode || 'Iran';
         const latStr = Number(this.config.lat ?? 35.6892).toFixed(2);
         const lonStr = Number(this.config.lon ?? 51.3890).toFixed(2);
         const snap = this.getTelemetrySnapshot();
 
-        // 24h Hourly Timeline starting at target city's local hour
-        let hourlyPills = '';
-        if (snap.hourly && Array.isArray(snap.hourly.time) && snap.hourly.time.length > 0) {
-            const startIdx = findCurrentHourIndex(snap.hourly.time, snap.utcOffset);
-            const count = Math.min(24, snap.hourly.time.length - startIdx);
-            for (let i = startIdx; i < startIdx + count; i++) {
-                const tStr = snap.hourly.time[i];
-                const hourNum = parseInt(tStr.split('T')[1].split(':')[0], 10);
-                const isNow = i === startIdx;
-                const label = isNow ? 'Now' : `${String(hourNum).padStart(2, '0')}:00`;
-                const code = snap.hourly.weather_code?.[i] ?? 0;
-                const info = this.getWeatherInfo(code, (hourNum >= 6 && hourNum < 18) ? 1 : 0);
-                const tVal = Math.round(snap.hourly.temperature_2m?.[i] ?? snap.temp);
-                const prob = snap.hourly.precipitation_probability?.[i] ?? 0;
+        const dayCount = Array.isArray(snap.daily.time) ? Math.min(7, snap.daily.time.length) : 1;
+        const dayIdx = Math.max(0, Math.min(dayCount - 1, Number(selectedDayIdx) || 0));
+        const isToday = dayIdx === 0;
+        const targetDateStr = snap.daily.time?.[dayIdx] || new Date().toISOString().slice(0, 10);
+        const targetDateObj = new Date(targetDateStr + 'T00:00:00');
+        const dayFullLabel = isToday
+            ? `Today · ${targetDateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
+            : targetDateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
-                hourlyPills += `
-                    <div class="wtr-modal-hour-pill ${isNow ? 'is-now' : ''}">
-                        <span style="font-size:10px; font-weight:700; color:${isNow ? '#38bdf8' : 'var(--text-secondary, #94a3b8)'};">${label}</span>
-                        ${this.scaleSvg(info.iconSvg, 20)}
-                        <span style="font-size:12px; font-weight:800;">${tVal}°</span>
-                        <span style="font-size:9px; color:${prob >= 20 ? '#38bdf8' : 'var(--text-secondary, #94a3b8)'}; opacity:${prob >= 20 ? 1 : 0.65};">${prob > 0 ? `${prob}%` : '—'}</span>
-                    </div>
-                `;
+        // Compute hourly slots for the chosen day (up to 24h for future days, or all remaining/today hours for Day 0)
+        const dayHours = [];
+        if (snap.hourly && Array.isArray(snap.hourly.time) && snap.hourly.time.length > 0) {
+            const currentGlobalHourIdx = findCurrentHourIndex(snap.hourly.time, snap.utcOffset);
+            for (let i = 0; i < snap.hourly.time.length; i++) {
+                const tStr = snap.hourly.time[i];
+                if (!tStr || !tStr.startsWith(targetDateStr)) continue;
+                if (isToday && i < currentGlobalHourIdx) continue;
+                const hourNum = parseInt(tStr.split('T')[1].split(':')[0], 10);
+                const isNow = isToday && i === currentGlobalHourIdx;
+                dayHours.push({
+                    globalIdx: i,
+                    hourNum,
+                    isNow,
+                    label: isNow ? 'Now' : `${String(hourNum).padStart(2, '0')}:00`,
+                    temp: Math.round(snap.hourly.temperature_2m?.[i] ?? snap.temp),
+                    feels: Math.round(snap.hourly.apparent_temperature?.[i] ?? snap.hourly.temperature_2m?.[i] ?? snap.feelsLike),
+                    humidity: Math.round(snap.hourly.relative_humidity_2m?.[i] ?? snap.humidity),
+                    wind: Math.round(snap.hourly.wind_speed_10m?.[i] ?? snap.wind),
+                    uv: Number(snap.hourly.uv_index?.[i] ?? 0).toFixed(1),
+                    prob: snap.hourly.precipitation_probability?.[i] ?? 0,
+                    code: snap.hourly.weather_code?.[i] ?? 0
+                });
             }
-        } else {
-            hourlyPills = `<div style="font-size:11px; color:var(--text-secondary); padding:8px 0;">Hourly telemetry syncs when online.</div>`;
+            // Also append early next morning hours if Today has < 8 hours left before midnight
+            if (isToday && dayHours.length < 8) {
+                for (let i = currentGlobalHourIdx + dayHours.length; i < Math.min(snap.hourly.time.length, currentGlobalHourIdx + 12); i++) {
+                    const tStr = snap.hourly.time[i];
+                    const hourNum = parseInt(tStr.split('T')[1].split(':')[0], 10);
+                    dayHours.push({
+                        globalIdx: i,
+                        hourNum,
+                        isNow: false,
+                        label: `${String(hourNum).padStart(2, '0')}:00`,
+                        temp: Math.round(snap.hourly.temperature_2m?.[i] ?? snap.temp),
+                        feels: Math.round(snap.hourly.apparent_temperature?.[i] ?? snap.hourly.temperature_2m?.[i] ?? snap.feelsLike),
+                        humidity: Math.round(snap.hourly.relative_humidity_2m?.[i] ?? snap.humidity),
+                        wind: Math.round(snap.hourly.wind_speed_10m?.[i] ?? snap.wind),
+                        uv: Number(snap.hourly.uv_index?.[i] ?? 0).toFixed(1),
+                        prob: snap.hourly.precipitation_probability?.[i] ?? 0,
+                        code: snap.hourly.weather_code?.[i] ?? 0
+                    });
+                }
+            }
         }
 
-        // 7-Day Extended Forecast with visual min/max range bars
+        const activeHourIdx = (selectedHourIdx !== null && dayHours.some(h => h.globalIdx === selectedHourIdx))
+            ? selectedHourIdx
+            : (dayHours[0]?.globalIdx ?? null);
+        const activeHourObj = dayHours.find(h => h.globalIdx === activeHourIdx) || null;
+
+        let hourlyPills = '';
+        if (dayHours.length > 0) {
+            hourlyPills = dayHours.map(h => {
+                const info = this.getWeatherInfo(h.code, (h.hourNum >= 6 && h.hourNum < 18) ? 1 : 0);
+                const isSel = h.globalIdx === activeHourIdx;
+                return `
+                    <button type="button" class="wtr-modal-hour-pill ${h.isNow ? 'is-now' : ''} ${isSel ? 'is-selected' : ''}" data-hour-idx="${h.globalIdx}" style="color:inherit;">
+                        <span style="font-size:10px; font-weight:700; color:${h.isNow || isSel ? '#38bdf8' : 'var(--text-secondary, #94a3b8)'};">${h.label}</span>
+                        ${this.scaleSvg(info.iconSvg, 20)}
+                        <span style="font-size:12px; font-weight:800;">${h.temp}°</span>
+                        <span style="font-size:9px; color:${h.prob >= 20 ? '#38bdf8' : 'var(--text-secondary, #94a3b8)'}; opacity:${h.prob >= 20 ? 1 : 0.7};">${h.prob > 0 ? `💧${h.prob}%` : `${h.wind}${snap.windUnitLabel[0]}`}</span>
+                    </button>
+                `;
+            }).join('');
+        } else {
+            hourlyPills = `<div style="font-size:11px; color:var(--text-secondary); padding:8px 0;">Full 7-day hourly cache syncs automatically when online.</div>`;
+        }
+
+        // Compute Day-specific Telemetry Metrics (works offline across all 7 days)
+        const dMax = Math.round(snap.daily.temperature_2m_max?.[dayIdx] ?? snap.highToday);
+        const dMin = Math.round(snap.daily.temperature_2m_min?.[dayIdx] ?? snap.lowToday);
+        const dCode = isToday ? (snap.current.weather_code ?? 0) : (snap.daily.weather_code?.[dayIdx] ?? 0);
+        const dInfo = this.getWeatherInfo(dCode, isToday ? snap.isDay : 1);
+        const dHeroTemp = isToday ? snap.temp : dMax;
+        const dFeels = isToday
+            ? snap.feelsLike
+            : Math.round(snap.daily.apparent_temperature_max?.[dayIdx] ?? dMax);
+        const dUvVal = isToday ? snap.uvVal : Number(snap.daily.uv_index_max?.[dayIdx] ?? snap.uvVal).toFixed(1);
+        const dUvMeta = getUvLevel(dUvVal);
+        const dWind = isToday ? snap.wind : Math.round(snap.daily.wind_speed_10m_max?.[dayIdx] ?? snap.wind);
+        const dWindDir = isToday ? snap.windDir : degToCompass(snap.daily.wind_direction_10m_dominant?.[dayIdx] ?? 0);
+        const dSunrise = formatClockTime(snap.daily.sunrise?.[dayIdx]) || snap.sunrise;
+        const dSunset = formatClockTime(snap.daily.sunset?.[dayIdx]) || snap.sunset;
+        const dRainProb = snap.daily.precipitation_probability_max?.[dayIdx] ?? snap.rainProbToday;
+        const dPrecip = isToday
+            ? snap.precip
+            : Number(snap.daily.precipitation_sum?.[dayIdx] ?? 0).toFixed(1);
+        const dAvgHumid = dayHours.length > 0
+            ? Math.round(dayHours.reduce((acc, cur) => acc + cur.humidity, 0) / dayHours.length)
+            : snap.humidity;
+
+        // 7-Day Extended Forecast rows (each clickable to inspect that day!)
         let dailyItems = '';
         if (Array.isArray(snap.daily.time) && snap.daily.time.length > 0) {
             const count = Math.min(7, snap.daily.time.length);
@@ -1107,16 +1243,16 @@ export default class WeatherWidget extends BaseWidget {
             for (let i = 0; i < count; i++) {
                 const dayDate = new Date(snap.daily.time[i] + 'T00:00:00');
                 const dayName = i === 0 ? 'Today' : dayDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-                const dayInfo = this.getWeatherInfo(snap.daily.weather_code?.[i] ?? 0, 1);
+                const rowInfo = this.getWeatherInfo(snap.daily.weather_code?.[i] ?? 0, 1);
                 const maxT = maxArr[i];
                 const minT = minArr[i];
                 const prob = snap.daily.precipitation_probability_max?.[i] ?? 0;
                 const bar = computeTempBarRange(minT, maxT, globalMin, globalMax);
 
                 dailyItems += `
-                    <div class="wtr-modal-daily-row">
+                    <div class="wtr-modal-daily-row ${i === dayIdx ? 'is-active' : ''}" data-day-idx="${i}">
                         <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${dayName}</span>
-                        <div style="display:flex; align-items:center; justify-content:center;">${this.scaleSvg(dayInfo.iconSvg, 19)}</div>
+                        <div style="display:flex; align-items:center; justify-content:center;">${this.scaleSvg(rowInfo.iconSvg, 19)}</div>
                         <span style="font-size:10px; font-weight:700; color:#38bdf8; text-align:right;">${prob >= 15 ? `${prob}%` : ''}</span>
                         <div class="wtr-bar-track" style="height:5px;"><div class="wtr-bar-fill" style="left:${bar.leftPct}%; width:${bar.widthPct}%;"></div></div>
                         <span style="text-align:right; font-weight:800;">${maxT}° <span style="opacity:0.55; font-weight:600;">${minT}°</span></span>
@@ -1128,6 +1264,7 @@ export default class WeatherWidget extends BaseWidget {
         const updatedTime = snap.data.timestamp
             ? new Date(snap.data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : 'Cached';
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
 
         return `
             <div class="wtr-modal-overlay">
@@ -1137,53 +1274,65 @@ export default class WeatherWidget extends BaseWidget {
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.3" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                             <div style="min-width:0;">
                                 <div style="font-size:14px; font-weight:800; letter-spacing:-0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${city}, ${country}</div>
-                                <div style="font-size:10px; color:var(--text-secondary, #94a3b8); font-family:monospace;">${latStr}°, ${lonStr}° · Updated ${updatedTime}</div>
+                                <div style="font-size:10px; color:var(--text-secondary, #94a3b8); font-family:monospace;">${latStr}°, ${lonStr}° · ${isOnline ? `Synced ${updatedTime}` : `Offline Cache (${updatedTime})`}</div>
                             </div>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
-                            <button type="button" class="wtr-modal-btn" id="wtr-modal-sync-btn" title="Refresh Live Data">Sync</button>
+                            <button type="button" class="wtr-modal-btn" id="wtr-modal-sync-btn" title="Refresh 7-Day Forecast">Sync</button>
                             <button type="button" class="wtr-modal-close" style="background:rgba(148,163,184,0.16); border:none; color:inherit; width:28px; height:28px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
                         </div>
                     </div>
 
+                    <!-- Unified Prev / Next 7-Day Switcher -->
+                    <div class="wtr-day-nav-bar">
+                        <button type="button" class="wtr-day-nav-btn" id="wtr-day-prev" ${dayIdx <= 0 ? 'disabled' : ''} title="Previous Day">&lsaquo;</button>
+                        <div class="wtr-day-nav-title">
+                            <span>${dayFullLabel}</span>
+                            <span class="wtr-pill-badge" style="font-size:9px;">Day ${dayIdx + 1} / ${dayCount}</span>
+                        </div>
+                        <button type="button" class="wtr-day-nav-btn" id="wtr-day-next" ${dayIdx >= dayCount - 1 ? 'disabled' : ''} title="Next Day">&rsaquo;</button>
+                    </div>
+
                     <div class="wtr-modal-hero">
                         <div>
-                            <div class="wtr-modal-temp-huge">${snap.temp}${snap.unitSymbol}</div>
-                            <div style="font-size:14px; font-weight:700; margin-top:4px;">${snap.weatherInfo.desc}</div>
+                            <div class="wtr-modal-temp-huge">${dHeroTemp}${snap.unitSymbol}</div>
+                            <div style="font-size:14px; font-weight:700; margin-top:4px;">${dInfo.desc}</div>
                             <div style="font-size:11.5px; color:var(--text-secondary, #94a3b8); margin-top:2px;">
-                                Feels like ${snap.feelsLike}${snap.unitSymbol} · High ${snap.highToday}° · Low ${snap.lowToday}°
+                                Feels ${dFeels}${snap.unitSymbol} · High ${dMax}° · Low ${dMin}°
                             </div>
-                            <div style="margin-top:8px; display:inline-flex; align-items:center; gap:6px;">
-                                <span class="wtr-aqi-pill" style="background:${snap.aqiMeta.color}24; color:${snap.aqiMeta.color}; padding:3px 8px; font-size:10px;">
-                                    US AQI ${snap.aqiMeta.val} · ${snap.aqiMeta.label}
-                                </span>
-                                <span style="font-size:10px; color:var(--text-secondary, #94a3b8);">PM2.5: ${snap.pm25} µg/m³</span>
-                            </div>
+                            ${isToday ? `
+                                <div style="margin-top:8px; display:inline-flex; align-items:center; gap:6px;">
+                                    <span class="wtr-aqi-pill" style="background:${snap.aqiMeta.color}24; color:${snap.aqiMeta.color}; padding:3px 8px; font-size:10px;">
+                                        US AQI ${snap.aqiMeta.val} · ${snap.aqiMeta.label}
+                                    </span>
+                                    <span style="font-size:10px; color:var(--text-secondary, #94a3b8);">PM2.5: ${snap.pm25} µg/m³</span>
+                                </div>
+                            ` : `<div style="margin-top:7px; font-size:10.5px; color:#38bdf8; font-weight:700;">Offline 7-Day Hourly Forecast Ready</div>`}
                         </div>
                         <div class="wtr-hero-icon-wrap" style="width:62px; height:62px; border-radius:16px;">
-                            ${this.scaleSvg(snap.weatherInfo.iconSvg, 46)}
+                            ${this.scaleSvg(dInfo.iconSvg, 46)}
                         </div>
                     </div>
 
                     <div class="wtr-modal-grid">
                         <div class="wtr-modal-card">
-                            <div class="wtr-modal-card-label">UV Index</div>
-                            <div class="wtr-modal-card-val">${snap.uvVal}</div>
-                            <div class="wtr-modal-card-sub" style="color:${snap.uvMeta.color}; font-weight:700;">${snap.uvMeta.label}</div>
+                            <div class="wtr-modal-card-label">${isToday ? 'UV Index' : 'Max UV'}</div>
+                            <div class="wtr-modal-card-val">${dUvVal}</div>
+                            <div class="wtr-modal-card-sub" style="color:${dUvMeta.color}; font-weight:700;">${dUvMeta.label}</div>
                         </div>
                         <div class="wtr-modal-card">
-                            <div class="wtr-modal-card-label">Wind</div>
-                            <div class="wtr-modal-card-val">${snap.wind} ${snap.windUnitLabel}</div>
-                            <div class="wtr-modal-card-sub">Direction: ${snap.windDir}</div>
+                            <div class="wtr-modal-card-label">${isToday ? 'Wind' : 'Peak Wind'}</div>
+                            <div class="wtr-modal-card-val">${dWind} ${snap.windUnitLabel}</div>
+                            <div class="wtr-modal-card-sub">Direction: ${dWindDir}</div>
                         </div>
                         <div class="wtr-modal-card">
-                            <div class="wtr-modal-card-label">Humidity</div>
-                            <div class="wtr-modal-card-val">${snap.humidity}%</div>
-                            <div class="wtr-modal-card-sub">Clouds: ${snap.clouds}%</div>
+                            <div class="wtr-modal-card-label">${isToday ? 'Humidity' : 'Avg Humid'}</div>
+                            <div class="wtr-modal-card-val">${dAvgHumid}%</div>
+                            <div class="wtr-modal-card-sub">${isToday ? `Clouds: ${snap.clouds}%` : 'Hourly Average'}</div>
                         </div>
                         <div class="wtr-modal-card">
                             <div class="wtr-modal-card-label">Sunrise &amp; Sunset</div>
-                            <div class="wtr-modal-card-val" style="font-size:12.5px;">${snap.sunrise} / ${snap.sunset}</div>
+                            <div class="wtr-modal-card-val" style="font-size:12.5px;">${dSunrise} / ${dSunset}</div>
                             <div class="wtr-modal-card-sub">Local Daylight</div>
                         </div>
                         <div class="wtr-modal-card">
@@ -1193,23 +1342,29 @@ export default class WeatherWidget extends BaseWidget {
                         </div>
                         <div class="wtr-modal-card">
                             <div class="wtr-modal-card-label">Precipitation</div>
-                            <div class="wtr-modal-card-val">${snap.precip} mm</div>
-                            <div class="wtr-modal-card-sub">Peak Chance: ${snap.rainProbToday}%</div>
+                            <div class="wtr-modal-card-val">${dPrecip} mm</div>
+                            <div class="wtr-modal-card-sub">Chance: ${dRainProb}%</div>
                         </div>
                     </div>
 
                     <div class="wtr-modal-section">
-                        <div class="wtr-modal-sec-title">24-Hour Hourly Timeline</div>
+                        <div class="wtr-modal-sec-title">${isToday ? 'Today Hourly Breakdown' : `${targetDateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} Hourly Breakdown`}</div>
                         <div class="wtr-modal-track">${hourlyPills}</div>
+                        ${activeHourObj ? `
+                            <div class="wtr-hour-detail-bar">
+                                <span><strong>${activeHourObj.label}</strong> · ${activeHourObj.temp}${snap.unitSymbol} (Feels ${activeHourObj.feels}°)</span>
+                                <span>💧 ${activeHourObj.humidity}% · 💨 ${activeHourObj.wind} ${snap.windUnitLabel} · UV ${activeHourObj.uv}</span>
+                            </div>
+                        ` : ''}
                     </div>
 
                     <div class="wtr-modal-section">
-                        <div class="wtr-modal-sec-title">7-Day Temperature Range</div>
+                        <div class="wtr-modal-sec-title">7-Day Forecast (Tap any day to inspect)</div>
                         <div style="display:flex; flex-direction:column;">${dailyItems}</div>
                     </div>
 
                     <div class="wtr-modal-footer">
-                        <span>Open-Meteo Weather &amp; Air Quality</span>
+                        <span>Open-Meteo 7-Day Offline Cache</span>
                         <button type="button" class="wtr-modal-btn wtr-modal-done">Close</button>
                     </div>
                 </div>
@@ -1221,11 +1376,14 @@ export default class WeatherWidget extends BaseWidget {
         const existing = document.getElementById('wtr-detail-modal');
         if (existing) existing.remove();
 
+        let selectedDayIdx = 0;
+        let selectedHourIdx = null;
         const modal = document.createElement('div');
         modal.id = 'wtr-detail-modal';
-        modal.innerHTML = this.buildModalHtml();
 
-        const bindModalEvents = () => {
+        const renderAndBind = () => {
+            modal.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
+
             const closeModal = () => {
                 modal.style.opacity = '0';
                 modal.style.transition = 'opacity 0.15s ease';
@@ -1234,6 +1392,8 @@ export default class WeatherWidget extends BaseWidget {
             };
             const handleKey = (e) => {
                 if (e.key === 'Escape') closeModal();
+                if (e.key === 'ArrowLeft' && selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
+                if (e.key === 'ArrowRight' && selectedDayIdx < 6) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
             };
 
             modal.querySelector('.wtr-modal-close')?.addEventListener('click', closeModal);
@@ -1241,20 +1401,49 @@ export default class WeatherWidget extends BaseWidget {
             modal.querySelector('.wtr-modal-overlay')?.addEventListener('click', (e) => {
                 if (e.target === e.currentTarget) closeModal();
             });
+            modal.querySelector('#wtr-day-prev')?.addEventListener('click', () => {
+                if (selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
+            });
+            modal.querySelector('#wtr-day-next')?.addEventListener('click', () => {
+                const maxD = Math.min(6, (this.cachedData?.daily?.time?.length || 7) - 1);
+                if (selectedDayIdx < maxD) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
+            });
+            modal.querySelectorAll('.wtr-modal-daily-row[data-day-idx]').forEach(row => {
+                row.addEventListener('click', () => {
+                    selectedDayIdx = parseInt(row.getAttribute('data-day-idx'), 10) || 0;
+                    selectedHourIdx = null;
+                    renderAndBind();
+                });
+            });
+            modal.querySelectorAll('.wtr-modal-hour-pill[data-hour-idx]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedHourIdx = parseInt(btn.getAttribute('data-hour-idx'), 10);
+                    renderAndBind();
+                });
+            });
             modal.querySelector('#wtr-modal-sync-btn')?.addEventListener('click', async (e) => {
                 const btn = e.currentTarget;
                 btn.textContent = 'Syncing...';
                 btn.disabled = true;
                 await this.fetchLiveWeather();
                 if (window.renderGrid) window.renderGrid();
-                modal.innerHTML = this.buildModalHtml();
-                bindModalEvents();
+                renderAndBind();
             });
+            document.removeEventListener('keydown', handleKey);
             document.addEventListener('keydown', handleKey);
         };
 
-        bindModalEvents();
+        renderAndBind();
         document.body.appendChild(modal);
+
+        // Background-refresh silently when opening popup online if older than 5m
+        const ageMs = Date.now() - (this.cachedData?.timestamp || 0);
+        if (typeof navigator !== 'undefined' && navigator.onLine !== false && ageMs > 300000 && !this.isLoading) {
+            this.fetchLiveWeather().then(() => {
+                if (document.getElementById('wtr-detail-modal')) renderAndBind();
+                if (window.renderGrid) window.renderGrid();
+            });
+        }
     }
 }
 
