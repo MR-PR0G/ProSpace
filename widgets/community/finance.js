@@ -171,14 +171,11 @@ export function getConnectionStatus({ isOnline = true, isLoading = false, diag =
     if (!isOnline || (diag && diag.state === 'offline')) {
         return { state: 'offline', dotClass: 'offline', label: 'Offline (Cached)' };
     }
-    if (isLoading || (diag && diag.state === 'syncing')) {
-        return { state: 'syncing', dotClass: 'syncing', label: isLoading ? 'Syncing Live Feed...' : 'Weak / Partial Connection' };
+    if (isLoading) {
+        return { state: 'syncing', dotClass: 'syncing', label: 'Fetching Live Update...' };
     }
     if (diag && diag.ok === false) {
         return { state: 'offline', dotClass: 'offline', label: 'Connection Lost (Cached)' };
-    }
-    if (diag && Number(diag.latency) > 2500) {
-        return { state: 'syncing', dotClass: 'syncing', label: `Slow Network (${diag.latency}ms)` };
     }
     return { state: 'live', dotClass: 'live', label: 'Live Connected' };
 }
@@ -694,7 +691,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 3, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.2.0',
+            version: '3.2.1',
             downloads: '11.2k',
             description: 'Live TradingView & scrollable OHLC candlestick terminal with 1D/1W/1M/1Y ranges, connection status dot, and 15s smart background sync.',
             defaultConfig: {
@@ -719,6 +716,7 @@ export default class FinanceWidget extends BaseWidget {
         this.ohlcCache = this.loadCachedOhlc();
         this.ohlcMeta = {};
         this.isLoading = false;
+        this._lastKlinesSyncTs = 0;
         this.inlineScrollOffset = 0;
         this.inlineVisibleBars = 44;
         this.inlineHoverIdx = -1;
@@ -1214,9 +1212,14 @@ export default class FinanceWidget extends BaseWidget {
             } catch {}
         })();
 
-        const klinesTask = Promise.allSettled(
-            trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, activeRange))
-        );
+        // Fetch heavy 240-bar history only on initial load, cache miss, or every 3 minutes to keep weak devices smooth
+        const needFullKlines = !this._lastKlinesSyncTs
+            || (Date.now() - this._lastKlinesSyncTs > 180000)
+            || trackedIds.some(aid => !Array.isArray(this.ohlcCache?.[`${aid}_${activeRange}`]) || this.ohlcCache[`${aid}_${activeRange}`].length < 16);
+        const klinesTask = needFullKlines
+            ? Promise.allSettled(trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, activeRange)))
+                .then(() => { this._lastKlinesSyncTs = Date.now(); })
+            : Promise.resolve();
 
         const CDN_ENDPOINTS = [
             'https://cdn.statically.io/gh/iran-market/iran-market.github.io/main/data/popular.json',
@@ -1360,7 +1363,21 @@ export default class FinanceWidget extends BaseWidget {
 
         await Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask]);
 
+        // Keep at least a brief ~900ms visual sync indicator on 15s tick, then settle cleanly to Green (or Red if offline)
+        const elapsedMs = performance.now() - startTime;
+        if (elapsedMs < 900 && typeof window !== 'undefined') {
+            await new Promise(r => setTimeout(r, 900 - elapsedMs));
+        }
+
         this.assets.forEach(a => {
+            const kKey = `${a.id}_${activeRange}`;
+            const cachedBars = this.ohlcCache?.[kKey];
+            if (Array.isArray(cachedBars) && cachedBars.length > 0 && a.price > 0) {
+                const lastB = cachedBars[cachedBars.length - 1];
+                lastB[2] = Math.max(lastB[2], a.price);
+                lastB[3] = Math.min(lastB[3], a.price);
+                lastB[4] = a.price;
+            }
             if (!this.getBinancePair(a) || !this.ohlcCache[`${a.id}_${activeRange}`]) {
                 this.historyCache[a.id] = this.generateSynthetic24h(a);
             }
@@ -1369,19 +1386,14 @@ export default class FinanceWidget extends BaseWidget {
         this.saveCachedOhlc();
 
         const latency = Math.round(performance.now() - startTime);
-        const needsIr = trackedIds.some(aid => ['USDIRR', 'USDT', 'GOLD_18K', 'COIN'].includes(aid));
         const anyOk = cryptoFetched || irRateFetched;
-        const primaryOk = needsIr ? irRateFetched : anyOk;
-
-        let connState = 'live';
-        if (!anyOk) connState = 'offline';
-        else if (!primaryOk || latency > 2500) connState = 'syncing';
+        const connState = anyOk ? 'live' : 'offline';
 
         this.diagnostics = {
             state: connState,
-            status: connState === 'live' ? 'Live Connected' : (connState === 'syncing' ? 'Weak / Partial Feed' : 'Offline (Cached)'),
+            status: connState === 'live' ? 'Live Connected' : 'Offline (Cached)',
             httpCode: anyOk ? 200 : 0,
-            source: anyOk ? `Binance + ${selectedCdn || 'Spot APIs'}` : 'Offline Cache Storage',
+            source: anyOk ? `Binance + ${selectedCdn || 'TGJU / Spot APIs'}` : 'Offline Cache Storage',
             latency: anyOk ? Math.max(12, latency) : 0,
             timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
             ok: anyOk
@@ -1452,7 +1464,7 @@ export default class FinanceWidget extends BaseWidget {
         const rect = canvas.getBoundingClientRect();
         if (rect.width < 20 || rect.height < 20) return;
 
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
         const w = Math.floor(rect.width);
         const h = Math.floor(rect.height);
         if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -2151,7 +2163,7 @@ export default class FinanceWidget extends BaseWidget {
 
         const modal = document.createElement('div');
         modal.id = 'fin-tv-modal';
-        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(6,10,18,0.74); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); padding:12px; box-sizing:border-box;';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(6,10,18,0.74); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:12px; box-sizing:border-box;';
 
         const stopRealtime = () => {
             if (activeWs) {
@@ -2195,7 +2207,7 @@ export default class FinanceWidget extends BaseWidget {
             const rect = canvas.getBoundingClientRect();
             if (rect.width < 20 || rect.height < 20) return;
 
-            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const dpr = Math.min(1.5, window.devicePixelRatio || 1);
             const w = Math.floor(rect.width);
             const h = Math.floor(rect.height);
             if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -2754,7 +2766,7 @@ export default class FinanceWidget extends BaseWidget {
         const modal = document.createElement('div');
         modal.id = 'fin-diag-modal';
         modal.innerHTML = `
-            <div class="fin-modal-overlay" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.65); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); padding:16px;">
+            <div class="fin-modal-overlay" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:16px;">
                 <div class="fin-modal-card" style="width:100%; max-width:380px; background:${sheetBg}; border:1px solid ${sheetBorder}; border-radius:18px; padding:18px; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:${txtMain}; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; border-bottom:1px solid ${sheetBorder}; padding-bottom:10px;">
                         <div style="display:flex; align-items:center; gap:8px;">

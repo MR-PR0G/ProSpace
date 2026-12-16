@@ -325,7 +325,7 @@ const CALENDAR_STYLES_CSS = `
     .cal-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
         background: rgba(5, 10, 20, 0.68);
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         display: flex; align-items: center; justify-content: center;
         padding: 14px; animation: calModalFade 0.18s ease-out;
     }
@@ -597,7 +597,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.1',
+            version: '2.2.2',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -749,11 +749,10 @@ export default class CalendarWidget extends BaseWidget {
             for (let d = 1; d <= totalDays; d++) {
                 const iso = formatIso(year, month, d);
                 const dow = new Date(year, month - 1, d).getDay();
-                const j = toJalaali(year, month, d);
                 const dayEvents = events.filter(ev => eventMatchesDate(ev, iso, calType));
                 cells.push({
                     day: d,
-                    subDay: `${j.jd} ${JALALI_MONTHS_FA[j.jm - 1].slice(0, 3)}`,
+                    subDay: '',
                     iso,
                     isToday: iso === todayIso,
                     isHoliday: dow === 0 || dow === 6,
@@ -1058,10 +1057,7 @@ export default class CalendarWidget extends BaseWidget {
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
             const upcomingEvents = this.getUpcomingEvents(events);
-            const allSavedFallback = upcomingEvents.length > 0
-                ? upcomingEvents
-                : [...events].map(e => ({ ...e, occurrenceDate: e.date })).sort((a, b) => (b.occurrenceDate || '').localeCompare(a.occurrenceDate || ''));
-            const listEvents = activeTab === 'day' ? dayEvents : allSavedFallback;
+            const listEvents = activeTab === 'day' ? dayEvents : upcomingEvents;
 
             const [selGy, selGm, selGd] = selectedIso.split('-').map(Number);
             const selJ = toJalaali(selGy, selGm, selGd);
@@ -1129,7 +1125,7 @@ export default class CalendarWidget extends BaseWidget {
                         ${cells.map(c => c ? `
                             <button type="button" class="cal-full-cell ${c.isToday ? 'today' : ''} ${c.isHoliday ? 'holiday' : ''} ${c.iso === selectedIso ? 'selected' : ''}" data-iso="${c.iso}">
                                 <span class="cal-cell-main">${c.day}</span>
-                                <span class="cal-cell-sub">${c.subDay}</span>
+                                ${c.subDay ? `<span class="cal-cell-sub">${c.subDay}</span>` : ''}
                                 <span class="cal-cell-dots">
                                     ${c.dayEvents.slice(0, 3).map(ev => `<span class="cal-cell-dot" style="background:${c.isToday ? '#fde047' : this.getCategoryColor(ev.category)};"></span>`).join('')}
                                 </span>
@@ -1173,7 +1169,7 @@ export default class CalendarWidget extends BaseWidget {
                                     ${isJalali ? `رویدادهای روز (${dayEvents.length})` : `Selected Day (${dayEvents.length})`}
                                 </button>
                                 <button type="button" class="cal-tab-btn ${activeTab === 'upcoming' ? 'active' : ''}" data-tab="upcoming">
-                                    ${isJalali ? `آینده و همه (${allSavedFallback.length})` : `Upcoming (${allSavedFallback.length})`}
+                                    ${isJalali ? `آینده (${upcomingEvents.length})` : `Upcoming (${upcomingEvents.length})`}
                                 </button>
                             </div>
                         </div>
@@ -1187,7 +1183,7 @@ export default class CalendarWidget extends BaseWidget {
                                 </div>
                                 <button type="button" class="cal-ev-del" data-id="${ev.id}" title="Delete">&times;</button>
                             </div>
-                        `).join('') : `<div style="text-align:center; padding:12px; font-size:11.5px; color:var(--text-secondary, #94a3b8);">${isJalali ? 'برای این تاریخ رویدادی ثبت نشده است.' : 'No events scheduled here yet.'}</div>`}
+                        `).join('') : `<div style="text-align:center; padding:12px; font-size:11.5px; color:var(--text-secondary, #94a3b8);">${activeTab === 'upcoming' ? (isJalali ? 'رویدادی در آینده ثبت نشده است.' : 'No upcoming events scheduled.') : (isJalali ? 'برای این تاریخ رویدادی ثبت نشده است.' : 'No events scheduled here yet.')}</div>`}
                     </div>
                 </div>
             `;
