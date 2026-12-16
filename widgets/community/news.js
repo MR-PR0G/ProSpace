@@ -2,28 +2,60 @@ import { BaseWidget } from '../base.js';
 
 const NEWS_CACHE_KEY = 'prospace_news_cache_v2';
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const NEWS_RUNTIME_STATE = new Map();
 
 const PERSIAN_CHAR_RE = /[\u0600-\u06FF]/;
 
 const PERSIAN_TOPIC_QUERIES = {
-    World: 'اخبار ایران و جهان',
-    US: 'اخبار آمریکا و جهان',
+    World: 'اخبار جهان',
+    US: 'اخبار آمریکا',
     Technology: 'فناوری و هوش مصنوعی',
     Business: 'اقتصاد و بازار مالی',
     Science: 'علم و دانش',
     Sports: 'ورزش و فوتبال'
 };
 
-const PERSIAN_RSS_FEEDS = {
+// CORS-enabled direct Iranian JSON news APIs (no third-party proxy required)
+const PERSIAN_DIRECT_WP_APIS = {
     World: [
-        { name: 'ISNA', url: 'https://www.isna.ir/rss' },
-        { name: 'Mehr News', url: 'https://www.mehrnews.com/rss' },
-        { name: 'KhabarOnline', url: 'https://www.khabaronline.ir/rss' }
+        { name: 'روزیاتو', endpoint: 'https://rooziato.com/wp-json/wp/v2/posts' },
+        { name: 'پیوست', endpoint: 'https://peivast.com/wp-json/wp/v2/posts' }
     ],
     US: [
-        { name: 'Mehr International', url: 'https://www.mehrnews.com/rss/tp/8' },
-        { name: 'ISNA World', url: 'https://www.isna.ir/rss/tp/1' },
-        { name: 'KhabarOnline', url: 'https://www.khabaronline.ir/rss' }
+        { name: 'روزیاتو', endpoint: 'https://rooziato.com/wp-json/wp/v2/posts' },
+        { name: 'میهن‌بلاکچین', endpoint: 'https://mihanblockchain.com/wp-json/wp/v2/posts' }
+    ],
+    Technology: [
+        { name: 'ترنجی', endpoint: 'https://toranji.ir/wp-json/wp/v2/posts' },
+        { name: 'آی‌تی‌ایران', endpoint: 'https://itiran.com/wp-json/wp/v2/posts' },
+        { name: 'پیوست', endpoint: 'https://peivast.com/wp-json/wp/v2/posts' }
+    ],
+    Business: [
+        { name: 'ارزدیجیتال', endpoint: 'https://arzdigital.com/wp-json/wp/v2/posts' },
+        { name: 'میهن‌بلاکچین', endpoint: 'https://mihanblockchain.com/wp-json/wp/v2/posts' },
+        { name: 'پیوست', endpoint: 'https://peivast.com/wp-json/wp/v2/posts' }
+    ],
+    Science: [
+        { name: 'روزیاتو', endpoint: 'https://rooziato.com/wp-json/wp/v2/posts' },
+        { name: 'ترنجی', endpoint: 'https://toranji.ir/wp-json/wp/v2/posts' },
+        { name: 'ویجیاتو', endpoint: 'https://vigiato.net/wp-json/wp/v2/posts' }
+    ],
+    Sports: [
+        { name: 'روزیاتو', endpoint: 'https://rooziato.com/wp-json/wp/v2/posts' },
+        { name: 'ویجیاتو', endpoint: 'https://vigiato.net/wp-json/wp/v2/posts' }
+    ]
+};
+
+const PERSIAN_RSS_FEEDS = {
+    World: [
+        { name: 'Euronews FA', url: 'https://parsi.euronews.com/rss' },
+        { name: 'BBC Persian', url: 'https://feeds.bbci.co.uk/persian/rss.xml' },
+        { name: 'ISNA', url: 'https://www.isna.ir/rss' }
+    ],
+    US: [
+        { name: 'Euronews FA', url: 'https://parsi.euronews.com/rss' },
+        { name: 'BBC Persian', url: 'https://feeds.bbci.co.uk/persian/rss.xml' },
+        { name: 'Mehr International', url: 'https://www.mehrnews.com/rss/tp/8' }
     ],
     Technology: [
         { name: 'Zoomit', url: 'https://www.zoomit.ir/feed/' },
@@ -440,11 +472,14 @@ export function normalizeArticles(articles, { lang = 'en', query = '', limit = 1
             link: sanitizeHttpUrl(raw.link),
             source: decodeHtmlEntities(raw.source || 'News') || 'News',
             pubDate: raw.pubDate || '',
-            summary: decodeHtmlEntities(raw.summary || '')
+            summary: decodeHtmlEntities(raw.summary || ''),
+            queryMatched: !!raw.queryMatched
         });
     }
 
-    const queryFiltered = query ? filterArticlesByQuery(out, query) : out;
+    const queryFiltered = query
+        ? out.filter(item => item.queryMatched || filterArticlesByQuery([item], query).length > 0)
+        : out;
 
     queryFiltered.sort((a, b) => {
         const ta = a.pubDate ? Date.parse(a.pubDate) || 0 : 0;
@@ -465,7 +500,7 @@ export default class NewsWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 3,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '1.5.0',
+            version: '1.5.1',
             downloads: '1.0k',
             description: 'Live Persian & Global headlines with country, category, and custom topic search.',
             defaultConfig: {
@@ -508,8 +543,22 @@ export default class NewsWidget extends BaseWidget {
         const nextKey = this.getCacheKey();
         if (this._loadedKey === nextKey) return;
         this._loadedKey = nextKey;
-        this.articles = [];
-        this.lastFetched = 0;
+        const rtKey = `${this.config.id}::${nextKey}`;
+        const rt = NEWS_RUNTIME_STATE.get(rtKey);
+        if (rt) {
+            this.articles = rt.articles || [];
+            this.status = rt.status || 'idle';
+            this.lastFetched = rt.lastFetched || 0;
+            this._fetchAttemptedKey = rt.attemptedKey || '';
+            this._fetching = !!rt.fetching;
+            if (this.articles.length > 0) return;
+        } else {
+            this.articles = [];
+            this.status = 'idle';
+            this.lastFetched = 0;
+            this._fetchAttemptedKey = '';
+            this._fetching = false;
+        }
         this.loadCache();
     }
 
@@ -559,73 +608,60 @@ export default class NewsWidget extends BaseWidget {
         return isFa ? `${diffDay} روز پیش` : `${diffDay}d ago`;
     }
 
-    async fetchJson(url, timeoutMs = 4500) {
+    async fetchJson(url, timeoutMs = 5500) {
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), timeoutMs);
         try {
             const res = await fetch(url, { signal: ctrl.signal });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return await res.json();
+            const text = await res.text();
+            return JSON.parse(text.replace(/^\uFEFF/, ''));
         } finally {
             clearTimeout(tid);
         }
     }
 
-    async fetchText(url, timeoutMs = 4500) {
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+    async fetchWpNews(source, query = '') {
         try {
-            const res = await fetch(url, { signal: ctrl.signal });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return await res.text();
-        } finally {
-            clearTimeout(tid);
+            const qParam = query ? `&search=${encodeURIComponent(query)}` : '';
+            const url = `${source.endpoint}?per_page=10&orderby=date&order=desc&_fields=title,link,date${qParam}`;
+            const posts = await this.fetchJson(url, 6000);
+            if (!Array.isArray(posts)) return [];
+            return posts
+                .filter(p => p && p.title?.rendered && p.link && !/^test$/i.test(String(p.title.rendered).trim()))
+                .map(p => ({
+                    title: decodeHtmlEntities(p.title.rendered),
+                    link: sanitizeHttpUrl(p.link),
+                    source: source.name,
+                    pubDate: p.date || '',
+                    summary: '',
+                    queryMatched: !!query
+                }));
+        } catch {
+            return [];
         }
     }
 
-    async fetchRssViaProxies(rssUrl, fallbackSource = 'News') {
-        const encoded = encodeURIComponent(rssUrl);
-        const attempts = [
-            this.fetchText(`https://api.allorigins.win/raw?url=${encoded}`, 4800)
-                .then(xml => {
-                    const parsed = parseRssXml(xml, fallbackSource);
-                    if (!parsed.length) throw new Error('Empty XML');
-                    return parsed;
-                }),
-            this.fetchText(`https://api.codetabs.com/v1/proxy?quest=${encoded}`, 4800)
-                .then(xml => {
-                    const parsed = parseRssXml(xml, fallbackSource);
-                    if (!parsed.length) throw new Error('Empty XML');
-                    return parsed;
-                }),
-            this.fetchText(`https://corsproxy.io/?url=${encoded}`, 4800)
-                .then(xml => {
-                    const parsed = parseRssXml(xml, fallbackSource);
-                    if (!parsed.length) throw new Error('Empty XML');
-                    return parsed;
-                }),
-            this.fetchJson(`https://api.rss2json.com/v1/api.json?rss_url=${encoded}`, 4800)
-                .then(data => {
-                    if (data?.status !== 'ok' || !Array.isArray(data.items) || !data.items.length) {
-                        throw new Error('Empty rss2json');
-                    }
-                    return data.items.map(it => {
-                        const rawTitle = decodeHtmlEntities(it.title || '');
-                        const dashIdx = rawTitle.lastIndexOf(' - ');
-                        const hasSourceTail = dashIdx > 8 && dashIdx < rawTitle.length - 3 && rawTitle.length - dashIdx <= 44;
-                        return {
-                            title: hasSourceTail ? rawTitle.slice(0, dashIdx).trim() : rawTitle,
-                            link: sanitizeHttpUrl(it.link),
-                            source: hasSourceTail ? rawTitle.slice(dashIdx + 3).trim() : (data.feed?.title || fallbackSource),
-                            pubDate: it.pubDate || '',
-                            summary: decodeHtmlEntities(it.description || '')
-                        };
-                    });
-                })
-        ];
-
+    async fetchSingleRssJson(rssUrl, fallbackSource = 'News', isQuerySearch = false) {
         try {
-            return await Promise.any(attempts);
+            const encoded = encodeURIComponent(rssUrl);
+            const data = await this.fetchJson(`https://api.rss2json.com/v1/api.json?rss_url=${encoded}`, 6000);
+            if (data?.status !== 'ok' || !Array.isArray(data.items) || !data.items.length) {
+                return [];
+            }
+            return data.items.map(it => {
+                const rawTitle = decodeHtmlEntities(it.title || '');
+                const dashIdx = rawTitle.lastIndexOf(' - ');
+                const hasSourceTail = dashIdx > 8 && dashIdx < rawTitle.length - 3 && rawTitle.length - dashIdx <= 44;
+                return {
+                    title: hasSourceTail ? rawTitle.slice(0, dashIdx).trim() : rawTitle,
+                    link: sanitizeHttpUrl(it.link),
+                    source: hasSourceTail ? rawTitle.slice(dashIdx + 3).trim() : (data.feed?.title || fallbackSource),
+                    pubDate: it.pubDate || '',
+                    summary: decodeHtmlEntities(it.description || ''),
+                    queryMatched: isQuerySearch
+                };
+            });
         } catch {
             return [];
         }
@@ -639,7 +675,9 @@ export default class NewsWidget extends BaseWidget {
         }
 
         const activeKey = this.getCacheKey();
+        const rtKey = `${this.config.id}::${activeKey}`;
         this.status = 'loading';
+        NEWS_RUNTIME_STATE.set(rtKey, { articles: this.articles, status: 'loading', lastFetched: this.lastFetched, attemptedKey: activeKey, fetching: true });
 
         const lang = this.getEffectiveLang();
         const region = this.config.region || 'World';
@@ -653,35 +691,42 @@ export default class NewsWidget extends BaseWidget {
                 ? `https://news.google.com/rss/search?q=${encodeURIComponent(topicQuery)}&hl=fa&gl=IR&ceid=IR:fa`
                 : `https://news.google.com/rss?hl=fa&gl=IR&ceid=IR:fa`;
 
-            const faFeeds = PERSIAN_RSS_FEEDS[region] || PERSIAN_RSS_FEEDS.World;
-            // Also include general Persian feeds when searching a custom topic so niche subjects match local outlets too
-            const combinedFeeds = query
-                ? [...faFeeds, ...PERSIAN_RSS_FEEDS.World].filter((f, idx, arr) => arr.findIndex(x => x.url === f.url) === idx)
-                : faFeeds;
+            const wpList = query
+                ? [
+                    { name: 'روزیاتو', endpoint: 'https://rooziato.com/wp-json/wp/v2/posts' },
+                    { name: 'پیوست', endpoint: 'https://peivast.com/wp-json/wp/v2/posts' },
+                    { name: 'ارزدیجیتال', endpoint: 'https://arzdigital.com/wp-json/wp/v2/posts' },
+                    { name: 'ترنجی', endpoint: 'https://toranji.ir/wp-json/wp/v2/posts' }
+                ]
+                : (PERSIAN_DIRECT_WP_APIS[region] || PERSIAN_DIRECT_WP_APIS.World);
 
-            const results = await Promise.allSettled([
-                this.fetchRssViaProxies(gNewsFaUrl, 'Google News FA'),
-                ...combinedFeeds.slice(0, 3).map(feed => this.fetchRssViaProxies(feed.url, feed.name))
+            // Fetch direct CORS-enabled Persian APIs + single non-burst rss2json call in parallel
+            const [gNewsItems, ...wpResults] = await Promise.all([
+                this.fetchSingleRssJson(gNewsFaUrl, 'Google News', !!query),
+                ...wpList.map(src => this.fetchWpNews(src, query))
             ]);
 
-            results.forEach((r, idx) => {
-                if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-                    const items = r.value;
-                    // idx === 0 is Google News search (already query-matched); local feeds must match query if set
-                    if (query && idx > 0) {
-                        rawPool.push(...filterArticlesByQuery(items, query));
-                    } else {
-                        rawPool.push(...items);
+            rawPool.push(...gNewsItems);
+            wpResults.forEach(items => { if (Array.isArray(items)) rawPool.push(...items); });
+
+            // Sequential fallback to major Iranian RSS if Google News yielded nothing (e.g., rss2json cooldown)
+            if (rawPool.length === 0) {
+                const faFeeds = PERSIAN_RSS_FEEDS[region] || PERSIAN_RSS_FEEDS.World;
+                for (const feed of faFeeds.slice(0, 2)) {
+                    const fallbackItems = await this.fetchSingleRssJson(feed.url, feed.name);
+                    if (fallbackItems.length > 0) {
+                        rawPool.push(...(query ? filterArticlesByQuery(fallbackItems, query) : fallbackItems));
+                        break;
                     }
                 }
-            });
+            }
         } else {
             const enPromises = [];
             if (query) {
                 const gNewsEnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
-                enPromises.push(this.fetchRssViaProxies(gNewsEnUrl, 'Google News'));
+                enPromises.push(this.fetchSingleRssJson(gNewsEnUrl, 'Google News', true));
                 enPromises.push(
-                    this.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=12`, 4500)
+                    this.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=12`, 5000)
                         .then(hn => (hn?.hits || []).filter(h => h.title && (h.url || h.objectID)).map(h => ({
                             title: h.title,
                             link: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
@@ -692,7 +737,7 @@ export default class NewsWidget extends BaseWidget {
                         .catch(() => [])
                 );
                 enPromises.push(
-                    this.fetchJson('https://ok.surf/api/v1/cors/news-feed', 4500)
+                    this.fetchJson('https://ok.surf/api/v1/cors/news-feed', 5000)
                         .then(feed => {
                             const flat = Object.values(feed || {}).flat();
                             return filterArticlesByQuery(flat.map(it => ({
@@ -707,21 +752,16 @@ export default class NewsWidget extends BaseWidget {
                 );
             } else {
                 const sauravCatMap = {
-                    World: 'general',
-                    US: 'general',
-                    Technology: 'technology',
-                    Business: 'business',
-                    Science: 'science',
-                    Sports: 'sports'
+                    World: 'general', US: 'general', Technology: 'technology',
+                    Business: 'business', Science: 'science', Sports: 'sports'
                 };
                 const cat = sauravCatMap[region] || 'general';
                 const gNewsEnCat = region === 'World'
                     ? 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en'
                     : `https://news.google.com/rss/search?q=${encodeURIComponent(region)}&hl=en-US&gl=US&ceid=US:en`;
-                const enFeeds = ENGLISH_RSS_FEEDS[region] || ENGLISH_RSS_FEEDS.World;
 
                 enPromises.push(
-                    this.fetchJson(`https://saurav.tech/NewsAPI/top-headlines/category/${cat}/us.json`, 4200)
+                    this.fetchJson(`https://saurav.tech/NewsAPI/top-headlines/category/${cat}/us.json`, 4500)
                         .then(res => (res?.articles || []).map(a => ({
                             title: a.title,
                             link: a.url,
@@ -731,22 +771,17 @@ export default class NewsWidget extends BaseWidget {
                         })))
                         .catch(() => [])
                 );
-                enPromises.push(this.fetchRssViaProxies(gNewsEnCat, 'Google News'));
-                if (enFeeds[0]) {
-                    enPromises.push(this.fetchRssViaProxies(enFeeds[0].url, enFeeds[0].name));
-                }
+                enPromises.push(this.fetchSingleRssJson(gNewsEnCat, 'Google News'));
             }
 
             const results = await Promise.allSettled(enPromises);
             results.forEach(r => {
-                if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-                    rawPool.push(...r.value);
-                }
+                if (r.status === 'fulfilled' && Array.isArray(r.value)) rawPool.push(...r.value);
             });
 
             if (rawPool.length === 0 && !query) {
                 try {
-                    const ok = await this.fetchJson('https://ok.surf/api/v1/cors/news-feed', 4500);
+                    const ok = await this.fetchJson('https://ok.surf/api/v1/cors/news-feed', 5000);
                     const flat = Object.values(ok || {}).flat();
                     rawPool.push(...flat.map(it => ({
                         title: it.title,
@@ -759,7 +794,6 @@ export default class NewsWidget extends BaseWidget {
             }
         }
 
-        // Abort applying results if user switched query/lang while fetch was in flight
         if (this.getCacheKey() !== activeKey) return;
 
         const cleaned = normalizeArticles(rawPool, { lang, query, limit: 16 });
@@ -775,6 +809,13 @@ export default class NewsWidget extends BaseWidget {
             this.lastFetched = Date.now();
             this.status = query ? 'empty' : 'error';
         }
+        NEWS_RUNTIME_STATE.set(rtKey, {
+            articles: this.articles,
+            status: this.status,
+            lastFetched: this.lastFetched,
+            attemptedKey: activeKey,
+            fetching: false
+        });
     }
 
     render() {
@@ -869,6 +910,9 @@ export default class NewsWidget extends BaseWidget {
             refreshBtn.addEventListener('click', async e => {
                 e.stopPropagation();
                 refreshBtn.classList.add('spinning');
+                const rtKey = `${this.config.id}::${this.getCacheKey()}`;
+                NEWS_RUNTIME_STATE.delete(rtKey);
+                this._fetchAttemptedKey = '';
                 await this.fetchLiveNews(true);
                 refreshBtn.classList.remove('spinning');
                 this.updateConfig({ lastUpdate: Date.now() }, true);
@@ -971,6 +1015,7 @@ export default class NewsWidget extends BaseWidget {
             this.articles = [];
             this.lastFetched = 0;
             this._fetchAttemptedKey = '';
+            NEWS_RUNTIME_STATE.delete(`${this.config.id}::${this.getCacheKey()}`);
             close();
             this.updateConfig({ query: q, region: selectedRegion, lang: selectedLang, lastUpdate: 0 }, true);
         });
