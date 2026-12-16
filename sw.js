@@ -1,12 +1,12 @@
-const CACHE_NAME = 'prospace-cache-v0.9.12';
+const CACHE_NAME = 'prospace-cache-v0.9.13';
 const urlsToCache = [
   './',
   './index.html',
   'index.html',
   './css/style.css',
-  './css/style.css?v=0.7.10',
+  './css/style.css?v=0.7.11',
   './js/app.js',
-  './js/app.js?v=0.7.10',
+  './js/app.js?v=0.7.11',
   './js/grid.js',
   './js/storage.js',
   './js/hub.js',
@@ -129,5 +129,17 @@ self.addEventListener('fetch', event => {
       if (netRes) return netRes;
       return new Response('', { status: 404, statusText: 'Not Found' });
     })()
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientsList => {
+      for (const client of clientsList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+    })
   );
 });

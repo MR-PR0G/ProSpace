@@ -136,7 +136,7 @@
     "id": "calendar",
     "name": "Calendar & Events",
     "author": "MR Prog",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "downloads": "14",
     "category": "productivity",
     "defaultW": 2,
@@ -146,7 +146,7 @@
     "maxW": 4,
     "maxH": 4,
     "verified": true,
-    "description": "Responsive Solar Hijri (Shamsi) & Gregorian calendar with adaptive layouts across all sizes, events, and reminders.",
+    "description": "Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.",
     "scriptUrl": "./widgets/community/calendar.js"
   }
 ]
