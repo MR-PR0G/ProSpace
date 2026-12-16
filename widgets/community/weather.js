@@ -51,6 +51,7 @@ const WEATHER_STYLES_CSS = `
         justify-content: space-between; gap: 6px;
         overflow: hidden; position: relative; user-select: none;
         min-height: 0; min-width: 0; border-radius: inherit;
+        container-type: inline-size;
         background: radial-gradient(120% 90% at 92% 0%, rgba(56, 189, 248, 0.12), transparent 60%);
     }
     .wtr-box.wtr-tone-clear.wtr-day {
@@ -195,11 +196,15 @@ const WEATHER_STYLES_CSS = `
     /* 2x2 / 2x3+ Standard Card */
     .wtr-hero-row {
         display: flex; align-items: center; justify-content: space-between;
-        gap: 8px; min-height: 0; flex-shrink: 0;
+        gap: 6px; min-height: 0; min-width: 0; flex-shrink: 0; overflow: hidden;
+    }
+    .wtr-hero-text {
+        min-width: 0; flex: 1; overflow: hidden;
     }
     .wtr-temp-hero {
-        font-size: 30px; font-weight: 800; color: var(--text-primary);
-        line-height: 0.95; letter-spacing: -1.1px; font-variant-numeric: tabular-nums;
+        font-size: clamp(22px, 9.5cqi, 32px); font-weight: 800; color: var(--text-primary);
+        line-height: 0.96; letter-spacing: -1px; font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
     .wtr-desc-text {
         font-size: 10.5px; font-weight: 600; color: var(--text-secondary);
@@ -208,9 +213,11 @@ const WEATHER_STYLES_CSS = `
     .wtr-hl-text {
         font-size: 9.5px; font-weight: 600; color: var(--text-secondary); opacity: 0.85;
         margin-top: 1px; font-variant-numeric: tabular-nums;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .wtr-hero-icon-wrap {
-        width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+        width: clamp(32px, 11.5cqi, 44px); height: clamp(32px, 11.5cqi, 44px);
+        border-radius: 11px; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
         background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.08);
     }
@@ -220,14 +227,18 @@ const WEATHER_STYLES_CSS = `
 
     .wtr-metrics-strip {
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px; width: 100%; flex-shrink: 0;
+        gap: 3px; width: 100%; flex-shrink: 0; min-width: 0;
+    }
+    .wtr-metrics-strip.cols-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
     }
     .wtr-metric-pill {
-        display: flex; align-items: center; justify-content: center; gap: 4px;
-        padding: 4px 5px; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center; gap: 3px;
+        padding: 4px 4px; border-radius: 8px;
         background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07);
-        color: var(--text-secondary); font-size: 9.5px; font-weight: 600;
-        white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums;
+        color: var(--text-secondary); font-size: 9px; font-weight: 700;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+        min-width: 0;
     }
     body.light-mode .wtr-metric-pill {
         background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
@@ -275,12 +286,12 @@ const WEATHER_STYLES_CSS = `
 
     /* Wide 3x2..4x4 Bento Dashboard */
     .wtr-wide-grid {
-        flex: 1; display: grid; grid-template-columns: 1fr 1.25fr;
-        gap: 10px; min-height: 0; width: 100%; overflow: hidden;
+        flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: 9px; min-height: 0; min-width: 0; width: 100%; overflow: hidden;
     }
     .wtr-wide-left {
         display: flex; flex-direction: column; justify-content: space-between;
-        min-width: 0; min-height: 0; gap: 6px;
+        min-width: 0; min-height: 0; gap: 6px; overflow: hidden;
     }
     .wtr-wide-right {
         display: flex; flex-direction: column; justify-content: space-between;
@@ -288,16 +299,22 @@ const WEATHER_STYLES_CSS = `
     }
     .wtr-daily-list {
         display: flex; flex-direction: column; justify-content: space-between;
-        gap: 3px; flex: 1; min-height: 0; overflow: hidden;
+        gap: 3px; flex: 1; min-height: 0; min-width: 0; overflow: hidden;
     }
     .wtr-daily-row {
-        display: grid; grid-template-columns: 40px 20px 1fr 52px;
-        align-items: center; gap: 6px; padding: 3px 7px; border-radius: 8px;
+        display: grid; grid-template-columns: 35px 16px minmax(18px, 1fr) 44px;
+        align-items: center; gap: 5px; padding: 3.5px 6px; border-radius: 8px;
         background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.055);
-        font-size: 10px; font-variant-numeric: tabular-nums;
+        font-size: 9.5px; font-variant-numeric: tabular-nums; min-width: 0;
     }
     body.light-mode .wtr-daily-row {
         background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.07);
+    }
+    @container (max-width: 285px) {
+        .wtr-daily-row { grid-template-columns: 34px 16px 1fr; }
+        .wtr-daily-row .wtr-bar-track { display: none; }
+        .wtr-wide-left .wtr-hero-icon-wrap { width: 32px !important; height: 32px !important; }
+        .wtr-wide-left .wtr-hero-icon-wrap svg { width: 22px; height: 22px; }
     }
     .wtr-bar-track {
         height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.22);
@@ -503,7 +520,7 @@ export default class WeatherWidget extends BaseWidget {
             maxH: 4,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '2.0.0',
+            version: '2.0.1',
             downloads: '42',
             description: 'Minimal Open-Meteo & Air Quality dashboard adaptive across every 1x1 to 4x4 grid size with full telemetry popup.',
             defaultConfig: {
@@ -929,19 +946,19 @@ export default class WeatherWidget extends BaseWidget {
                     <div class="wtr-wide-grid">
                         <div class="wtr-wide-left">
                             <div class="wtr-hero-row">
-                                <div>
-                                    <div class="wtr-temp-hero" style="font-size:${h >= 3 ? '36px' : '32px'};">${snap.temp}${snap.unitSymbol}</div>
+                                <div class="wtr-hero-text">
+                                    <div class="wtr-temp-hero">${snap.temp}${snap.unitSymbol}</div>
                                     <div class="wtr-desc-text">${snap.weatherInfo.desc}</div>
-                                    <div class="wtr-hl-text">Feels ${snap.feelsLike}° · H ${snap.highToday}° L ${snap.lowToday}°</div>
+                                    <div class="wtr-hl-text">Feels ${snap.feelsLike}° · ${snap.highToday}°/${snap.lowToday}°</div>
                                 </div>
-                                <div class="wtr-hero-icon-wrap" style="width:46px; height:46px;">
-                                    ${this.scaleSvg(snap.weatherInfo.iconSvg, 34)}
+                                <div class="wtr-hero-icon-wrap">
+                                    ${this.scaleSvg(snap.weatherInfo.iconSvg, 28)}
                                 </div>
                             </div>
-                            <div class="wtr-metrics-strip">
+                            <div class="wtr-metrics-strip ${w === 3 ? 'cols-2' : ''}">
                                 <div class="wtr-metric-pill" title="Humidity"><span>💧 ${snap.humidity}%</span></div>
                                 <div class="wtr-metric-pill" title="Wind"><span>💨 ${snap.wind} ${snap.windDir}</span></div>
-                                <div class="wtr-metric-pill" title="Pressure"><span>⏱ ${snap.pressure}</span></div>
+                                ${w >= 4 ? `<div class="wtr-metric-pill" title="Pressure"><span>⏱ ${snap.pressure}</span></div>` : ''}
                             </div>
                             ${h >= 3 ? this.renderMiniHourly(snap, 4) : ''}
                         </div>
