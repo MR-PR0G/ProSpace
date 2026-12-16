@@ -640,7 +640,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 3, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.1.0',
+            version: '3.1.1',
             downloads: '11.2k',
             description: 'Live TradingView & scrollable OHLC candlestick terminal with 1D/1W/1M/1Y ranges, connection status dot, and 15s smart background sync.',
             defaultConfig: {
@@ -2631,60 +2631,55 @@ export default class FinanceWidget extends BaseWidget {
         const diag = this.diagnostics || {};
         const st = this.getUiConnectionStatus();
         const dotColor = st.state === 'live' ? '#10b981' : (st.state === 'syncing' ? '#f59e0b' : '#ef4444');
-        const usdRate = this.getUsdToTomanRate();
-        const gold18k = this.getAsset('GOLD_18K');
-        const coin = this.getAsset('COIN');
-        const goldOz = this.getAsset('GOLD');
+        const onlineText = (typeof navigator === 'undefined' || navigator.onLine !== false) ? 'Online' : 'Offline';
+        const isLight = typeof document !== 'undefined' && document.body.classList.contains('light-mode');
+        const sheetBg = isLight ? 'rgba(248,250,252,0.98)' : 'rgba(20,24,38,0.96)';
+        const sheetBorder = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)';
+        const txtMain = isLight ? '#0f172a' : '#f8fafc';
+        const txtMuted = isLight ? '#64748b' : '#94a3b8';
+        const rowBg = isLight ? 'rgba(15,23,42,0.04)' : 'rgba(255,255,255,0.04)';
 
         const modal = document.createElement('div');
         modal.id = 'fin-diag-modal';
         modal.innerHTML = `
             <div class="fin-modal-overlay" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.65); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); padding:16px;">
-                <div class="fin-modal-card" style="width:100%; max-width:400px; background:rgba(20,24,38,0.96); border:1px solid rgba(255,255,255,0.14); border-radius:18px; padding:20px; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
+                <div class="fin-modal-card" style="width:100%; max-width:380px; background:${sheetBg}; border:1px solid ${sheetBorder}; border-radius:18px; padding:18px; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:${txtMain}; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; border-bottom:1px solid ${sheetBorder}; padding-bottom:10px;">
                         <div style="display:flex; align-items:center; gap:8px;">
                             <span style="width:9px; height:9px; border-radius:50%; background:${dotColor}; box-shadow:0 0 8px ${dotColor};"></span>
-                            <span style="font-size:14px; font-weight:700; letter-spacing:-0.2px;">Live Market Diagnostics</span>
+                            <span style="font-size:14px; font-weight:700; letter-spacing:-0.2px;">Feed Connection Diagnostics</span>
                         </div>
-                        <button type="button" class="fin-modal-close" style="background:rgba(255,255,255,0.08); border:none; color:#94a3b8; width:26px; height:26px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
+                        <button type="button" class="fin-modal-close" style="background:${rowBg}; border:none; color:${txtMuted}; width:26px; height:26px; border-radius:50%; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; margin-bottom:16px;">
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Connection Status</span>
-                            <span style="font-weight:700; color:${dotColor};">${st.label} (${diag.httpCode || 0})</span>
+                        <div style="display:flex; justify-content:space-between; padding:7px 10px; border-radius:9px; background:${rowBg};">
+                            <span style="color:${txtMuted};">Connection Status</span>
+                            <span style="font-weight:700; color:${dotColor};">${st.label}</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Primary Source</span>
-                            <span style="font-weight:600; color:#e2e8f0; font-size:11.5px;">${diag.source || 'Cached'}</span>
+                        <div style="display:flex; justify-content:space-between; padding:7px 10px; border-radius:9px; background:${rowBg};">
+                            <span style="color:${txtMuted};">Network / HTTP</span>
+                            <span style="font-weight:700; color:${txtMain};">${onlineText} (HTTP ${diag.httpCode || 0})</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Latency / Auto-Sync</span>
-                            <span style="font-weight:700; color:#60a5fa; font-variant-numeric:tabular-nums;">${diag.latency || 0} ms • Every 15s</span>
+                        <div style="display:flex; justify-content:space-between; padding:7px 10px; border-radius:9px; background:${rowBg};">
+                            <span style="color:${txtMuted};">Primary Feed Source</span>
+                            <span style="font-weight:600; color:${txtMain}; font-size:11.5px;">${diag.source || 'Offline Cache'}</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Free Market USD/TMN</span>
-                            <span style="font-weight:700; color:#34d399; font-variant-numeric:tabular-nums;">${usdRate.toLocaleString('en-US')} TMN</span>
+                        <div style="display:flex; justify-content:space-between; padding:7px 10px; border-radius:9px; background:${rowBg};">
+                            <span style="color:${txtMuted};">Roundtrip Latency</span>
+                            <span style="font-weight:700; color:#60a5fa; font-variant-numeric:tabular-nums;">${diag.latency || 0} ms</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Gold 18K (Gram)</span>
-                            <span style="font-weight:700; color:#fbbf24; font-variant-numeric:tabular-nums;">${this.formatPrice(gold18k?.price, gold18k)}</span>
+                        <div style="display:flex; justify-content:space-between; padding:7px 10px; border-radius:9px; background:${rowBg};">
+                            <span style="color:${txtMuted};">Auto-Refresh Interval</span>
+                            <span style="font-weight:600; color:${txtMain};">Every 15 seconds (Active Tab)</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Emami Gold Coin</span>
-                            <span style="font-weight:700; color:#fbbf24; font-variant-numeric:tabular-nums;">${this.formatPrice(coin?.price, coin)}</span>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Spot Gold (Ounce)</span>
-                            <span style="font-weight:600; color:#cbd5e1; font-variant-numeric:tabular-nums;">$${goldOz?.price ? goldOz.price.toFixed(2) : '---'}</span>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.04);">
-                            <span style="color:#94a3b8;">Last Live Sync</span>
-                            <span style="font-weight:600; color:#94a3b8; font-variant-numeric:tabular-nums;">${diag.timestamp || '--:--'}</span>
+                        <div style="display:flex; justify-content:space-between; padding:7px 10px; border-radius:9px; background:${rowBg};">
+                            <span style="color:${txtMuted};">Last Live Sync</span>
+                            <span style="font-weight:600; color:${txtMuted}; font-variant-numeric:tabular-nums;">${diag.timestamp || '--:--'}</span>
                         </div>
                     </div>
                     <div style="display:flex; gap:8px;">
                         <button type="button" class="fin-modal-resync" style="flex:1; padding:9px 12px; border-radius:10px; background:#2563eb; color:#fff; font-size:12px; font-weight:700; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">Force Resync Feed</button>
-                        <button type="button" class="fin-modal-done" style="padding:9px 16px; border-radius:10px; background:rgba(255,255,255,0.08); color:#f8fafc; font-size:12px; font-weight:600; border:1px solid rgba(255,255,255,0.1); cursor:pointer;">Close</button>
+                        <button type="button" class="fin-modal-done" style="padding:9px 16px; border-radius:10px; background:${rowBg}; color:${txtMain}; font-size:12px; font-weight:600; border:1px solid ${sheetBorder}; cursor:pointer;">Close</button>
                     </div>
                 </div>
             </div>

@@ -76,7 +76,7 @@ const WEATHER_STYLES_CSS = `
         min-width: 0; flex: 1; overflow: hidden;
     }
     .wtr-loc-name {
-        font-size: 11px; font-weight: 700; color: var(--text-primary);
+        font-size: 12px; font-weight: 700; color: var(--text-primary);
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         letter-spacing: -0.15px;
     }
@@ -202,21 +202,21 @@ const WEATHER_STYLES_CSS = `
         min-width: 0; flex: 1; overflow: hidden;
     }
     .wtr-temp-hero {
-        font-size: clamp(22px, 9.5cqi, 32px); font-weight: 800; color: var(--text-primary);
+        font-size: clamp(27px, 11.5cqi, 36px); font-weight: 800; color: var(--text-primary);
         line-height: 0.96; letter-spacing: -1px; font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
     .wtr-desc-text {
-        font-size: 10.5px; font-weight: 600; color: var(--text-secondary);
+        font-size: 11.5px; font-weight: 600; color: var(--text-secondary);
         margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .wtr-hl-text {
-        font-size: 9.5px; font-weight: 600; color: var(--text-secondary); opacity: 0.85;
+        font-size: 10.5px; font-weight: 600; color: var(--text-secondary); opacity: 0.88;
         margin-top: 1px; font-variant-numeric: tabular-nums;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .wtr-hero-icon-wrap {
-        width: clamp(32px, 11.5cqi, 44px); height: clamp(32px, 11.5cqi, 44px);
+        width: clamp(36px, 12cqi, 46px); height: clamp(36px, 12cqi, 46px);
         border-radius: 11px; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
         background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.08);
@@ -233,10 +233,10 @@ const WEATHER_STYLES_CSS = `
         grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
     }
     .wtr-metric-pill {
-        display: flex; align-items: center; justify-content: center; gap: 3px;
-        padding: 4px 4px; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center; gap: 4px;
+        padding: 4.5px 6px; border-radius: 8px;
         background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07);
-        color: var(--text-secondary); font-size: 9px; font-weight: 700;
+        color: var(--text-secondary); font-size: 10px; font-weight: 700;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
         min-width: 0;
     }
@@ -302,10 +302,10 @@ const WEATHER_STYLES_CSS = `
         gap: 3px; flex: 1; min-height: 0; min-width: 0; overflow: hidden;
     }
     .wtr-daily-row {
-        display: grid; grid-template-columns: 35px 16px minmax(18px, 1fr) 44px;
-        align-items: center; gap: 5px; padding: 3.5px 6px; border-radius: 8px;
+        display: grid; grid-template-columns: 38px 18px minmax(20px, 1fr) 48px;
+        align-items: center; gap: 5px; padding: 4px 7px; border-radius: 8px;
         background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.055);
-        font-size: 9.5px; font-variant-numeric: tabular-nums; min-width: 0;
+        font-size: 10.5px; font-variant-numeric: tabular-nums; min-width: 0;
     }
     body.light-mode .wtr-daily-row {
         background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.07);
@@ -520,7 +520,7 @@ export default class WeatherWidget extends BaseWidget {
             maxH: 4,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '2.0.1',
+            version: '2.0.2',
             downloads: '42',
             description: 'Minimal Open-Meteo & Air Quality dashboard adaptive across every 1x1 to 4x4 grid size with full telemetry popup.',
             defaultConfig: {

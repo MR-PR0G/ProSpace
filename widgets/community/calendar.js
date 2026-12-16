@@ -597,7 +597,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.0',
+            version: '2.2.1',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -628,24 +628,34 @@ export default class CalendarWidget extends BaseWidget {
         return `${GREG_MONTHS[gm - 1].slice(0, 3)} ${gd}, ${gy}`;
     }
 
-    getUpcomingEvents() {
-        const events = Array.isArray(this.config.events) ? this.config.events : [];
+    getUpcomingEvents(sourceEvents = null) {
+        const events = Array.isArray(sourceEvents)
+            ? sourceEvents
+            : (Array.isArray(this.config.events) ? this.config.events : []);
+        if (events.length === 0) return [];
         const calType = this.config.calendarType || 'gregorian';
         const now = this.getTodayDateObj();
         const expanded = [];
+        const seenKeys = new Set();
 
-        for (let offset = 0; offset < 30; offset++) {
+        for (let offset = 0; offset < 60; offset++) {
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
             const iso = formatIso(d.getFullYear(), d.getMonth() + 1, d.getDate());
             for (const ev of events) {
                 if (eventMatchesDate(ev, iso, calType)) {
-                    expanded.push({ ...ev, occurrenceDate: iso });
+                    const uniq = `${ev.id}::${iso}`;
+                    if (!seenKeys.has(uniq)) {
+                        seenKeys.add(uniq);
+                        expanded.push({ ...ev, occurrenceDate: iso });
+                    }
                 }
             }
         }
 
+        const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 59);
+        const cutoffIso = formatIso(cutoff.getFullYear(), cutoff.getMonth() + 1, cutoff.getDate());
         const futureOneOff = events
-            .filter(ev => (ev.repeat || 'none') === 'none' && ev.date > formatIso(now.getFullYear(), now.getMonth() + 1, now.getDate() + 29))
+            .filter(ev => (ev.repeat || 'none') === 'none' && ev.date && ev.date > cutoffIso)
             .map(ev => ({ ...ev, occurrenceDate: ev.date }));
 
         const merged = [...expanded, ...futureOneOff];
@@ -1047,7 +1057,11 @@ export default class CalendarWidget extends BaseWidget {
                 .map(e => ({ ...e, occurrenceDate: selectedIso }))
                 .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
-            const listEvents = activeTab === 'day' ? dayEvents : this.getUpcomingEvents();
+            const upcomingEvents = this.getUpcomingEvents(events);
+            const allSavedFallback = upcomingEvents.length > 0
+                ? upcomingEvents
+                : [...events].map(e => ({ ...e, occurrenceDate: e.date })).sort((a, b) => (b.occurrenceDate || '').localeCompare(a.occurrenceDate || ''));
+            const listEvents = activeTab === 'day' ? dayEvents : allSavedFallback;
 
             const [selGy, selGm, selGd] = selectedIso.split('-').map(Number);
             const selJ = toJalaali(selGy, selGm, selGd);
@@ -1159,7 +1173,7 @@ export default class CalendarWidget extends BaseWidget {
                                     ${isJalali ? `رویدادهای روز (${dayEvents.length})` : `Selected Day (${dayEvents.length})`}
                                 </button>
                                 <button type="button" class="cal-tab-btn ${activeTab === 'upcoming' ? 'active' : ''}" data-tab="upcoming">
-                                    ${isJalali ? 'آینده' : 'Upcoming'}
+                                    ${isJalali ? `آینده و همه (${allSavedFallback.length})` : `Upcoming (${allSavedFallback.length})`}
                                 </button>
                             </div>
                         </div>
@@ -1291,7 +1305,8 @@ export default class CalendarWidget extends BaseWidget {
                     category: selectedCategory,
                     repeat
                 });
-                this.updateConfig({ events }, true);
+                this.config.events = [...events];
+                this.updateConfig({ events: this.config.events }, true);
                 this.checkDueReminders();
                 activeTab = 'day';
                 renderModalContent();
@@ -1310,7 +1325,8 @@ export default class CalendarWidget extends BaseWidget {
                     const targetId = parseInt(btn.getAttribute('data-id'), 10);
                     const idx = events.findIndex(e => e.id === targetId);
                     if (idx !== -1) events.splice(idx, 1);
-                    this.updateConfig({ events }, true);
+                    this.config.events = [...events];
+                    this.updateConfig({ events: this.config.events }, true);
                     renderModalContent();
                 });
             });
