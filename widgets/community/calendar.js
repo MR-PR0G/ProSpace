@@ -105,15 +105,17 @@ const CALENDAR_STYLES_CSS = `
         width: 100%; height: 100%; box-sizing: border-box;
         padding: 8px 10px; display: flex; flex-direction: column;
         justify-content: space-between; overflow: hidden; position: relative;
-        user-select: none; cursor: pointer;
+        user-select: none; cursor: pointer; gap: 4px;
     }
     .cal-1x1 {
         flex: 1; display: flex; flex-direction: column;
         align-items: center; justify-content: center; gap: 1px;
+        min-height: 0;
     }
     .cal-month-tag {
         font-size: 10px; font-weight: 800; text-transform: uppercase;
         letter-spacing: 0.5px; color: #ef4444;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
     }
     .cal-day-num {
         font-size: 26px; font-weight: 800; line-height: 1.05;
@@ -121,73 +123,136 @@ const CALENDAR_STYLES_CSS = `
     }
     .cal-weekday {
         font-size: 10px; font-weight: 600; color: var(--text-secondary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    .cal-subdate {
+        font-size: 9px; font-weight: 600; color: var(--text-secondary); opacity: 0.78;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
     }
     .cal-event-pill {
-        margin-top: 3px; font-size: 9px; font-weight: 700;
+        margin-top: 2px; font-size: 9px; font-weight: 700;
         padding: 1.5px 6px; border-radius: 999px;
         background: rgba(59, 130, 246, 0.18); color: #60a5fa;
         max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        flex-shrink: 0;
     }
     body.light-mode .cal-event-pill { color: #2563eb; }
 
     /* Compact Horizontal (h=1, w>=2) */
     .cal-compact-row {
         flex: 1; display: flex; align-items: center; justify-content: space-between;
-        gap: 10px; min-height: 0;
+        gap: 10px; min-height: 0; min-width: 0;
     }
     .cal-compact-date {
         display: flex; align-items: center; gap: 8px; flex-shrink: 0;
     }
     .cal-compact-next {
         flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end;
-        gap: 2px;
+        justify-content: center; gap: 2px; text-align: right;
     }
     .cal-next-title {
         font-size: 11px; font-weight: 700; color: var(--text-primary);
         max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .cal-next-cd {
-        font-size: 9.5px; font-weight: 700; color: #60a5fa;
+        font-size: 9.5px; font-weight: 700; color: #60a5fa; white-space: nowrap;
+    }
+    body.light-mode .cal-next-cd { color: #2563eb; }
+
+    /* Vertical Agenda Card (w=1, h>=2) */
+    .cal-vert-top {
+        display: flex; flex-direction: column; align-items: center; text-align: center;
+        padding-bottom: 5px; border-bottom: 1px solid var(--panel-border); flex-shrink: 0; gap: 1px;
+    }
+    .cal-vert-list {
+        flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px;
+        overflow-y: auto; justify-content: flex-start;
+    }
+    .cal-vert-chip {
+        display: flex; flex-direction: column; gap: 1px; padding: 4px 6px;
+        border-radius: 7px; background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--panel-border); flex-shrink: 0;
+    }
+    body.light-mode .cal-vert-chip { background: rgba(0, 0, 0, 0.04); }
+    .cal-vert-day-row {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 3px 5px; border-radius: 6px; font-size: 9.5px; font-weight: 600;
+        color: var(--text-secondary); background: rgba(255, 255, 255, 0.03);
+    }
+    .cal-vert-day-row.today {
+        background: rgba(59, 130, 246, 0.22); color: #60a5fa; font-weight: 700;
     }
 
-    /* Expanded Widget Grid (h>=2) */
+    /* Expanded Widget Grid (w>=2, h>=2) */
     .cal-exp-head {
         display: flex; align-items: center; justify-content: space-between;
-        flex-shrink: 0; margin-bottom: 4px;
+        flex-shrink: 0; gap: 6px;
     }
     .cal-exp-title {
         font-size: 11.5px; font-weight: 800; color: var(--text-primary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cal-split-wrap {
+        flex: 1; min-height: 0; display: grid;
+        grid-template-columns: 1.25fr 0.85fr; gap: 10px; align-items: stretch;
+    }
+    .cal-split-left {
+        display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 4px;
+    }
+    .cal-split-right {
+        display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 5px;
+        padding-left: 9px; border-left: 1px solid var(--panel-border);
+    }
+    .cal-split-today-box {
+        display: flex; flex-direction: column; gap: 1px; flex-shrink: 0;
+        padding-bottom: 4px; border-bottom: 1px solid var(--panel-border);
     }
     .cal-mini-grid {
-        display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
-        text-align: center; font-size: 9.5px; flex-shrink: 0;
+        display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-rows: auto repeat(var(--cal-weeks, 5), minmax(0, 1fr));
+        gap: 2px; text-align: center; font-size: 9.5px;
+        flex: 1; min-height: 0; align-items: stretch;
+    }
+    .cal-w-box.cal-tall .cal-mini-grid {
+        font-size: 10.5px; gap: 3px;
     }
     .cal-mini-dow {
-        font-size: 8.5px; font-weight: 700; color: var(--text-secondary); opacity: 0.7;
-        padding-bottom: 2px;
+        font-size: 8.5px; font-weight: 700; color: var(--text-secondary); opacity: 0.72;
+        display: flex; align-items: center; justify-content: center;
     }
     .cal-mini-cell {
-        padding: 2px 0; border-radius: 5px; font-weight: 600;
+        border-radius: 6px; font-weight: 600;
         color: var(--text-primary); position: relative;
+        display: flex; align-items: center; justify-content: center;
+        min-height: 0; transition: background 0.12s;
     }
+    .cal-mini-cell:hover { background: rgba(255, 255, 255, 0.08); }
     .cal-mini-cell.today {
         background: #3b82f6; color: #fff; font-weight: 800;
     }
     .cal-mini-cell.has-event::after {
-        content: ''; position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
-        width: 3px; height: 3px; border-radius: 50%; background: #f59e0b;
+        content: ''; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+        width: 3.5px; height: 3.5px; border-radius: 50%; background: #f59e0b;
     }
+    .cal-mini-cell.today.has-event::after { background: #fde047; }
     .cal-events-list {
-        flex: 1; display: flex; flex-direction: column; gap: 3px;
-        margin-top: 5px; overflow-y: auto; min-height: 0;
+        flex: 0 1 auto; display: flex; flex-direction: column; gap: 3px;
+        overflow-y: auto; min-height: 0;
+    }
+    .cal-split-right .cal-events-list {
+        flex: 1;
     }
     .cal-ev-row {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 3px 6px; border-radius: 6px;
+        padding: 3.5px 6px; border-radius: 7px;
         background: rgba(0, 0, 0, 0.16); border: 1px solid var(--panel-border);
-        font-size: 10px; gap: 6px;
+        font-size: 10px; gap: 6px; flex-shrink: 0;
     }
     body.light-mode .cal-ev-row { background: rgba(0, 0, 0, 0.04); }
+    .cal-empty-note {
+        font-size: 9.5px; color: var(--text-secondary); opacity: 0.65;
+        text-align: center; padding: 4px 2px;
+    }
 
     /* Full Calendar App Modal */
     .cal-modal-overlay {
@@ -302,10 +367,10 @@ export default class CalendarWidget extends BaseWidget {
             label: 'Calendar & Events',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
             defaultW: 2, defaultH: 2,
-            minW: 1, minH: 1, maxW: 4, maxH: 3,
+            minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.0.0',
+            version: '2.1.0',
             downloads: '1.2k',
             description: 'Full Solar Hijri (Shamsi) & Gregorian calendar app with day/month/year navigation, events, and reminders.',
             defaultConfig: {
@@ -345,6 +410,8 @@ export default class CalendarWidget extends BaseWidget {
         if (isJalali) {
             const j = toJalaali(gy, gm, gd);
             const weekday = new Intl.DateTimeFormat('fa-IR', { weekday: 'short' }).format(now);
+            const weekdayLong = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(now);
+            const gregShort = `${now.toLocaleDateString('en-US', { month: 'short' })} ${gd}`;
             return {
                 isJalali: true,
                 year: j.jy,
@@ -353,9 +420,12 @@ export default class CalendarWidget extends BaseWidget {
                 monthShort: JALALI_MONTHS_FA[j.jm - 1],
                 monthLong: `${JALALI_MONTHS_FA[j.jm - 1]} ${j.jy}`,
                 weekday,
+                weekdayLong,
+                secondaryShort: gregShort,
                 todayIso: formatIso(gy, gm, gd)
             };
         }
+        const j = toJalaali(gy, gm, gd);
         return {
             isJalali: false,
             year: gy,
@@ -364,6 +434,8 @@ export default class CalendarWidget extends BaseWidget {
             monthShort: now.toLocaleDateString('en-US', { month: 'short' }),
             monthLong: `${GREG_MONTHS[gm - 1]} ${gy}`,
             weekday: now.toLocaleDateString('en-US', { weekday: 'short' }),
+            weekdayLong: now.toLocaleDateString('en-US', { weekday: 'long' }),
+            secondaryShort: `${j.jd} ${JALALI_MONTHS_FA[j.jm - 1]}`,
             todayIso: formatIso(gy, gm, gd)
         };
     }
@@ -407,6 +479,30 @@ export default class CalendarWidget extends BaseWidget {
         return cells;
     }
 
+    escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    buildUpcomingDaysPreview(count = 4, isJalali = false) {
+        const eventSet = new Set((this.config.events || []).map(e => e.date));
+        const days = [];
+        const base = new Date();
+        for (let i = 0; i < count; i++) {
+            const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+            const iso = formatIso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+            let dayNum = d.getDate();
+            let wd = d.toLocaleDateString('en-US', { weekday: 'short' });
+            if (isJalali) {
+                dayNum = toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate()).jd;
+                wd = new Intl.DateTimeFormat('fa-IR', { weekday: 'short' }).format(d);
+            }
+            days.push({ iso, dayNum, wd, isToday: i === 0, hasEvent: eventSet.has(iso) });
+        }
+        return days;
+    }
+
     render() {
         ensureCalendarStyles();
         const id = this.config.id;
@@ -430,22 +526,60 @@ export default class CalendarWidget extends BaseWidget {
         }
 
         if (h === 1) {
+            const rightEvents = upcoming.slice(0, w >= 3 ? 2 : 1);
             return `
                 <div class="cal-w-box" id="cal-box-${id}">
                     <div class="cal-compact-row">
                         <div class="cal-compact-date">
-                            <span class="cal-day-num" style="font-size:22px;">${info.day}</span>
-                            <div style="display:flex; flex-direction:column;">
+                            <span class="cal-day-num" style="font-size:${w >= 3 ? 24 : 22}px;">${info.day}</span>
+                            <div style="display:flex; flex-direction:column; min-width:0;">
                                 <span class="cal-month-tag">${info.monthShort}</span>
-                                <span class="cal-weekday">${info.weekday}</span>
+                                <span class="cal-weekday">${w >= 3 ? info.weekdayLong : info.weekday}</span>
                             </div>
                         </div>
                         <div class="cal-compact-next">
-                            ${nextEv ? `
-                                <span class="cal-next-title">${nextEv.title}</span>
-                                <span class="cal-next-cd">${this.getDaysLeftLabel(nextEv.date)}</span>
-                            ` : `<span class="cal-weekday">Tap to open calendar</span>`}
+                            ${rightEvents.length > 0 ? rightEvents.map(ev => `
+                                <div style="display:flex; align-items:center; justify-content:flex-end; gap:5px; max-width:100%; min-width:0;">
+                                    <span class="cal-next-title">${this.escapeHtml(ev.title)}</span>
+                                    <span class="cal-next-cd">${this.getDaysLeftLabel(ev.date)}</span>
+                                </div>
+                            `).join('') : `
+                                <span class="cal-next-title">${info.monthLong}</span>
+                                <span class="cal-subdate">${info.secondaryShort}</span>
+                            `}
                         </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Tall narrow column (1x2, 1x3, 1x4): vertical Day + Events/Agenda
+        if (w === 1) {
+            const maxEvents = h >= 4 ? 6 : (h === 3 ? 4 : 2);
+            const vertEvents = upcoming.slice(0, maxEvents);
+            const dayPreview = vertEvents.length === 0
+                ? this.buildUpcomingDaysPreview(h >= 3 ? 4 : 3, info.isJalali)
+                : [];
+            return `
+                <div class="cal-w-box" id="cal-box-${id}">
+                    <div class="cal-vert-top">
+                        <span class="cal-month-tag">${info.monthShort}</span>
+                        <span class="cal-day-num" style="font-size:${h >= 3 ? 28 : 24}px;">${info.day}</span>
+                        <span class="cal-weekday">${info.weekday}</span>
+                        ${h >= 3 ? `<span class="cal-subdate">${info.secondaryShort}</span>` : ''}
+                    </div>
+                    <div class="cal-vert-list">
+                        ${vertEvents.length > 0 ? vertEvents.map(ev => `
+                            <div class="cal-vert-chip">
+                                <span style="font-size:10px; font-weight:700; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${this.escapeHtml(ev.title)}</span>
+                                <span class="cal-next-cd" style="font-size:8.5px;">${this.getDaysLeftLabel(ev.date)}${ev.time ? ' • ' + ev.time : ''}</span>
+                            </div>
+                        `).join('') : dayPreview.map(d => `
+                            <div class="cal-vert-day-row ${d.isToday ? 'today' : ''}" data-iso="${d.iso}">
+                                <span>${d.wd}</span>
+                                <span>${d.dayNum}</span>
+                            </div>
+                        `).join('')}
                     </div>
                 </div>
             `;
@@ -453,24 +587,66 @@ export default class CalendarWidget extends BaseWidget {
 
         const dows = info.isJalali ? JALALI_WEEKDAYS_SHORT_FA : GREG_WEEKDAYS_SHORT;
         const cells = this.buildMonthCells(info.year, info.month, info.isJalali);
+        const weekCount = Math.max(4, Math.ceil(cells.length / 7));
         const cellsHtml = dows.map(d => `<div class="cal-mini-dow">${d}</div>`).join('') +
-            cells.map(c => c ? `<div class="cal-mini-cell ${c.isToday ? 'today' : ''} ${c.hasEvent ? 'has-event' : ''}">${c.day}</div>` : `<div></div>`).join('');
+            cells.map(c => c ? `<div class="cal-mini-cell ${c.isToday ? 'today' : ''} ${c.hasEvent ? 'has-event' : ''}" data-iso="${c.iso}">${c.day}</div>` : `<div></div>`).join('');
 
+        // Wide split view (3x2, 4x2, 3x3, 4x3, 4x4)
+        if (w >= 3) {
+            const maxSplitEvents = h >= 4 ? 7 : (h === 3 ? 5 : 3);
+            const splitEvents = upcoming.slice(0, maxSplitEvents);
+            return `
+                <div class="cal-w-box ${h >= 3 ? 'cal-tall' : ''}" id="cal-box-${id}">
+                    <div class="cal-split-wrap">
+                        <div class="cal-split-left">
+                            <div class="cal-exp-head">
+                                <span class="cal-exp-title">${info.monthLong}</span>
+                            </div>
+                            <div class="cal-mini-grid" style="--cal-weeks:${weekCount};" ${info.isJalali ? 'dir="rtl"' : ''}>${cellsHtml}</div>
+                        </div>
+                        <div class="cal-split-right">
+                            <div class="cal-split-today-box">
+                                <div style="display:flex; align-items:baseline; justify-content:space-between; gap:4px;">
+                                    <span class="cal-day-num" style="font-size:${h >= 3 ? 24 : 20}px;">${info.day}</span>
+                                    <span class="cal-weekday">${info.weekdayLong}</span>
+                                </div>
+                                <span class="cal-subdate">${info.secondaryShort}</span>
+                            </div>
+                            <div class="cal-events-list">
+                                ${splitEvents.length > 0 ? splitEvents.map(ev => `
+                                    <div class="cal-ev-row">
+                                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600;">${this.escapeHtml(ev.title)}</span>
+                                        <span class="cal-next-cd" style="flex-shrink:0;">${this.getDaysLeftLabel(ev.date)}</span>
+                                    </div>
+                                `).join('') : `<div class="cal-empty-note">No upcoming events</div>`}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Standard 2-col view (2x2, 2x3, 2x4)
+        const showFooterList = h >= 3 || upcoming.length > 0;
+        const maxBottomEvents = h >= 4 ? 4 : (h === 3 ? 2 : 1);
+        const bottomEvents = upcoming.slice(0, maxBottomEvents);
         return `
-            <div class="cal-w-box" id="cal-box-${id}">
+            <div class="cal-w-box ${h >= 3 ? 'cal-tall' : ''}" id="cal-box-${id}">
                 <div class="cal-exp-head">
                     <span class="cal-exp-title">${info.monthLong}</span>
-                    <span class="cal-event-pill" style="margin:0;">${upcoming.length} upcoming</span>
+                    <span class="cal-event-pill" style="margin:0;">${upcoming.length > 0 ? `${upcoming.length} upcoming` : info.secondaryShort}</span>
                 </div>
-                <div class="cal-mini-grid" ${info.isJalali ? 'dir="rtl"' : ''}>${cellsHtml}</div>
-                <div class="cal-events-list">
-                    ${upcoming.length > 0 ? upcoming.slice(0, 2).map(ev => `
-                        <div class="cal-ev-row">
-                            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600;">${ev.title}</span>
-                            <span class="cal-next-cd" style="flex-shrink:0;">${this.getDaysLeftLabel(ev.date)}</span>
-                        </div>
-                    `).join('') : `<div class="cal-weekday" style="text-align:center; padding:4px 0;">Tap to open full calendar</div>`}
-                </div>
+                <div class="cal-mini-grid" style="--cal-weeks:${weekCount};" ${info.isJalali ? 'dir="rtl"' : ''}>${cellsHtml}</div>
+                ${showFooterList ? `
+                    <div class="cal-events-list" style="max-height:${h >= 4 ? 112 : (h === 3 ? 64 : 26)}px;">
+                        ${bottomEvents.length > 0 ? bottomEvents.map(ev => `
+                            <div class="cal-ev-row">
+                                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600;">${this.escapeHtml(ev.title)}</span>
+                                <span class="cal-next-cd" style="flex-shrink:0;">${this.getDaysLeftLabel(ev.date)}</span>
+                            </div>
+                        `).join('') : `<div class="cal-empty-note">No upcoming events</div>`}
+                    </div>
+                ` : ''}
             </div>
         `;
     }
@@ -481,7 +657,9 @@ export default class CalendarWidget extends BaseWidget {
             box.addEventListener('click', e => {
                 if (document.body.classList.contains('edit-mode')) return;
                 e.stopPropagation();
-                this.openCalendarModal();
+                const cell = e.target.closest('[data-iso]');
+                const targetIso = cell ? cell.getAttribute('data-iso') : null;
+                this.openCalendarModal(targetIso);
             });
         }
         this.checkDueReminders();
@@ -503,7 +681,7 @@ export default class CalendarWidget extends BaseWidget {
         }
     }
 
-    openCalendarModal() {
+    openCalendarModal(initialSelectedIso = null) {
         const existing = document.querySelector('.cal-modal-overlay');
         if (existing) existing.remove();
 
@@ -511,7 +689,7 @@ export default class CalendarWidget extends BaseWidget {
         let info = this.getTodayInfo();
         let viewYear = info.year;
         let viewMonth = info.month;
-        let selectedIso = info.todayIso;
+        let selectedIso = initialSelectedIso || info.todayIso;
 
         const modal = document.createElement('div');
         modal.className = 'cal-modal-overlay';
@@ -585,7 +763,7 @@ export default class CalendarWidget extends BaseWidget {
                         ${displayEvents.length > 0 ? displayEvents.map(ev => `
                             <div class="cal-ev-row" style="padding:7px 10px; font-size:12px;">
                                 <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
-                                    <span style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${ev.title}</span>
+                                    <span style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${this.escapeHtml(ev.title)}</span>
                                     <span style="font-size:10px; color:var(--text-secondary);">${ev.date}${ev.time ? ' • ' + ev.time : ''} • ${this.getDaysLeftLabel(ev.date)}</span>
                                 </div>
                                 <button type="button" class="cal-ev-del" data-id="${ev.id}">&times;</button>

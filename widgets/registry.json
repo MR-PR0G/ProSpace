@@ -103,7 +103,7 @@
     "id": "calendar",
     "name": "Calendar & Events",
     "author": "MR Prog",
-    "version": "1.0.0",
+    "version": "2.1.0",
     "downloads": "14",
     "category": "productivity",
     "defaultW": 2,
@@ -111,9 +111,9 @@
     "minW": 1,
     "minH": 1,
     "maxW": 4,
-    "maxH": 3,
+    "maxH": 4,
     "verified": true,
-    "description": "Responsive smart calendar with monthly overview, custom events, and live countdowns.",
+    "description": "Responsive Solar Hijri (Shamsi) & Gregorian calendar with adaptive layouts across all sizes, events, and reminders.",
     "scriptUrl": "./widgets/community/calendar.js"
   }
 ]

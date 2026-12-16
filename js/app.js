@@ -21,6 +21,27 @@ let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', desi
 window.state = state;
 window.appState = state;
 
+let _prospaceToastTimer = null;
+window.showToast = function showToast(message, duration = 2800) {
+    if (!message) return;
+    let toastEl = document.getElementById('prospace-toast');
+    if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.id = 'prospace-toast';
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = String(message);
+    toastEl.classList.remove('show');
+    void toastEl.offsetWidth;
+    toastEl.classList.add('show');
+    if (_prospaceToastTimer) clearTimeout(_prospaceToastTimer);
+    _prospaceToastTimer = setTimeout(() => {
+        toastEl.classList.remove('show');
+    }, duration);
+};
+
 const grid = new GridEngine();
 let container, blurOverlay, ghost, deleteZone, folderOverlay, dynamicBgLayer;
 
@@ -151,7 +172,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.6';
+        const runningVer = '0.7.7';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -203,7 +224,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.6') {
+            if (targetClean === '0.7.7') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -421,14 +442,18 @@ function createWidgetDOM(w) {
 function updateEditModeScale() {
     const scaleWrapper = document.getElementById('grid-scale-wrapper');
     const container = document.getElementById('grid-container');
+    const editPanel = document.getElementById('edit-panel');
     if (!scaleWrapper || !container) return;
 
     if (!state.editMode) {
         scaleWrapper.style.transform = '';
+        if (editPanel) {
+            editPanel.style.removeProperty('--edit-ws-w');
+            editPanel.style.removeProperty('--edit-ws-h');
+        }
         return;
     }
 
-    const editPanel = document.getElementById('edit-panel');
     const isCollapsed = editPanel && editPanel.classList.contains('collapsed');
 
     const isMobile = window.innerWidth < 640;
@@ -448,6 +473,13 @@ function updateEditModeScale() {
     targetScale = Math.max(0.35, Math.min(maxAllowedScale, targetScale));
 
     scaleWrapper.style.transform = `scale(${targetScale.toFixed(3)})`;
+
+    if (editPanel) {
+        const renderedWsW = Math.round(gridW * targetScale);
+        const renderedWsH = Math.round(gridH * targetScale);
+        editPanel.style.setProperty('--edit-ws-w', `${renderedWsW}px`);
+        editPanel.style.setProperty('--edit-ws-h', `${renderedWsH}px`);
+    }
 }
 
 function getWrapperScale() {
@@ -1266,6 +1298,7 @@ function setupGlobalEvents() {
                 recenterDefaultLayout(state.widgets, currentColumnsCount);
             }
             renderGrid();
+            if (state.editMode) updateEditModeScale();
         }, 120);
     });
 
@@ -1473,100 +1506,180 @@ function setupGlobalEvents() {
     const pwaTriggerBtn = document.getElementById('pwa-prompt-trigger-btn');
     const pwaInstructions = document.getElementById('pwa-install-instructions');
     const pwaSubtitle = document.getElementById('pwa-install-subtitle');
+    const pwaStatus = document.getElementById('pwa-install-status');
 
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const webBanner = document.getElementById('web-install-banner');
+    const webActionBtn = document.getElementById('web-install-action-btn');
+    const webDismissBtn = document.getElementById('web-install-dismiss-btn');
+
+    const ua = navigator.userAgent || '';
+    const isIOS = (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !window.MSStream;
+    const isHuawei = /HuaweiBrowser|HMSCore/i.test(ua);
+    const isFirefox = /Firefox|FxiOS/i.test(ua);
+    const isSamsung = /SamsungBrowser/i.test(ua);
+
     const isStandaloneDisplay = window.matchMedia('(display-mode: standalone)').matches
         || window.matchMedia('(display-mode: minimal-ui)').matches
         || window.matchMedia('(display-mode: fullscreen)').matches
         || window.matchMedia('(display-mode: window-controls-overlay)').matches
         || window.navigator.standalone === true;
+
     if (isStandaloneDisplay) {
         try { localStorage.setItem('prospace_pwa_installed', '1'); } catch (_) {}
     }
-    const isStandalone = isStandaloneDisplay || (localStorage.getItem('prospace_pwa_installed') === '1');
+    let isStandalone = isStandaloneDisplay || (localStorage.getItem('prospace_pwa_installed') === '1');
 
-    if (isStandalone && pwaInstallBtn) {
-        pwaInstallBtn.textContent = 'Installed';
-        pwaInstallBtn.style.opacity = '0.6';
-        pwaInstallBtn.style.pointerEvents = 'none';
-    }
-
-    window.addEventListener('appinstalled', () => {
+    const markPwaInstalledUI = () => {
+        isStandalone = true;
         try { localStorage.setItem('prospace_pwa_installed', '1'); } catch (_) {}
         if (webBanner) webBanner.style.display = 'none';
         if (pwaInstallBtn) {
             pwaInstallBtn.textContent = 'Installed';
             pwaInstallBtn.style.opacity = '0.6';
             pwaInstallBtn.style.pointerEvents = 'none';
+            pwaInstallBtn.classList.remove('ready');
         }
+    };
+
+    const markPwaInstallableUI = () => {
+        isStandalone = false;
+        try { localStorage.removeItem('prospace_pwa_installed'); } catch (_) {}
+        if (pwaInstallBtn) {
+            pwaInstallBtn.textContent = 'Install App';
+            pwaInstallBtn.style.opacity = '1';
+            pwaInstallBtn.style.pointerEvents = 'auto';
+            if (window.deferredPWAInstallPrompt) pwaInstallBtn.classList.add('ready');
+        }
+        if (pwaTriggerBtn && pwaModal && pwaModal.style.display === 'flex' && window.deferredPWAInstallPrompt) {
+            pwaTriggerBtn.style.display = 'block';
+            pwaTriggerBtn.disabled = false;
+            pwaTriggerBtn.textContent = 'Install ProSpace Now';
+            if (pwaStatus) {
+                pwaStatus.style.display = 'block';
+                pwaStatus.style.background = 'rgba(16, 185, 129, 0.14)';
+                pwaStatus.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+                pwaStatus.style.color = '#34d399';
+                pwaStatus.textContent = 'Direct browser install is ready. Tap above to install!';
+            }
+        }
+    };
+
+    const maybeShowWebBanner = () => {
+        if (!webBanner || isStandalone || document.body.classList.contains('edit-mode')) return;
+        const dismissedAt = localStorage.getItem('progrid_install_banner_dismissed');
+        const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+        const isDismissedRecently = dismissedAt && (Date.now() - parseInt(dismissedAt, 10) < fiveDaysMs);
+        if (!isDismissedRecently) {
+            webBanner.style.display = 'flex';
+            if (webActionBtn) {
+                webActionBtn.textContent = window.deferredPWAInstallPrompt ? 'Install App' : 'Install';
+            }
+        }
+    };
+
+    if (isStandalone) {
+        markPwaInstalledUI();
+    }
+
+    // Verify if a previously installed PWA was actually uninstalled by user
+    if (!isStandaloneDisplay && navigator.getInstalledRelatedApps) {
+        navigator.getInstalledRelatedApps().then(apps => {
+            if (Array.isArray(apps) && apps.length === 0) {
+                markPwaInstallableUI();
+                setTimeout(maybeShowWebBanner, 1200);
+            }
+        }).catch(() => {});
+    }
+
+    window.addEventListener('appinstalled', () => {
+        markPwaInstalledUI();
+        if (window.showToast) window.showToast('ProSpace installed successfully!');
     });
 
-    const webBanner = document.getElementById('web-install-banner');
-    const webActionBtn = document.getElementById('web-install-action-btn');
-    const webDismissBtn = document.getElementById('web-install-dismiss-btn');
+    const renderManualInstructions = () => {
+        if (!pwaInstructions) return;
+        if (pwaStatus) {
+            pwaStatus.style.display = 'none';
+            pwaStatus.textContent = '';
+        }
+        if (isIOS) {
+            if (pwaSubtitle) pwaSubtitle.textContent = 'Follow these simple steps in Safari to add ProSpace to your iPhone / iPad home screen:';
+            pwaInstructions.innerHTML = `
+                <div class="pwa-step-item">
+                    <span class="pwa-step-num">1</span>
+                    <span class="pwa-step-text">Tap the <strong>Share</strong> button in Safari toolbar at the bottom.</span>
+                </div>
+                <div class="pwa-step-item">
+                    <span class="pwa-step-num">2</span>
+                    <span class="pwa-step-text">Scroll down and tap <strong>Add to Home Screen</strong>.</span>
+                </div>
+                <div class="pwa-step-item">
+                    <span class="pwa-step-num">3</span>
+                    <span class="pwa-step-text">Tap <strong>Add</strong> in the top right corner to finish.</span>
+                </div>
+            `;
+            if (pwaTriggerBtn) pwaTriggerBtn.style.display = 'none';
+        } else {
+            const menuStep = isHuawei
+                ? 'Tap the browser menu (<strong>≡</strong> or <strong>⋮</strong>) at the bottom/top corner.'
+                : isSamsung
+                    ? 'Tap the menu (<strong>≡</strong>) at the bottom-right corner and choose <strong>Add page to -> Home screen</strong>.'
+                    : isFirefox
+                        ? 'Tap the browser menu (<strong>⋮</strong>) and choose <strong>Install</strong> or <strong>Add to Home screen</strong>.'
+                        : 'Tap the browser menu (<strong>⋮</strong>) in the top-right corner.';
+            if (pwaSubtitle) pwaSubtitle.textContent = 'Install ProSpace for instant offline access and native app mode:';
+            pwaInstructions.innerHTML = `
+                <div class="pwa-step-item">
+                    <span class="pwa-step-num">1</span>
+                    <span class="pwa-step-text">${menuStep}</span>
+                </div>
+                <div class="pwa-step-item">
+                    <span class="pwa-step-num">2</span>
+                    <span class="pwa-step-text">Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span>
+                </div>
+                <div class="pwa-step-item">
+                    <span class="pwa-step-num">3</span>
+                    <span class="pwa-step-text">Confirm installation to launch ProSpace anytime from your apps list.</span>
+                </div>
+            `;
+            if (pwaTriggerBtn) {
+                pwaTriggerBtn.style.display = 'block';
+                pwaTriggerBtn.disabled = false;
+                pwaTriggerBtn.textContent = window.deferredPWAInstallPrompt ? 'Install ProSpace Now' : 'Try Direct Install';
+            }
+        }
+    };
 
-    const openInstallModal = () => {
+    const triggerNativePrompt = async () => {
+        if (!window.deferredPWAInstallPrompt) return 'unavailable';
+        const promptEvent = window.deferredPWAInstallPrompt;
+        window.deferredPWAInstallPrompt = null;
+        try {
+            await promptEvent.prompt();
+            const choice = await promptEvent.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                markPwaInstalledUI();
+                if (pwaModal) pwaModal.style.display = 'none';
+                if (window.showToast) window.showToast('Installing ProSpace to your device...');
+                return 'accepted';
+            }
+            return 'dismissed';
+        } catch (err) {
+            console.warn('PWA prompt error:', err);
+            return 'error';
+        }
+    };
+
+    const openInstallModal = async () => {
         if (webBanner) webBanner.style.display = 'none';
         if (!pwaModal) return;
 
-        // If native prompt is available right now, trigger immediately!
         if (window.deferredPWAInstallPrompt) {
-            window.deferredPWAInstallPrompt.prompt();
-            window.deferredPWAInstallPrompt.userChoice.then(({ outcome }) => {
-                if (outcome === 'accepted') {
-                    if (pwaInstallBtn) {
-                        pwaInstallBtn.textContent = 'Installed';
-                        pwaInstallBtn.style.opacity = '0.6';
-                    }
-                    if (webBanner) webBanner.style.display = 'none';
-                }
-                window.deferredPWAInstallPrompt = null;
-            }).catch(() => {});
-            return;
+            const res = await triggerNativePrompt();
+            if (res === 'accepted') return;
         }
 
-        // Otherwise display step-by-step modal guide tailored to user device
-        if (pwaInstructions) {
-            if (isIOS) {
-                if (pwaSubtitle) pwaSubtitle.textContent = 'Follow these simple steps in Safari to add ProSpace to your iPhone / iPad home screen:';
-                pwaInstructions.innerHTML = `
-                    <div class="pwa-step-item">
-                        <span class="pwa-step-num">1</span>
-                        <span class="pwa-step-text">Tap the <strong>Share</strong> button in Safari toolbar at the bottom.</span>
-                    </div>
-                    <div class="pwa-step-item">
-                        <span class="pwa-step-num">2</span>
-                        <span class="pwa-step-text">Scroll down and tap <strong>Add to Home Screen</strong>.</span>
-                    </div>
-                    <div class="pwa-step-item">
-                        <span class="pwa-step-num">3</span>
-                        <span class="pwa-step-text">Tap <strong>Add</strong> in the top right corner to finish.</span>
-                    </div>
-                `;
-                if (pwaTriggerBtn) pwaTriggerBtn.style.display = 'none';
-            } else {
-                if (pwaSubtitle) pwaSubtitle.textContent = 'Install ProSpace for instant offline access and native app mode:';
-                pwaInstructions.innerHTML = `
-                    <div class="pwa-step-item">
-                        <span class="pwa-step-num">1</span>
-                        <span class="pwa-step-text">Tap the browser menu (<strong>⋮</strong>) in the top-right corner.</span>
-                    </div>
-                    <div class="pwa-step-item">
-                        <span class="pwa-step-num">2</span>
-                        <span class="pwa-step-text">Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span>
-                    </div>
-                    <div class="pwa-step-item">
-                        <span class="pwa-step-num">3</span>
-                        <span class="pwa-step-text">Confirm installation to launch ProSpace anytime from your apps list.</span>
-                    </div>
-                `;
-                if (pwaTriggerBtn) {
-                    pwaTriggerBtn.style.display = 'block';
-                    pwaTriggerBtn.textContent = 'Try Direct Install';
-                }
-            }
-        }
-
+        renderManualInstructions();
         pwaModal.style.display = 'flex';
     };
 
@@ -1577,17 +1690,7 @@ function setupGlobalEvents() {
     if (pwaInstallBtn) pwaInstallBtn.addEventListener('click', openInstallModal);
 
     if (webBanner && !isStandalone) {
-        const dismissedAt = localStorage.getItem('progrid_install_banner_dismissed');
-        const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
-        const isDismissedRecently = dismissedAt && (Date.now() - parseInt(dismissedAt, 10) < fiveDaysMs);
-
-        if (!isDismissedRecently) {
-            setTimeout(() => {
-                if (!document.body.classList.contains('edit-mode')) {
-                    webBanner.style.display = 'flex';
-                }
-            }, 1200);
-        }
+        setTimeout(maybeShowWebBanner, 1200);
 
         if (webActionBtn) {
             webActionBtn.addEventListener('click', openInstallModal);
@@ -1611,27 +1714,60 @@ function setupGlobalEvents() {
     if (pwaTriggerBtn) {
         pwaTriggerBtn.addEventListener('click', async () => {
             if (window.deferredPWAInstallPrompt) {
-                window.deferredPWAInstallPrompt.prompt();
-                const { outcome } = await window.deferredPWAInstallPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    closeInstallModal();
-                    if (pwaInstallBtn) {
-                        pwaInstallBtn.textContent = 'Installed';
-                        pwaInstallBtn.style.opacity = '0.6';
-                    }
-                    if (webBanner) webBanner.style.display = 'none';
+                const outcome = await triggerNativePrompt();
+                if (outcome === 'dismissed' && pwaStatus) {
+                    pwaStatus.style.display = 'block';
+                    pwaStatus.style.background = 'rgba(245, 158, 11, 0.14)';
+                    pwaStatus.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+                    pwaStatus.style.color = '#fbbf24';
+                    pwaStatus.textContent = 'Install prompt dismissed. You can install anytime from the browser menu (⋮ -> Install app).';
                 }
-                window.deferredPWAInstallPrompt = null;
-            } else {
-                if (window.showToast) window.showToast("Use browser menu (⋮) -> 'Install app' or 'Add to Home screen'.");
+                return;
+            }
+
+            // Wait briefly in case Service Worker finished registering on first load
+            pwaTriggerBtn.disabled = true;
+            pwaTriggerBtn.textContent = 'Checking browser support...';
+            await new Promise(r => setTimeout(r, 450));
+
+            if (window.deferredPWAInstallPrompt) {
+                pwaTriggerBtn.disabled = false;
+                pwaTriggerBtn.textContent = 'Install ProSpace Now';
+                await triggerNativePrompt();
+                return;
+            }
+
+            pwaTriggerBtn.disabled = false;
+            pwaTriggerBtn.textContent = 'Try Direct Install';
+
+            let diagMsg = "Direct popup was not provided by this browser (already installed, recently dismissed, or browser requires manual install). Use Step 1–2 above via browser menu (⋮).";
+            if (!window.isSecureContext) {
+                diagMsg = 'Direct app installation requires HTTPS (or localhost). Open ProSpace via its HTTPS link to install.';
+            } else if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+                diagMsg = 'Offline app engine is still initializing. Refresh the page once or use browser menu (⋮ -> Add to Home screen).';
+            }
+
+            if (pwaStatus) {
+                pwaStatus.style.display = 'block';
+                pwaStatus.style.background = 'rgba(245, 158, 11, 0.14)';
+                pwaStatus.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+                pwaStatus.style.color = '#fbbf24';
+                pwaStatus.textContent = diagMsg;
+            }
+            if (window.showToast) {
+                window.showToast("Use browser menu (⋮) -> 'Install app' or 'Add to Home screen'.");
             }
         });
     }
 
+    if (window.deferredPWAInstallPrompt) {
+        markPwaInstallableUI();
+        setTimeout(maybeShowWebBanner, 900);
+    }
+
     window.addEventListener('pwa-prompt-ready', () => {
-        if (pwaInstallBtn && !isStandalone) {
-            pwaInstallBtn.classList.add('ready');
-        }
+        markPwaInstallableUI();
+        maybeShowWebBanner();
     });
 
     // Export / Backup JSON Configuration
@@ -2762,8 +2898,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.6",
-                progridVersion: "0.7.6",
+                prospaceVersion: "0.7.7",
+                progridVersion: "0.7.7",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -4027,7 +4163,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.6') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.7') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4122,10 +4258,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.6';
+            if (verBadge) verBadge.textContent = 'v0.7.7';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.6')) {
-                subTitle.textContent = 'Running official v0.7.6 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.7')) {
+                subTitle.textContent = 'Running official v0.7.7 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4148,7 +4284,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.6';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.7';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4165,7 +4301,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.6 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.7 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4173,7 +4309,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.6';
+                const currentVersion = '0.7.7';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4217,7 +4353,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.6.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.7.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4243,7 +4379,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.6 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.7 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
