@@ -172,7 +172,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.8';
+        const runningVer = '0.7.9';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -224,7 +224,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.8') {
+            if (targetClean === '0.7.9') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -233,11 +233,34 @@ async function init() {
     } catch (e) {}
 
     // Asynchronously boot community widgets in background without blocking screen
+    const runLiveWidgetAutoUpdate = async (notify = true) => {
+        if (!navigator.onLine) return;
+        try {
+            const activeTypes = (state.widgets || []).map(w => w.type).filter(Boolean);
+            const { updatedCount } = await widgetHub.syncWidgetUpdates(activeTypes);
+            if (updatedCount > 0) {
+                renderGrid();
+                renderInstalledDrawerList();
+                if (activeDrawerSubtab === 'marketplace') renderMarketplaceDrawerList();
+                if (notify && window.showToast) {
+                    window.showToast(`Updated ${updatedCount} widget(s) to latest version`);
+                }
+            }
+        } catch (err) {
+            console.warn('Widget auto-update check notice:', err);
+        }
+    };
+
     widgetHub.bootInstalledWidgets().then(() => {
         const hasCommunityWidget = state.widgets.some(w => !['shortcut', 'search', 'checklist', 'folder', 'clock', 'notes'].includes(w.type));
         if (hasCommunityWidget) renderGrid();
         renderInstalledDrawerList();
+        runLiveWidgetAutoUpdate(true);
     }).catch(e => console.error('Community widget boot notice:', e));
+
+    window.addEventListener('online', () => {
+        runLiveWidgetAutoUpdate(true);
+    });
 }
 
 function applyGlobalStyles() {
@@ -2158,10 +2181,11 @@ async function renderMarketplaceDrawerList() {
         </div>
     `;
 
-    const items = await widgetHub.fetchRegistry();
+    const items = await widgetHub.fetchRegistry(navigator.onLine);
     const q = currentDrawerSearch.toLowerCase().trim();
     const filtered = items
         .filter(m => {
+            if (m.isCore) return false;
             if (!q) return true;
             const name = (m.name || '').toLowerCase();
             const desc = (m.description || '').toLowerCase();
@@ -2908,8 +2932,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.8",
-                progridVersion: "0.7.8",
+                prospaceVersion: "0.7.9",
+                progridVersion: "0.7.9",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -3491,11 +3515,24 @@ function renderFinanceAssetChips() {
     if (!chipsContainer || !hiddenInput) return;
 
     hiddenInput.value = JSON.stringify(currentFinanceAssets);
-    if (countEl) countEl.textContent = `${currentFinanceAssets.length} / 4`;
+    if (countEl) countEl.textContent = `${currentFinanceAssets.length} / 6`;
+
+    const catalog = (window.ProSpaceFinance && window.ProSpaceFinance.getAllCatalogAssets)
+        ? window.ProSpaceFinance.getAllCatalogAssets()
+        : [];
 
     chipsContainer.innerHTML = '';
     currentFinanceAssets.forEach((assetId, index) => {
-        const info = FINANCE_ASSET_INFO[assetId] || { name: assetId, symbol: assetId, icon: '📈' };
+        const catFound = catalog.find(c => c.id === assetId);
+        const info = FINANCE_ASSET_INFO[assetId] || (catFound
+            ? { name: catFound.name, symbol: catFound.symbol, icon: catFound.icon }
+            : {
+                name: assetId,
+                symbol: assetId,
+                icon: (window.ProSpaceFinance && window.ProSpaceFinance.getAssetIcon)
+                    ? window.ProSpaceFinance.getAssetIcon(assetId)
+                    : '📈'
+            });
         const chip = document.createElement('div');
         chip.className = 'finance-chip';
         chip.innerHTML = `
@@ -3520,9 +3557,79 @@ function renderFinanceAssetChips() {
         chipsContainer.appendChild(chip);
     });
 
-    const isFull = currentFinanceAssets.length >= 4;
+    const isFull = currentFinanceAssets.length >= 6;
     if (addBtn) addBtn.disabled = isFull;
     if (addSelect) addSelect.disabled = isFull;
+}
+
+let financeSearchDebounce = null;
+function setupFinanceSearch() {
+    const searchInput = document.getElementById('edit-finance-search');
+    const resultsBox = document.getElementById('edit-finance-search-results');
+    if (!searchInput || !resultsBox) return;
+    searchInput.value = '';
+    resultsBox.style.display = 'none';
+
+    searchInput.oninput = () => {
+        clearTimeout(financeSearchDebounce);
+        const q = searchInput.value.trim();
+        if (!q) {
+            resultsBox.style.display = 'none';
+            return;
+        }
+        financeSearchDebounce = setTimeout(async () => {
+            if (!window.ProSpaceFinance || !window.ProSpaceFinance.searchCoins) return;
+            const hits = await window.ProSpaceFinance.searchCoins(q);
+            if (!hits.length) {
+                resultsBox.innerHTML = `<div style="padding: 8px; font-size: 11.5px; color: var(--text-secondary); text-align: center;">No matching coins found</div>`;
+                resultsBox.style.display = 'block';
+                return;
+            }
+            resultsBox.innerHTML = hits.map(item => {
+                const already = currentFinanceAssets.includes(item.id);
+                const priceTxt = item.price > 0 ? `$${item.price >= 1 ? item.price.toLocaleString('en-US', { maximumFractionDigits: 2 }) : item.price.toFixed(5)}` : '';
+                const chgUp = (item.change || 0) >= 0;
+                return `
+                    <div class="fin-cfg-hit" data-hit-id="${item.id}" style="display:flex; align-items:center; justify-content:space-between; padding:7px 8px; border-radius:8px; cursor:pointer; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                            <span class="finance-chip-icon">${item.icon}</span>
+                            <div style="display:flex; flex-direction:column; min-width:0;">
+                                <span style="font-size:12px; font-weight:700; color:var(--text-primary);">${item.symbol}</span>
+                                <span style="font-size:10px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.name}</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                            ${priceTxt ? `<span style="font-size:11px; font-weight:600; color:var(--text-primary); font-variant-numeric:tabular-nums;">${priceTxt}</span>` : ''}
+                            ${item.price > 0 ? `<span style="font-size:10px; font-weight:700; color:${chgUp ? '#10b981' : '#ef4444'};">${chgUp ? '+' : ''}${Number(item.change || 0).toFixed(1)}%</span>` : ''}
+                            <span style="font-size:10px; font-weight:700; color:${already ? '#34d399' : '#60a5fa'};">${already ? 'Added' : '+ Add'}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            resultsBox.style.display = 'block';
+
+            resultsBox.querySelectorAll('.fin-cfg-hit').forEach(row => {
+                row.addEventListener('click', () => {
+                    const hitId = row.getAttribute('data-hit-id');
+                    const chosen = hits.find(h => h.id === hitId);
+                    if (!chosen) return;
+                    if (currentFinanceAssets.length >= 6) {
+                        if (window.showToast) window.showToast('Max 6 tracked assets reached');
+                        return;
+                    }
+                    if (window.ProSpaceFinance?.upsertCustomAsset) {
+                        window.ProSpaceFinance.upsertCustomAsset(chosen);
+                    }
+                    if (!currentFinanceAssets.includes(chosen.id)) {
+                        currentFinanceAssets.push(chosen.id);
+                        renderFinanceAssetChips();
+                    }
+                    resultsBox.style.display = 'none';
+                    searchInput.value = '';
+                });
+            });
+        }, 180);
+    };
 }
 
 let weatherSearchDebounce = null;
@@ -3731,13 +3838,14 @@ function openModal(w, isPreAdd = false) {
         });
 
         if (Array.isArray(w.assets) && w.assets.length > 0) {
-            currentFinanceAssets = [...w.assets.slice(0, 4)];
+            currentFinanceAssets = [...w.assets.slice(0, 6)];
         } else {
             currentFinanceAssets = [w.primaryAsset || 'USDIRR', w.secondaryAsset || 'GOLD'].filter(Boolean);
         }
         if (currentFinanceAssets.length === 0) currentFinanceAssets = ['USDIRR', 'GOLD'];
 
         renderFinanceAssetChips();
+        setupFinanceSearch();
 
         const addBtn = document.getElementById('edit-finance-add-btn');
         const addSelect = document.getElementById('edit-finance-add-select');
@@ -3745,7 +3853,7 @@ function openModal(w, isPreAdd = false) {
             addBtn.onclick = (e) => {
                 e.preventDefault();
                 const sel = addSelect.value;
-                if (currentFinanceAssets.length < 4 && !currentFinanceAssets.includes(sel)) {
+                if (currentFinanceAssets.length < 6 && !currentFinanceAssets.includes(sel)) {
                     currentFinanceAssets.push(sel);
                     renderFinanceAssetChips();
                 }
@@ -3907,11 +4015,12 @@ function applyModalFieldsToWidget(targetWidget, type) {
         targetWidget.showSeconds = document.getElementById('edit-clock-seconds').checked;
     } else if (type === 'finance') {
         const rawAssets = JSON.parse(document.getElementById('edit-finance-assets').value || '["USDIRR","GOLD"]');
-        targetWidget.assets = Array.isArray(rawAssets) && rawAssets.length > 0 ? rawAssets.slice(0, 4) : ['USDIRR', 'GOLD'];
+        targetWidget.assets = Array.isArray(rawAssets) && rawAssets.length > 0 ? rawAssets.slice(0, 6) : ['USDIRR', 'GOLD'];
         targetWidget.primaryAsset = targetWidget.assets[0];
         targetWidget.secondaryAsset = targetWidget.assets[1] || 'GOLD';
         targetWidget.viewMode = targetWidget.assets.length === 1 ? 'single' : (targetWidget.assets.length === 2 ? 'dual' : 'grid');
         targetWidget.showChart = document.getElementById('edit-finance-chart').checked;
+        targetWidget.lastUpdate = 0;
         const styleSelect = document.getElementById('edit-finance-chart-style');
         if (styleSelect) targetWidget.chartStyle = styleSelect.value || 'candles';
         const curSelect = document.getElementById('edit-finance-currency');
@@ -4234,7 +4343,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.8') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.9') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4329,10 +4438,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.8';
+            if (verBadge) verBadge.textContent = 'v0.7.9';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.8')) {
-                subTitle.textContent = 'Running official v0.7.8 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.9')) {
+                subTitle.textContent = 'Running official v0.7.9 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4355,7 +4464,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.8';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.9';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4372,7 +4481,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.8 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.9 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4380,7 +4489,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.8';
+                const currentVersion = '0.7.9';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4424,7 +4533,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.8.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.9.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4450,7 +4559,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.8 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.9 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

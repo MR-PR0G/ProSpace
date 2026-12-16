@@ -7,6 +7,7 @@ const STORAGE_KEY_INSTALLED = 'progrid_installed_community_widgets';
 const STORAGE_KEY_DOWNLOADS = 'progrid_widget_download_counts';
 const STORAGE_KEY_LIKES = 'progrid_widget_likes_counts';
 const STORAGE_KEY_USER_LIKED = 'progrid_widget_user_liked_set';
+const STORAGE_KEY_WIDGET_VERSIONS = 'prospace_widget_versions';
 
 const BASE_DOWNLOADS = {
     checklist: 48,
@@ -194,11 +195,26 @@ export class WidgetHubEngine {
         }
     }
 
-    async fetchRegistry() {
+    async fetchRegistry(forceNetwork = false) {
         try {
-            const res = await fetch('./widgets/registry.json');
+            const url = forceNetwork ? `./widgets/registry.json?t=${Date.now()}` : './widgets/registry.json';
+            const opts = forceNetwork
+                ? { cache: 'no-store', signal: AbortSignal.timeout(4500) }
+                : { signal: AbortSignal.timeout(4500) };
+            const res = await fetch(url, opts);
             if (res.ok) {
+                const cloneForCache = res.clone();
                 this.registryCache = await res.json();
+                if (forceNetwork && typeof caches !== 'undefined') {
+                    try {
+                        const keys = await caches.keys();
+                        const targetKey = keys.find(k => k.startsWith('prospace-cache-')) || keys[0];
+                        if (targetKey) {
+                            const cache = await caches.open(targetKey);
+                            await cache.put('./widgets/registry.json', cloneForCache);
+                        }
+                    } catch (_) {}
+                }
                 return this.registryCache;
             }
         } catch (err) {
@@ -293,21 +309,120 @@ export class WidgetHubEngine {
         ];
     }
 
-    resolveScriptUrl(url, version = '1.2.0') {
-        const full = (typeof document !== 'undefined' && document.baseURI) 
-            ? new URL(url, document.baseURI).href 
+    resolveScriptUrl(url, version = '1.2.0', cacheBust = false) {
+        const full = (typeof document !== 'undefined' && document.baseURI)
+            ? new URL(url, document.baseURI).href
             : url;
         const sep = full.includes('?') ? '&' : '?';
-        return `${full}${sep}v=${version}`;
+        return cacheBust ? `${full}${sep}v=${version}&t=${Date.now()}` : `${full}${sep}v=${version}`;
+    }
+
+    isVersionNewer(remote, current) {
+        if (!remote) return false;
+        if (!current) return true;
+        const r = String(remote).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+        const c = String(current).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+        for (let i = 0; i < Math.max(r.length, c.length); i++) {
+            const rv = r[i] || 0;
+            const cv = c[i] || 0;
+            if (rv > cv) return true;
+            if (rv < cv) return false;
+        }
+        return false;
+    }
+
+    loadSavedWidgetVersions() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_WIDGET_VERSIONS);
+            return raw ? JSON.parse(raw) : {};
+        } catch {
+            return {};
+        }
+    }
+
+    saveWidgetVersions(map) {
+        try {
+            localStorage.setItem(STORAGE_KEY_WIDGET_VERSIONS, JSON.stringify(map));
+        } catch {}
+    }
+
+    async cacheFreshWidgetScript(scriptUrl, version) {
+        if (typeof caches === 'undefined' || typeof fetch === 'undefined') return;
+        try {
+            const cleanHref = new URL(scriptUrl, document.baseURI).href;
+            const freshRes = await fetch(`${cleanHref}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+            if (!freshRes.ok) return;
+            const keys = await caches.keys();
+            const targetKey = keys.find(k => k.startsWith('prospace-cache-')) || keys[0];
+            if (targetKey) {
+                const cache = await caches.open(targetKey);
+                await cache.put(cleanHref, freshRes.clone());
+                await cache.put(scriptUrl, freshRes.clone());
+                await cache.put(`${cleanHref}?v=${version}`, freshRes.clone());
+            }
+        } catch (_) {}
+    }
+
+    async syncWidgetUpdates(activeTypes = []) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            return { updatedIds: [], updatedCount: 0 };
+        }
+        const list = await this.fetchRegistry(true);
+        if (!Array.isArray(list) || list.length === 0) {
+            return { updatedIds: [], updatedCount: 0 };
+        }
+
+        const savedVersions = this.loadSavedWidgetVersions();
+        const updatedIds = [];
+        const activeSet = new Set([...this.installedIds, ...activeTypes]);
+
+        for (const item of list) {
+            if (!item || !item.id || !item.scriptUrl || !item.version) continue;
+            if (!item.isCore && !activeSet.has(item.id)) continue;
+            if (item.scriptUrl.startsWith('http:') || item.scriptUrl.startsWith('//') || item.scriptUrl.includes('://')) continue;
+
+            const loadedMeta = (typeof window !== 'undefined' && window.WidgetGlobals)
+                ? window.WidgetGlobals.getMetadata(item.id)
+                : null;
+            const currentVer = loadedMeta?.version || savedVersions[item.id];
+
+            if (!currentVer || this.isVersionNewer(item.version, currentVer)) {
+                try {
+                    await this.cacheFreshWidgetScript(item.scriptUrl, item.version);
+                    const resolved = this.resolveScriptUrl(item.scriptUrl, item.version, true);
+                    await import(resolved);
+                    savedVersions[item.id] = item.version;
+                    updatedIds.push(item.id);
+                } catch (err) {
+                    console.warn(`Auto-update skipped for widget ${item.id}:`, err);
+                }
+            } else {
+                savedVersions[item.id] = currentVer;
+            }
+        }
+
+        if (updatedIds.length > 0) {
+            this.saveWidgetVersions(savedVersions);
+        }
+        return { updatedIds, updatedCount: updatedIds.length };
     }
 
     async bootInstalledWidgets() {
-        const list = await this.fetchRegistry();
+        const list = await this.fetchRegistry(false);
+        const savedVersions = this.loadSavedWidgetVersions();
         for (const item of list) {
+            const targetVer = savedVersions[item.id] && this.isVersionNewer(savedVersions[item.id], item.version)
+                ? savedVersions[item.id]
+                : item.version;
             if (this.installedIds.includes(item.id)) {
                 try {
-                    const resolved = this.resolveScriptUrl(item.scriptUrl, item.version);
-                    await import(resolved);
+                    const loadedMeta = (typeof window !== 'undefined' && window.WidgetGlobals)
+                        ? window.WidgetGlobals.getMetadata(item.id)
+                        : null;
+                    if (!loadedMeta || this.isVersionNewer(targetVer, loadedMeta.version)) {
+                        const resolved = this.resolveScriptUrl(item.scriptUrl, targetVer);
+                        await import(resolved);
+                    }
                 } catch (err) {
                     console.error(`Failed to load community widget ${item.id}:`, err);
                 }
