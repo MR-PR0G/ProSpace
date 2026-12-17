@@ -164,21 +164,30 @@ async function init() {
     renderGrid();
     setupGlobalEvents();
     setupGlobalLongPressSensor();
-    setupWidgetDrawer();
-    setupWallpaperGallery();
-    setupAppearanceSubtabs();
-    setupGradientStudio();
-    setupWorkspacesUI();
-    setupQuickMenuListeners();
-    setupAboutModal();
 
-    // Auto-detect silent/browser version upgrade and show minimal update splash
+    // Defer heavy drawer DOM setup until immediately after first grid paint for instant startup
+    const initDeferredPanels = () => {
+        setupWidgetDrawer();
+        setupWallpaperGallery();
+        setupAppearanceSubtabs();
+        setupGradientStudio();
+        setupWorkspacesUI();
+        setupQuickMenuListeners();
+        setupAboutModal();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(initDeferredPanels, 0));
+    } else {
+        setTimeout(initDeferredPanels, 0);
+    }
+
+    // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.13';
+        const runningVer = '0.7.14';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
-            showPostUpgradeSplash(prevVer, runningVer);
+            setTimeout(() => showUpdateSuccessToast(`v${runningVer}`), 250);
         } else if (!prevVer) {
             localStorage.setItem('prospace_installed_version', runningVer);
         }
@@ -226,7 +235,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.13') {
+            if (targetClean === '0.7.14') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -253,12 +262,19 @@ async function init() {
         }
     };
 
-    widgetHub.bootInstalledWidgets().then(() => {
-        const hasCommunityWidget = state.widgets.some(w => !['shortcut', 'search', 'checklist', 'folder', 'clock', 'notes'].includes(w.type));
-        if (hasCommunityWidget) renderGrid();
-        renderInstalledDrawerList();
-        runLiveWidgetAutoUpdate(true);
-    }).catch(e => console.error('Community widget boot notice:', e));
+    // Boot cached community widgets asynchronously, then schedule live registry update check on idle
+    setTimeout(() => {
+        widgetHub.bootInstalledWidgets().then(() => {
+            const hasCommunityWidget = state.widgets.some(w => !['shortcut', 'search', 'checklist', 'folder', 'clock', 'notes'].includes(w.type));
+            if (hasCommunityWidget) renderGrid();
+            renderInstalledDrawerList();
+
+            const scheduleUpdate = window.requestIdleCallback
+                ? (cb) => window.requestIdleCallback(cb, { timeout: 3500 })
+                : (cb) => setTimeout(cb, 2500);
+            scheduleUpdate(() => runLiveWidgetAutoUpdate(true));
+        }).catch(e => console.error('Community widget boot notice:', e));
+    }, 80);
 
     window.addEventListener('online', () => {
         runLiveWidgetAutoUpdate(true);
@@ -1283,35 +1299,30 @@ let activeKeyboardWrapper = null;
 let lockedAppHeight = null;
 let kbFocusOutTimer = null;
 let kbUnlockTimer = null;
+let kbReturnCleanupTimer = null;
+let keyboardClosingGuardUntil = 0;
+let lastStableWindowWidth = typeof window !== 'undefined' ? window.innerWidth : 375;
 let baseViewportHeight = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || window.innerHeight;
 
 function lockGridContainerForKeyboard() {
     const appEl = document.getElementById('app-container');
-    const bgEl = document.getElementById('dynamic-bg-layer');
-    const blurEl = document.getElementById('blur-overlay');
     if (appEl && !lockedAppHeight) {
-        lockedAppHeight = `${appEl.offsetHeight}px`;
+        lockedAppHeight = `${Math.max(appEl.offsetHeight, baseViewportHeight)}px`;
         appEl.style.height = lockedAppHeight;
         appEl.style.minHeight = lockedAppHeight;
     }
+    // Keep background layer completely untouched by keyboard height shifts
+    const bgEl = document.getElementById('dynamic-bg-layer');
     if (bgEl && !bgEl.dataset.kbLocked) {
-        const bgRect = bgEl.getBoundingClientRect();
         bgEl.dataset.kbLocked = '1';
-        bgEl.style.width = `${bgRect.width}px`;
-        bgEl.style.height = `${bgRect.height}px`;
-    }
-    if (blurEl && !blurEl.dataset.kbLocked) {
-        const blurRect = blurEl.getBoundingClientRect();
-        blurEl.dataset.kbLocked = '1';
-        blurEl.style.width = `${blurRect.width}px`;
-        blurEl.style.height = `${blurRect.height}px`;
+        bgEl.style.bottom = 'auto';
+        bgEl.style.height = `${Math.max(baseViewportHeight, window.innerHeight, document.documentElement.clientHeight) + 48}px`;
     }
 }
 
 function unlockGridContainerForKeyboard() {
     const appEl = document.getElementById('app-container');
     const bgEl = document.getElementById('dynamic-bg-layer');
-    const blurEl = document.getElementById('blur-overlay');
     if (appEl && lockedAppHeight) {
         appEl.style.height = '';
         appEl.style.minHeight = '';
@@ -1319,18 +1330,15 @@ function unlockGridContainerForKeyboard() {
     }
     if (bgEl && bgEl.dataset.kbLocked) {
         delete bgEl.dataset.kbLocked;
-        bgEl.style.width = '';
+        bgEl.style.bottom = '';
         bgEl.style.height = '';
-    }
-    if (blurEl && blurEl.dataset.kbLocked) {
-        delete blurEl.dataset.kbLocked;
-        blurEl.style.width = '';
-        blurEl.style.height = '';
     }
 }
 
 function resetKeyboardContainerScroll() {
-    window.scrollTo(0, 0);
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+    }
     const appEl = document.getElementById('app-container');
     if (appEl && appEl.scrollTop !== 0) appEl.scrollTop = 0;
     const scaleEl = document.getElementById('grid-scale-wrapper');
@@ -1354,12 +1362,17 @@ function updateKeyboardWidgetLift() {
     const keyboardOpen = keyboardHeight > 90;
     document.documentElement.dataset.keyboardOpen = keyboardOpen ? '1' : '0';
 
-    // Only lift if soft keyboard is visibly open (> 90px)
     if (!keyboardOpen) {
-        activeKeyboardWrapper.style.transform = '';
-        activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
+        if (activeKeyboardWrapper.classList.contains('widget-keyboard-lifted')) {
+            activeKeyboardWrapper.style.transform = 'translate3d(0, 0, 0)';
+        }
         notifyKeyboardLayout({ keyboardOpen: false, lifted: false, vh, vTop });
         return;
+    }
+
+    if (kbReturnCleanupTimer) {
+        clearTimeout(kbReturnCleanupTimer);
+        kbReturnCleanupTimer = null;
     }
 
     const gridEl = document.getElementById('grid-container');
@@ -1377,8 +1390,7 @@ function updateKeyboardWidgetLift() {
         notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop });
         setTimeout(() => notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop }), 220);
     } else {
-        activeKeyboardWrapper.style.transform = '';
-        activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
+        activeKeyboardWrapper.style.transform = 'translate3d(0, 0, 0)';
         notifyKeyboardLayout({ keyboardOpen: true, lifted: false, vh, vTop });
     }
 }
@@ -1386,9 +1398,21 @@ function updateKeyboardWidgetLift() {
 function resetKeyboardWidgetLift() {
     document.documentElement.dataset.keyboardOpen = '0';
     if (!activeKeyboardWrapper) return;
-    activeKeyboardWrapper.style.transform = '';
-    activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
+    const wrapperToSettle = activeKeyboardWrapper;
     activeKeyboardWrapper = null;
+
+    if (kbReturnCleanupTimer) clearTimeout(kbReturnCleanupTimer);
+    if (wrapperToSettle.classList.contains('widget-keyboard-lifted')) {
+        // Animate smoothly down using the same 0.2s cubic-bezier transition BEFORE removing class
+        wrapperToSettle.style.transform = 'translate3d(0, 0, 0)';
+        kbReturnCleanupTimer = setTimeout(() => {
+            wrapperToSettle.style.transform = '';
+            wrapperToSettle.classList.remove('widget-keyboard-lifted');
+            kbReturnCleanupTimer = null;
+        }, 230);
+    } else {
+        wrapperToSettle.style.transform = '';
+    }
     notifyKeyboardLayout({ keyboardOpen: false, lifted: false });
 }
 
@@ -1399,7 +1423,9 @@ if (window.visualViewport) {
             updateKeyboardWidgetLift();
         } else {
             document.documentElement.dataset.keyboardOpen = '0';
-            baseViewportHeight = Math.max(baseViewportHeight, window.visualViewport.height);
+            if (window.visualViewport.height > baseViewportHeight) {
+                baseViewportHeight = window.visualViewport.height;
+            }
         }
     };
     window.visualViewport.addEventListener('resize', onVvChange);
@@ -1410,6 +1436,7 @@ document.addEventListener('focusin', (e) => {
     if (e.target.matches('input, textarea, select')) {
         if (kbFocusOutTimer) { clearTimeout(kbFocusOutTimer); kbFocusOutTimer = null; }
         if (kbUnlockTimer) { clearTimeout(kbUnlockTimer); kbUnlockTimer = null; }
+        if (kbReturnCleanupTimer) { clearTimeout(kbReturnCleanupTimer); kbReturnCleanupTimer = null; }
         isInputActive = true;
         document.documentElement.dataset.inputFocused = '1';
         const wrapper = e.target.closest('.widget-wrapper');
@@ -1437,6 +1464,7 @@ document.addEventListener('focusout', (e) => {
             const activeEl = document.activeElement;
             if (!activeEl || !activeEl.matches('input, textarea, select')) {
                 isInputActive = false;
+                keyboardClosingGuardUntil = Date.now() + 650;
                 document.documentElement.dataset.inputFocused = '0';
                 resetKeyboardWidgetLift();
                 resetKeyboardContainerScroll();
@@ -1448,19 +1476,24 @@ document.addEventListener('focusout', (e) => {
                             unlockGridContainerForKeyboard();
                         });
                     }
-                }, 240);
+                }, 380);
             }
-        }, 120);
+        }, 90);
     }
 });
 
 function setupGlobalEvents() {
     let resizeTimer = null;
     window.addEventListener('resize', () => {
-        // Prevent layout reflow when mobile soft keyboard triggers viewport resize
-        if (isInputActive) return;
+        // Prevent layout reflow when mobile soft keyboard opens or finishes sliding shut
+        const widthUnchanged = Math.abs(window.innerWidth - lastStableWindowWidth) < 2;
+        if (isInputActive || (widthUnchanged && Date.now() < keyboardClosingGuardUntil)) {
+            return;
+        }
+        lastStableWindowWidth = window.innerWidth;
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
+            if (isInputActive) return;
             const defaultIds = ['w-clock-default', 'w-search-default', 'w-tasks-default', 'w-finance-default'];
             const isDefaultSetup = state.widgets && state.widgets.length === 4 && state.widgets.every(w => defaultIds.includes(w.id));
             if (isDefaultSetup) {
@@ -1588,18 +1621,41 @@ function setupGlobalEvents() {
             if (file) {
                 const reader = new FileReader();
                 reader.onload = (ev) => {
-                    state.customBg = ev.target.result;
-                    state.presetBg = 'custom';
-                    try { localStorage.setItem('progrid_offline_wallpaper', ev.target.result); } catch (_) {}
-                    const galleryContainer = document.getElementById('wallpaper-gallery-container');
-                    if (galleryContainer) {
-                        galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
-                        const uploadCard = document.getElementById('gallery-upload-card');
-                        if (uploadCard) uploadCard.classList.add('active');
+                    const rawDataUrl = ev.target.result;
+                    const applyCompressed = (finalDataUrl) => {
+                        state.customBg = finalDataUrl;
+                        state.presetBg = 'custom';
+                        try { localStorage.setItem('progrid_offline_wallpaper', finalDataUrl); } catch (_) {}
+                        const galleryContainer = document.getElementById('wallpaper-gallery-container');
+                        if (galleryContainer) {
+                            galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
+                            const uploadCard = document.getElementById('gallery-upload-card');
+                            if (uploadCard) uploadCard.classList.add('active');
+                        }
+                        applyGlobalStyles();
+                        StorageEngine.save(state);
+                        if (window.showToast) window.showToast('Custom photo applied to background');
+                    };
+                    if (rawDataUrl && rawDataUrl.length > 350000) {
+                        const img = new Image();
+                        img.onload = () => {
+                            try {
+                                const maxDim = 1440;
+                                const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+                                const canvas = document.createElement('canvas');
+                                canvas.width = Math.max(1, Math.round(img.width * ratio));
+                                canvas.height = Math.max(1, Math.round(img.height * ratio));
+                                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                                applyCompressed(canvas.toDataURL('image/jpeg', 0.84));
+                            } catch {
+                                applyCompressed(rawDataUrl);
+                            }
+                        };
+                        img.onerror = () => applyCompressed(rawDataUrl);
+                        img.src = rawDataUrl;
+                    } else {
+                        applyCompressed(rawDataUrl);
                     }
-                    applyGlobalStyles();
-                    StorageEngine.save(state);
-                    if (window.showToast) window.showToast('Custom photo applied to background');
                 };
                 reader.readAsDataURL(file);
             }
@@ -2083,6 +2139,7 @@ window.toggleEditMode = function(forceState = null) {
         }
         syncStoreOnlineBadge();
         updateWorkspaceDensityUI();
+        if (window.__ensureWallpaperGalleryRendered) window.__ensureWallpaperGalleryRendered();
     }
     renderGrid();
     const hiddenPill = document.getElementById('hidden-widgets-pill');
@@ -2645,61 +2702,68 @@ async function downloadAndCacheWallpaper(url) {
     }
 }
 
+let _wallpaperGalleryRendered = false;
 function setupWallpaperGallery() {
     const galleryContainer = document.getElementById('wallpaper-gallery-container');
     const resetBgBtn = document.getElementById('reset-bg-btn');
     if (!galleryContainer) return;
 
-    let html = `
-        <div class="wallpaper-thumb-card upload-custom-wp-card" id="gallery-upload-card" title="Upload Custom Photo / Wallpaper">
-            <div class="upload-wp-content">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                <span>Upload</span>
-            </div>
-        </div>
-    `;
-    WALLPAPER_COLLECTION.forEach(wp => {
-        const isCurrent = state.presetBg === 'custom' && (state.customBg === wp.full || (state.customBg && state.customBg.includes(wp.id)));
-        const fallbackGrad = wp.gradient || 'linear-gradient(135deg, #1e293b, #0f172a)';
-        html += `
-            <div class="wallpaper-thumb-card ${isCurrent ? 'active' : ''}" data-url="${wp.full}" data-id="${wp.id}" title="${wp.name}" style="background: ${fallbackGrad};">
-                <img src="${wp.thumb}" alt="${wp.name}" loading="lazy" onerror="this.style.opacity='0';" />
-                <span class="wp-label">${wp.name}</span>
+    const renderGalleryCards = () => {
+        if (_wallpaperGalleryRendered) return;
+        _wallpaperGalleryRendered = true;
+        let html = `
+            <div class="wallpaper-thumb-card upload-custom-wp-card" id="gallery-upload-card" title="Upload Custom Photo / Wallpaper">
+                <div class="upload-wp-content">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    <span>Upload</span>
+                </div>
             </div>
         `;
-    });
-
-    galleryContainer.innerHTML = html;
-
-    const uploadCard = document.getElementById('gallery-upload-card');
-    const customBgInput = document.getElementById('custom-bg-input');
-    if (uploadCard && customBgInput) {
-        uploadCard.addEventListener('click', () => {
-            customBgInput.click();
+        WALLPAPER_COLLECTION.forEach(wp => {
+            const isCurrent = state.presetBg === 'custom' && (state.customBg === wp.full || (state.customBg && state.customBg.includes(wp.id)));
+            const fallbackGrad = wp.gradient || 'linear-gradient(135deg, #1e293b, #0f172a)';
+            html += `
+                <div class="wallpaper-thumb-card ${isCurrent ? 'active' : ''}" data-url="${wp.full}" data-id="${wp.id}" title="${wp.name}" style="background: ${fallbackGrad};">
+                    <img src="${wp.thumb}" alt="${wp.name}" loading="lazy" onerror="this.style.opacity='0';" />
+                    <span class="wp-label">${wp.name}</span>
+                </div>
+            `;
         });
-    }
 
-    galleryContainer.querySelectorAll('.wallpaper-thumb-card:not(.upload-custom-wp-card)').forEach(card => {
-        card.addEventListener('click', () => {
-            galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
-            card.classList.add('active');
-            const url = card.getAttribute('data-url');
-            state.presetBg = 'custom';
-            state.customBg = url;
-            localStorage.removeItem('progrid_offline_wallpaper');
-            applyGlobalStyles();
-            StorageEngine.save(state);
-            if (navigator.vibrate) navigator.vibrate(25);
+        galleryContainer.innerHTML = html;
 
-            downloadAndCacheWallpaper(url).then(cached => {
-                if (state.customBg === url && cached && cached.startsWith('data:')) {
-                    state.customBg = cached;
-                    try { localStorage.setItem('progrid_offline_wallpaper', cached); } catch (_) {}
-                    StorageEngine.save(state);
-                }
+        const uploadCard = document.getElementById('gallery-upload-card');
+        const customBgInput = document.getElementById('custom-bg-input');
+        if (uploadCard && customBgInput) {
+            uploadCard.addEventListener('click', () => customBgInput.click());
+        }
+
+        galleryContainer.querySelectorAll('.wallpaper-thumb-card:not(.upload-custom-wp-card)').forEach(card => {
+            card.addEventListener('click', () => {
+                galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                const url = card.getAttribute('data-url');
+                state.presetBg = 'custom';
+                state.customBg = url;
+                localStorage.removeItem('progrid_offline_wallpaper');
+                applyGlobalStyles();
+                StorageEngine.save(state);
+                if (navigator.vibrate) navigator.vibrate(25);
+
+                downloadAndCacheWallpaper(url).then(cached => {
+                    if (state.customBg === url && cached && cached.startsWith('data:')) {
+                        state.customBg = cached;
+                        try { localStorage.setItem('progrid_offline_wallpaper', cached); } catch (_) {}
+                        StorageEngine.save(state);
+                    }
+                });
             });
         });
-    });
+    };
+
+    // Defer external Unsplash thumbnail image fetches until Appearance tab / Edit Mode opens
+    window.__ensureWallpaperGalleryRendered = renderGalleryCards;
+    if (state.editMode) renderGalleryCards();
 
     if (resetBgBtn) {
         resetBgBtn.addEventListener('click', () => {
@@ -3366,8 +3430,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.13",
-                progridVersion: "0.7.13",
+                prospaceVersion: "0.7.14",
+                progridVersion: "0.7.14",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -4777,7 +4841,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.13') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.14') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4872,10 +4936,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.13';
+            if (verBadge) verBadge.textContent = 'v0.7.14';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.13')) {
-                subTitle.textContent = 'Running official v0.7.13 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.14')) {
+                subTitle.textContent = 'Running official v0.7.14 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4898,7 +4962,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.13';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.14';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4915,7 +4979,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.13 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.14 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4923,7 +4987,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.13';
+                const currentVersion = '0.7.14';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4967,7 +5031,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.13.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.14.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4993,7 +5057,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.13 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.14 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

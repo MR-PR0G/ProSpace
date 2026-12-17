@@ -16,9 +16,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.13" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.13">
-    <link rel="stylesheet" href="css/style.css?v=0.7.13">
+    <link rel="preload" href="css/style.css?v=0.7.14" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.14">
+    <link rel="stylesheet" href="css/style.css?v=0.7.14">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -38,6 +38,37 @@
         }
     </style>
     <script>
+        // 0ms Pre-paint Theme & Background Restoration (eliminates flash & preserves dark/light state)
+        (function() {
+            try {
+                var raw = localStorage.getItem('prospace_appearance_lock_v1') || localStorage.getItem('dashboard_liquid_v4');
+                if (!raw) return;
+                var d = JSON.parse(raw);
+                if (!d) return;
+                var isLight = d.theme === 'light';
+                var dt = (d.designTheme === 'liquid-glass' || !d.designTheme) ? 'frosted-glass' : d.designTheme;
+                document.documentElement.dataset.preTheme = d.theme || 'dark';
+                document.documentElement.dataset.preDesign = dt;
+                var bgStyle = '';
+                var cbg = d.customBg === '__offline_wallpaper__' ? localStorage.getItem('progrid_offline_wallpaper') : d.customBg;
+                if (d.presetBg === 'custom' && cbg && (cbg.indexOf('linear-gradient') === 0 || cbg.indexOf('radial-gradient') === 0)) {
+                    bgStyle = cbg;
+                } else if (d.presetBg === '2') {
+                    bgStyle = 'linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab)';
+                } else if (d.presetBg === '3') {
+                    bgStyle = 'radial-gradient(circle at 50% 50%, #2a0845 0%, #6441A5 50%, #2a0845 100%)';
+                } else if (isLight) {
+                    bgStyle = 'linear-gradient(135deg, #e5e7eb 0%, #d1d5db 50%, #9ca3af 100%)';
+                }
+                if (bgStyle) {
+                    document.documentElement.style.setProperty('--pre-boot-bg', bgStyle);
+                }
+                if (isLight) {
+                    document.documentElement.style.backgroundColor = '#e5e7eb';
+                }
+            } catch (_) {}
+        })();
+
         // Early PWA install event interception
         window.deferredPWAInstallPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
@@ -48,7 +79,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.13').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.14').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -58,7 +89,16 @@
     </script>
 </head>
 <body style="background-color: #1a1d22;">
-    <div id="dynamic-bg-layer" class="bg-layer" style="background: radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%);"></div>
+    <script>
+        if (document.documentElement.dataset.preTheme === 'light') {
+            document.body.classList.add('light-mode');
+            document.body.style.backgroundColor = '#e5e7eb';
+        }
+        if (document.documentElement.dataset.preDesign) {
+            document.body.classList.add('theme-' + document.documentElement.dataset.preDesign);
+        }
+    </script>
+    <div id="dynamic-bg-layer" class="bg-layer" style="background: var(--pre-boot-bg, radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%));"></div>
     <div id="blur-overlay"></div>
     
     <div id="app-container">
@@ -907,7 +947,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.13</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.14</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -941,7 +981,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.13 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.14 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1194,7 +1234,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.13</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.14</span>
         </div>
     </div>
 
@@ -1203,7 +1243,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.13 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.14 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1227,6 +1267,6 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.13"></script>
+    <script type="module" src="js/app.js?v=0.7.14"></script>
 </body>
 </html>
