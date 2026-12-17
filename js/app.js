@@ -254,6 +254,16 @@ async function init() {
 
     grid.resolveAllFinalOverlaps(state.widgets);
     renderGrid();
+
+    // Dismiss 0ms boot splash cleanly right after first widget paint
+    const bootSplash = document.getElementById('prospace-boot-splash');
+    if (bootSplash) {
+        requestAnimationFrame(() => {
+            bootSplash.classList.add('is-hidden');
+            setTimeout(() => { if (bootSplash.parentNode) bootSplash.remove(); }, 240);
+        });
+    }
+
     setupGlobalEvents();
     setupGlobalLongPressSensor();
 
@@ -275,7 +285,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.15';
+        const runningVer = '0.7.16';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -327,7 +337,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.15') {
+            if (targetClean === '0.7.16') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -3474,9 +3484,31 @@ function setupWorkspacesUI() {
         });
     }
 
-    const resetDefaultBtn = document.getElementById('ws-reset-default-btn');
-    if (resetDefaultBtn) {
-        resetDefaultBtn.addEventListener('click', () => applyWorkspacePreset('essential'));
+    const centerGridBtn = document.getElementById('ws-center-grid-btn');
+    if (centerGridBtn) {
+        centerGridBtn.addEventListener('click', () => {
+            const vis = (state.widgets || []).filter(w => !w.isHidden);
+            if (vis.length === 0) return;
+            grid.updateMetrics(state.gridDensity);
+            const minX = Math.min(...vis.map(w => w.x || 0));
+            const maxX = Math.max(...vis.map(w => (w.x || 0) + Math.min(w.w || 1, grid.columns)));
+            const spanW = maxX - minX;
+            const desiredStart = Math.max(0, Math.floor((grid.columns - spanW) / 2));
+            const shiftX = desiredStart - minX;
+            if (shiftX !== 0) {
+                vis.forEach(w => {
+                    const safeW = Math.min(w.w || 1, grid.columns);
+                    w.x = Math.max(0, Math.min((w.x || 0) + shiftX, grid.columns - safeW));
+                });
+                grid.resolveAllFinalOverlaps(state.widgets);
+                StorageEngine.save(state);
+                renderGrid();
+                if (window.showToast) window.showToast('Centered workspace cluster horizontally');
+            } else if (window.showToast) {
+                window.showToast('Workspace is already balanced & centered');
+            }
+            if (navigator.vibrate) navigator.vibrate(25);
+        });
     }
 
     const plusModal = document.getElementById('skin-plus-modal');
@@ -3577,8 +3609,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.15",
-                progridVersion: "0.7.15",
+                prospaceVersion: "0.7.16",
+                progridVersion: "0.7.16",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -5008,7 +5040,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.15') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.16') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5103,10 +5135,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.15';
+            if (verBadge) verBadge.textContent = 'v0.7.16';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.15')) {
-                subTitle.textContent = 'Running official v0.7.15 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.16')) {
+                subTitle.textContent = 'Running official v0.7.16 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5129,7 +5161,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.15';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.16';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5146,7 +5178,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.15 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.16 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5154,7 +5186,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.15';
+                const currentVersion = '0.7.16';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5198,7 +5230,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.15.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.16.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5224,7 +5256,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.15 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.16 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

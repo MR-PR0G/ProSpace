@@ -16,9 +16,13 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.15" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.15">
-    <link rel="stylesheet" href="css/style.css?v=0.7.15">
+    <link rel="preload" href="css/style.css?v=0.7.16" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.16">
+    <link rel="modulepreload" href="js/grid.js">
+    <link rel="modulepreload" href="js/storage.js">
+    <link rel="modulepreload" href="js/hub.js">
+    <link rel="modulepreload" href="js/wallpapers.js">
+    <link rel="stylesheet" href="css/style.css?v=0.7.16">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -35,6 +39,71 @@
             inset: 0;
             background: radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%);
             z-index: 0;
+        }
+        #prospace-boot-splash {
+            position: fixed;
+            inset: 0;
+            z-index: 12000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: var(--pre-boot-bg, radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%));
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            pointer-events: none;
+        }
+        #prospace-boot-splash.is-hidden {
+            opacity: 0;
+            transform: scale(1.03);
+        }
+        .boot-logo-shell {
+            width: 68px;
+            height: 68px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+        .boot-brand-name {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: rgba(255, 255, 255, 0.92);
+        }
+        .boot-loader-track {
+            width: 72px;
+            height: 3px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            overflow: hidden;
+        }
+        .boot-loader-fill {
+            width: 45%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+            animation: bootSlide 0.9s ease-in-out infinite alternate;
+        }
+        @keyframes bootSlide {
+            from { transform: translateX(-20%); }
+            to { transform: translateX(135%); }
+        }
+        html[data-pre-theme="light"] #prospace-boot-splash .boot-logo-shell {
+            background: rgba(255, 255, 255, 0.72);
+            border-color: rgba(0, 0, 0, 0.08);
+        }
+        html[data-pre-theme="light"] #prospace-boot-splash .boot-brand-name {
+            color: #1e293b;
+        }
+        html[data-pre-theme="light"] #prospace-boot-splash .boot-loader-track {
+            background: rgba(0, 0, 0, 0.12);
         }
     </style>
     <script>
@@ -79,7 +148,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.15').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.16').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -100,6 +169,29 @@
     </script>
     <div id="dynamic-bg-layer" class="bg-layer" style="background: var(--pre-boot-bg, radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%));"></div>
     <div id="blur-overlay"></div>
+
+    <!-- Instant 0ms PWA Splash Overlay (auto-dismissed right when widgets paint) -->
+    <div id="prospace-boot-splash" aria-hidden="true">
+        <div class="boot-logo-shell">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7.5" height="7.5" rx="2.2" fill="rgba(96,165,250,0.22)"></rect>
+                <rect x="13.5" y="3" width="7.5" height="7.5" rx="2.2"></rect>
+                <rect x="3" y="13.5" width="7.5" height="7.5" rx="2.2"></rect>
+                <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2.2" fill="rgba(96,165,250,0.22)"></rect>
+            </svg>
+        </div>
+        <span class="boot-brand-name">ProSpace</span>
+        <div class="boot-loader-track"><div class="boot-loader-fill"></div></div>
+    </div>
+    <script>
+        setTimeout(function() {
+            var sp = document.getElementById('prospace-boot-splash');
+            if (sp && !sp.classList.contains('is-hidden')) {
+                sp.classList.add('is-hidden');
+                setTimeout(function() { if (sp && sp.parentNode) sp.remove(); }, 240);
+            }
+        }, 2800);
+    </script>
     
     <div id="app-container">
         <div id="grid-scale-wrapper">
@@ -288,35 +380,52 @@
             <div class="workspaces-view-container" id="ws-view-layout">
                 <div class="ws-layout-controls-wrap">
                     <div class="ws-layout-section-head">
-                        <span class="ws-layout-title">Grid Density &amp; Cell Size</span>
-                        <span class="ws-layout-sub" id="ws-current-dims-label">Auto-adapted</span>
+                        <span class="ws-layout-title">Grid Density &amp; Scale</span>
+                        <span class="ws-layout-sub" id="ws-current-dims-label">Standard · 4×6</span>
                     </div>
                     <div class="ws-density-segmented" id="ws-density-selector" role="radiogroup" aria-label="Grid Density">
                         <button type="button" class="ws-density-btn" data-density="dense">
+                            <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9.5" y="2" width="5" height="5" rx="1.2"/><rect x="17" y="2" width="5" height="5" rx="1.2"/>
+                                <rect x="2" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="17" y="9.5" width="5" height="5" rx="1.2"/>
+                                <rect x="2" y="17" width="5" height="5" rx="1.2"/><rect x="9.5" y="17" width="5" height="5" rx="1.2"/><rect x="17" y="17" width="5" height="5" rx="1.2"/>
+                            </svg>
                             <span class="ws-density-name">Dense</span>
                             <span class="ws-density-dims" data-density-dims="dense">6×10</span>
                         </button>
                         <button type="button" class="ws-density-btn" data-density="compact">
+                            <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <rect x="2" y="3" width="5.5" height="8" rx="1.5"/><rect x="9.25" y="3" width="5.5" height="8" rx="1.5"/><rect x="16.5" y="3" width="5.5" height="8" rx="1.5"/>
+                                <rect x="2" y="13" width="5.5" height="8" rx="1.5"/><rect x="9.25" y="13" width="5.5" height="8" rx="1.5"/><rect x="16.5" y="13" width="5.5" height="8" rx="1.5"/>
+                            </svg>
                             <span class="ws-density-name">Compact</span>
                             <span class="ws-density-dims" data-density-dims="compact">5×8</span>
                         </button>
                         <button type="button" class="ws-density-btn active" data-density="standard">
+                            <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <rect x="2.5" y="2.5" width="8.5" height="8.5" rx="2"/><rect x="13" y="2.5" width="8.5" height="8.5" rx="2"/>
+                                <rect x="2.5" y="13" width="8.5" height="8.5" rx="2"/><rect x="13" y="13" width="8.5" height="8.5" rx="2"/>
+                            </svg>
                             <span class="ws-density-name">Standard</span>
                             <span class="ws-density-dims" data-density-dims="standard">4×6</span>
                         </button>
                         <button type="button" class="ws-density-btn" data-density="spacious">
+                            <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <rect x="2.5" y="3" width="19" height="8" rx="2.2"/>
+                                <rect x="2.5" y="13" width="19" height="8" rx="2.2"/>
+                            </svg>
                             <span class="ws-density-name">Large</span>
                             <span class="ws-density-dims" data-density-dims="spacious">3×5</span>
                         </button>
                     </div>
                     <div class="ws-layout-quick-actions">
-                        <button type="button" class="ws-quick-tool-btn" id="ws-tidy-grid-btn" title="Pack gaps & align widgets neatly">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                        <button type="button" class="ws-quick-tool-btn" id="ws-tidy-grid-btn" title="Pack gaps & compact layout neatly">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
                             <span>Tidy Grid Gaps</span>
                         </button>
-                        <button type="button" class="ws-quick-tool-btn" id="ws-reset-default-btn" title="Reset widgets to default starter layout">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                            <span>Reset Default</span>
+                        <button type="button" class="ws-quick-tool-btn" id="ws-center-grid-btn" title="Center widget cluster horizontally in the grid">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/></svg>
+                            <span>Center Grid</span>
                         </button>
                     </div>
                 </div>
@@ -947,7 +1056,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.15</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.16</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -981,7 +1090,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.15 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.16 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1246,7 +1355,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.15</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.16</span>
         </div>
     </div>
 
@@ -1255,7 +1364,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.15 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.16 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1279,6 +1388,6 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.15"></script>
+    <script type="module" src="js/app.js?v=0.7.16"></script>
 </body>
 </html>
