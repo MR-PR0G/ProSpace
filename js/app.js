@@ -1,23 +1,23 @@
-import { GridEngine } from './grid.js';
-import { StorageEngine } from './storage.js';
-import { widgetHub } from './hub.js';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.19';
+import { GridEngine } from './grid.js?v=0.7.20';
+import { StorageEngine } from './storage.js?v=0.7.20';
+import { widgetHub } from './hub.js?v=0.7.20';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.20';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.19';
-import '../widgets/shortcut.js?v=0.7.19';
-import '../widgets/search.js';
-import '../widgets/checklist.js';
-import '../widgets/folder.js?v=0.7.19';
-import '../widgets/clock.js';
-import '../widgets/notes.js';
-import '../widgets/community/finance.js';
-import '../widgets/community/sessions.js';
-import '../widgets/community/pomodoro.js';
-import '../widgets/community/quote.js';
-import '../widgets/community/weather.js';
-import '../widgets/community/news.js';
-import '../widgets/community/calendar.js';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.20';
+import '../widgets/shortcut.js?v=0.7.20';
+import '../widgets/search.js?v=0.7.20';
+import '../widgets/checklist.js?v=0.7.20';
+import '../widgets/folder.js?v=0.7.20';
+import '../widgets/clock.js?v=0.7.20';
+import '../widgets/notes.js?v=0.7.20';
+import '../widgets/community/finance.js?v=0.7.20';
+import '../widgets/community/sessions.js?v=0.7.20';
+import '../widgets/community/pomodoro.js?v=0.7.20';
+import '../widgets/community/quote.js?v=0.7.20';
+import '../widgets/community/weather.js?v=0.7.20';
+import '../widgets/community/news.js?v=0.7.20';
+import '../widgets/community/calendar.js?v=0.7.20';
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', widgets: [] };
 window.state = state;
@@ -187,6 +187,8 @@ function recenterDefaultLayout(widgets, cols) {
 }
 
 async function init() {
+    window.__prospaceBooted = true;
+    try { sessionStorage.removeItem('prospace_auto_recover'); } catch (_) {}
     container = document.getElementById('grid-container');
     blurOverlay = document.getElementById('blur-overlay');
     ghost = document.getElementById('ghost-guide');
@@ -278,7 +280,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.19';
+        const runningVer = '0.7.20';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -330,7 +332,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.19') {
+            if (targetClean === '0.7.20') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -3799,8 +3801,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.19",
-                progridVersion: "0.7.19",
+                prospaceVersion: "0.7.20",
+                progridVersion: "0.7.20",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -5236,7 +5238,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.19') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.20') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5331,10 +5333,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.19';
+            if (verBadge) verBadge.textContent = 'v0.7.20';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.19')) {
-                subTitle.textContent = 'Running official v0.7.19 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.20')) {
+                subTitle.textContent = 'Running official v0.7.20 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5357,7 +5359,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.19';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.20';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5374,7 +5376,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.19 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.20 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5382,7 +5384,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.19';
+                const currentVersion = '0.7.20';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5426,7 +5428,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.19.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.20.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5452,7 +5454,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.19 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.20 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5536,7 +5538,11 @@ function setupQuickMenuListeners() {
     }
 }
 
-window.addEventListener('DOMContentLoaded', init);
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+}
 
 // Global lock against mobile virtual keyboard viewport scrolling (guarded during drag)
 window.addEventListener('scroll', () => {
