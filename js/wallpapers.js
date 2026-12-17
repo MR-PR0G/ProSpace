@@ -165,3 +165,57 @@ export const WALLPAPER_COLLECTION = [
         full: 'https://images.unsplash.com/photo-1579546929662-711aa81148cf?auto=format&fit=crop&w=1920&q=80'
     }
 ];
+
+const DAILY_FALLBACK_GRADIENTS = [
+    'linear-gradient(145deg, #1e293b 0%, #0f172a 100%)',
+    'linear-gradient(145deg, #134e4a 0%, #0f172a 100%)',
+    'linear-gradient(145deg, #312e81 0%, #09090b 100%)',
+    'linear-gradient(145deg, #4c1d95 0%, #0f172a 100%)'
+];
+
+/**
+ * Fetch 4 lightweight daily curated wallpapers from Picsum (CORS-enabled, WebP).
+ * Rotates deterministically each day by UTC day offset and skips portrait photos.
+ */
+export async function fetchDailyWallpaperBatch(page = 1, count = 4, seenIds = null) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { items: [], offline: true };
+    }
+    try {
+        const dayIndex = Math.floor(Date.now() / 86400000);
+        const safePage = Math.max(1, Number(page) || 1);
+        const apiPage = ((dayIndex + (safePage - 1) * 3) % 55) + 3;
+        const limit = Math.max(8, count * 2);
+        const res = await fetch(`https://picsum.photos/v2/list?page=${apiPage}&limit=${limit}`, {
+            mode: 'cors',
+            cache: 'no-store',
+            signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined
+        });
+        if (!res.ok) return { items: [], error: true };
+        const list = await res.json();
+        if (!Array.isArray(list)) return { items: [], error: true };
+
+        const landscape = list.filter(it => it && it.id && Number(it.width) >= Number(it.height));
+        const pool = landscape.length >= count ? landscape : list;
+        const picked = [];
+        for (let i = 0; i < pool.length && picked.length < count; i++) {
+            const it = pool[i];
+            const wpId = `daily-${it.id}`;
+            if (seenIds && seenIds.has(wpId)) continue;
+            if (seenIds) seenIds.add(wpId);
+            const authorShort = String(it.author || 'Daily').trim().split(/\s+/).slice(0, 2).join(' ');
+            picked.push({
+                id: wpId,
+                name: `Daily · ${authorShort || 'Curated'}`,
+                category: 'daily',
+                isDaily: true,
+                gradient: DAILY_FALLBACK_GRADIENTS[picked.length % DAILY_FALLBACK_GRADIENTS.length],
+                thumb: `https://picsum.photos/id/${it.id}/360/220.webp`,
+                full: `https://picsum.photos/id/${it.id}/1600/1000.webp`
+            });
+        }
+        return { items: picked, offline: false };
+    } catch {
+        return { items: [], error: true };
+    }
+}

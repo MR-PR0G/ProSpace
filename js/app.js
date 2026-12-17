@@ -1,7 +1,7 @@
 import { GridEngine } from './grid.js';
 import { StorageEngine } from './storage.js';
 import { widgetHub } from './hub.js';
-import { WALLPAPER_COLLECTION } from './wallpapers.js';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
 import { detectServiceIcon } from '../widgets/shortcut.js';
@@ -195,6 +195,7 @@ async function init() {
     dynamicBgLayer = document.getElementById('dynamic-bg-layer');
 
     const loaded = StorageEngine.load();
+    const hasExistingUserWorkspace = !!(loaded && Array.isArray(loaded.widgets) && loaded.widgets.length > 0);
     state.gridDensity = grid.setDensity((loaded && loaded.gridDensity) || 'standard');
 
     grid.updateMetrics(state.gridDensity);
@@ -253,6 +254,7 @@ async function init() {
     });
 
     grid.resolveAllFinalOverlaps(state.widgets);
+    ensureDefaultCustomSkin(hasExistingUserWorkspace ? state.widgets : []);
     renderGrid();
 
     setupGlobalEvents();
@@ -276,7 +278,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.17';
+        const runningVer = '0.7.18';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -328,7 +330,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.17') {
+            if (targetClean === '0.7.18') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -427,8 +429,16 @@ function applyGlobalStyles() {
             } else {
                 const matchedWp = typeof WALLPAPER_COLLECTION !== 'undefined' ? WALLPAPER_COLLECTION.find(w => w.full === bg || w.thumb === bg) : null;
                 const fallbackGrad = matchedWp && matchedWp.gradient ? matchedWp.gradient : 'radial-gradient(ellipse at 50% 20%, #1a2238 0%, #080a10 100%)';
+                let resolvedBg = bg;
+                if (bg.startsWith('http') && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    try {
+                        const savedSrc = localStorage.getItem('progrid_offline_wallpaper_url');
+                        const cachedData = localStorage.getItem('progrid_offline_wallpaper');
+                        if (cachedData && (!savedSrc || savedSrc === bg)) resolvedBg = cachedData;
+                    } catch (_) {}
+                }
                 dynamicBgLayer.style.background = fallbackGrad;
-                dynamicBgLayer.style.backgroundImage = `url("${bg}"), ${fallbackGrad}`;
+                dynamicBgLayer.style.backgroundImage = `url("${resolvedBg}"), ${fallbackGrad}`;
                 dynamicBgLayer.style.backgroundSize = 'cover';
                 dynamicBgLayer.style.backgroundPosition = 'center center';
                 dynamicBgLayer.style.backgroundRepeat = 'no-repeat';
@@ -2785,24 +2795,55 @@ function setupWidgetDrawer() {
     renderInstalledDrawerList();
 }
 
+async function compressWallpaperDataUrlIfNeeded(dataUrl, maxBytes = 480000) {
+    if (!dataUrl || dataUrl.length <= maxBytes || typeof Image === 'undefined') return dataUrl;
+    return new Promise((resolve) => {
+        try {
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const maxW = 1440;
+                    const ratio = img.width > maxW ? (maxW / img.width) : 1;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * ratio));
+                    canvas.height = Math.max(1, Math.round(img.height * ratio));
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return resolve(dataUrl);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const compressed = canvas.toDataURL('image/webp', 0.80);
+                    resolve(compressed && compressed.length < dataUrl.length ? compressed : dataUrl);
+                } catch {
+                    resolve(dataUrl);
+                }
+            };
+            img.onerror = () => resolve(dataUrl);
+            img.src = dataUrl;
+        } catch {
+            resolve(dataUrl);
+        }
+    });
+}
+
 async function downloadAndCacheWallpaper(url) {
     try {
         const response = await fetch(url, { mode: 'cors' });
+        if (!response.ok) return url;
         const blob = await response.blob();
-        return new Promise((resolve) => {
+        const rawBase64 = await new Promise((resolve) => {
             const reader = new FileReader();
-            reader.onloadend = () => {
-                const base64 = reader.result;
-                try {
-                    localStorage.setItem('progrid_offline_wallpaper', base64);
-                } catch (e) {
-                    console.warn('LocalStorage wallpaper save overflow:', e);
-                }
-                resolve(base64);
-            };
+            reader.onloadend = () => resolve(reader.result || url);
             reader.onerror = () => resolve(url);
             reader.readAsDataURL(blob);
         });
+        if (typeof rawBase64 !== 'string' || !rawBase64.startsWith('data:')) return url;
+        const finalBase64 = await compressWallpaperDataUrlIfNeeded(rawBase64);
+        try {
+            localStorage.setItem('progrid_offline_wallpaper', finalBase64);
+            localStorage.setItem('progrid_offline_wallpaper_url', url);
+        } catch (e) {
+            console.warn('LocalStorage wallpaper save overflow:', e);
+        }
+        return finalBase64;
     } catch (err) {
         console.warn('Wallpaper offline caching failed:', err);
         return url;
@@ -2815,9 +2856,105 @@ function setupWallpaperGallery() {
     const resetBgBtn = document.getElementById('reset-bg-btn');
     if (!galleryContainer) return;
 
+    let dailyPage = 1;
+    let isLoadingDaily = false;
+    let dailyAutoCount = 0;
+    const seenDailyIds = new Set();
+
+    const getSavedSourceUrl = () => {
+        try { return localStorage.getItem('progrid_offline_wallpaper_url') || ''; } catch { return ''; }
+    };
+
+    const createWpCardHtml = (wp, savedSrcUrl) => {
+        const isCurrent = state.presetBg === 'custom' && (
+            state.customBg === wp.full ||
+            savedSrcUrl === wp.full ||
+            (state.customBg && state.customBg.includes(wp.id))
+        );
+        const fallbackGrad = wp.gradient || 'linear-gradient(135deg, #1e293b, #0f172a)';
+        const badge = wp.isDaily ? '<span class="wp-daily-badge">Daily</span>' : '';
+        return `
+            <div class="wallpaper-thumb-card ${isCurrent ? 'active' : ''}" data-url="${wp.full}" data-id="${wp.id}" title="${wp.name}" style="background: ${fallbackGrad};">
+                <img src="${wp.thumb}" alt="${wp.name}" loading="lazy" onerror="this.style.opacity='0';" />
+                ${badge}
+                <span class="wp-label">${wp.name}</span>
+            </div>
+        `;
+    };
+
+    const bindWallpaperCardClick = (card) => {
+        if (!card || card._wpBound) return;
+        card._wpBound = true;
+        card.addEventListener('click', () => {
+            galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            const url = card.getAttribute('data-url');
+            state.presetBg = 'custom';
+            state.customBg = url;
+            try {
+                localStorage.removeItem('progrid_offline_wallpaper');
+                localStorage.setItem('progrid_offline_wallpaper_url', url);
+            } catch (_) {}
+            applyGlobalStyles();
+            StorageEngine.save(state);
+            if (navigator.vibrate) navigator.vibrate(25);
+
+            downloadAndCacheWallpaper(url).then(cached => {
+                if ((state.customBg === url || getSavedSourceUrl() === url) && cached && cached.startsWith('data:')) {
+                    state.customBg = cached;
+                    StorageEngine.save(state);
+                }
+            });
+        });
+    };
+
+    const updateSentinelState = (text, sub) => {
+        const sentinel = document.getElementById('wp-daily-sentinel');
+        if (!sentinel) return;
+        const t = sentinel.querySelector('.wp-more-title');
+        const s = sentinel.querySelector('.wp-more-sub');
+        if (t) t.textContent = text;
+        if (s) s.textContent = sub;
+    };
+
+    const loadMoreDailyWallpapers = async () => {
+        if (isLoadingDaily) return;
+        const sentinel = document.getElementById('wp-daily-sentinel');
+        if (!sentinel) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            updateSentinelState('Offline Mode', 'Built-in & saved ready');
+            return;
+        }
+        isLoadingDaily = true;
+        updateSentinelState('Loading Daily...', 'Fetching 4 photos');
+        const { items, offline, error } = await fetchDailyWallpaperBatch(dailyPage, 4, seenDailyIds);
+        isLoadingDaily = false;
+
+        if (offline) {
+            updateSentinelState('Offline Mode', 'Built-in & saved ready');
+            return;
+        }
+        if (error || !items || items.length === 0) {
+            updateSentinelState('More Daily', 'Tap to retry loading');
+            return;
+        }
+
+        dailyPage += 1;
+        dailyAutoCount += 1;
+        const savedSrcUrl = getSavedSourceUrl();
+        const frag = document.createElement('div');
+        frag.innerHTML = items.map(wp => createWpCardHtml(wp, savedSrcUrl)).join('');
+        Array.from(frag.children).forEach(node => {
+            galleryContainer.insertBefore(node, sentinel);
+            bindWallpaperCardClick(node);
+        });
+        updateSentinelState('+4 Daily', dailyAutoCount >= 5 ? 'Tap for 4 more' : 'Scroll or tap for more');
+    };
+
     const renderGalleryCards = () => {
         if (_wallpaperGalleryRendered) return;
         _wallpaperGalleryRendered = true;
+        const savedSrcUrl = getSavedSourceUrl();
         let html = `
             <div class="wallpaper-thumb-card upload-custom-wp-card" id="gallery-upload-card" title="Upload Custom Photo / Wallpaper">
                 <div class="upload-wp-content">
@@ -2826,16 +2963,41 @@ function setupWallpaperGallery() {
                 </div>
             </div>
         `;
+
+        // If the user previously picked & cached a Daily API wallpaper, keep it accessible & highlighted offline too
+        if (state.presetBg === 'custom' && savedSrcUrl && savedSrcUrl.includes('picsum.photos/') &&
+            !WALLPAPER_COLLECTION.some(w => w.full === savedSrcUrl)) {
+            const cachedOfflineThumb = (() => {
+                try {
+                    const c = localStorage.getItem('progrid_offline_wallpaper');
+                    return c && c.startsWith('data:') ? c : savedSrcUrl;
+                } catch { return savedSrcUrl; }
+            })();
+            const savedDailyWp = {
+                id: 'daily-saved',
+                name: 'Saved Daily',
+                isDaily: true,
+                gradient: 'linear-gradient(145deg, #1e293b 0%, #0f172a 100%)',
+                thumb: cachedOfflineThumb,
+                full: savedSrcUrl
+            };
+            html += createWpCardHtml(savedDailyWp, savedSrcUrl);
+        }
+
         WALLPAPER_COLLECTION.forEach(wp => {
-            const isCurrent = state.presetBg === 'custom' && (state.customBg === wp.full || (state.customBg && state.customBg.includes(wp.id)));
-            const fallbackGrad = wp.gradient || 'linear-gradient(135deg, #1e293b, #0f172a)';
-            html += `
-                <div class="wallpaper-thumb-card ${isCurrent ? 'active' : ''}" data-url="${wp.full}" data-id="${wp.id}" title="${wp.name}" style="background: ${fallbackGrad};">
-                    <img src="${wp.thumb}" alt="${wp.name}" loading="lazy" onerror="this.style.opacity='0';" />
-                    <span class="wp-label">${wp.name}</span>
-                </div>
-            `;
+            html += createWpCardHtml(wp, savedSrcUrl);
         });
+
+        html += `
+            <div class="wallpaper-thumb-card wp-daily-more-card" id="wp-daily-sentinel" title="Load 4 Daily Wallpapers">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 8v8M8 12h8"></path>
+                </svg>
+                <span class="wp-more-title" style="font-size:10px;font-weight:700;">+4 Daily</span>
+                <span class="wp-more-sub">Scroll or tap for more</span>
+            </div>
+        `;
 
         galleryContainer.innerHTML = html;
 
@@ -2845,30 +3007,24 @@ function setupWallpaperGallery() {
             uploadCard.addEventListener('click', () => customBgInput.click());
         }
 
-        galleryContainer.querySelectorAll('.wallpaper-thumb-card:not(.upload-custom-wp-card)').forEach(card => {
-            card.addEventListener('click', () => {
-                galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
-                card.classList.add('active');
-                const url = card.getAttribute('data-url');
-                state.presetBg = 'custom';
-                state.customBg = url;
-                localStorage.removeItem('progrid_offline_wallpaper');
-                applyGlobalStyles();
-                StorageEngine.save(state);
-                if (navigator.vibrate) navigator.vibrate(25);
+        galleryContainer.querySelectorAll('.wallpaper-thumb-card:not(.upload-custom-wp-card):not(.wp-daily-more-card)').forEach(bindWallpaperCardClick);
 
-                downloadAndCacheWallpaper(url).then(cached => {
-                    if (state.customBg === url && cached && cached.startsWith('data:')) {
-                        state.customBg = cached;
-                        try { localStorage.setItem('progrid_offline_wallpaper', cached); } catch (_) {}
-                        StorageEngine.save(state);
+        const sentinel = document.getElementById('wp-daily-sentinel');
+        if (sentinel) {
+            sentinel.addEventListener('click', () => loadMoreDailyWallpapers());
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver((entries) => {
+                    if (dailyAutoCount >= 5) return;
+                    if (entries.some(en => en.isIntersecting)) {
+                        loadMoreDailyWallpapers();
                     }
-                });
-            });
-        });
+                }, { root: galleryContainer, rootMargin: '80px', threshold: 0.05 });
+                io.observe(sentinel);
+            }
+        }
     };
 
-    // Defer external Unsplash thumbnail image fetches until Appearance tab / Edit Mode opens
+    // Defer external thumbnail image fetches until Appearance tab / Edit Mode opens
     window.__ensureWallpaperGalleryRendered = renderGalleryCards;
     if (state.editMode) renderGalleryCards();
 
@@ -2876,6 +3032,7 @@ function setupWallpaperGallery() {
         resetBgBtn.addEventListener('click', () => {
             galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
             localStorage.removeItem('progrid_offline_wallpaper');
+            localStorage.removeItem('progrid_offline_wallpaper_url');
             localStorage.removeItem('progrid_custom_gradients');
             renderCustomGradientThumbs();
             state.presetBg = '1';
@@ -3050,8 +3207,26 @@ function setupGradientStudio() {
    Workspaces & Skins Engine (3 Rich Starter Skins + Unlimited Custom Skins)
    ========================================================================== */
 const SKINS_COLLECTION_KEY = 'prospace_skins_collection_v2';
+const CUSTOM_SKIN_INIT_KEY = 'prospace_custom_skin_initialized_v1';
+const DEFAULT_CUSTOM_SKIN_ID = 'skin-custom-default';
 
-function createDefaultStarterSkins() {
+function createDefaultCustomSkinEntry(seedWidgets = []) {
+    const validWidgets = Array.isArray(seedWidgets) ? JSON.parse(JSON.stringify(seedWidgets)) : [];
+    const activeCount = validWidgets.filter(w => !w.isHidden).length;
+    const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+        id: DEFAULT_CUSTOM_SKIN_ID,
+        name: 'Custom Skin',
+        presetKey: null,
+        accent: '#f59e0b',
+        isUserSaved: true,
+        date: activeCount > 0 ? dateStr : 'Empty',
+        count: activeCount,
+        widgets: validWidgets
+    };
+}
+
+function createDefaultStarterSkins(initialCustomWidgets = []) {
     return [
         {
             id: 'skin-essential',
@@ -3079,8 +3254,30 @@ function createDefaultStarterSkins() {
             subtitle: 'Pomodoro, Clock, Tasks, Notes, Quote & AI Tools',
             isUserSaved: false,
             date: 'Deep Work'
-        }
+        },
+        createDefaultCustomSkinEntry(initialCustomWidgets)
     ];
+}
+
+function ensureDefaultCustomSkin(seedWidgets = []) {
+    try {
+        if (localStorage.getItem(CUSTOM_SKIN_INIT_KEY) === '1') return;
+        const skins = loadCustomWorkspaces();
+        const hasCustomSkin = skins.some(s =>
+            s && (s.id === DEFAULT_CUSTOM_SKIN_ID || (s.name || '').trim().toLowerCase() === 'custom skin')
+        );
+        if (!hasCustomSkin) {
+            skins.push(createDefaultCustomSkinEntry(seedWidgets));
+            saveCustomWorkspaces(skins);
+        } else if (Array.isArray(seedWidgets) && seedWidgets.length > 0) {
+            const idx = skins.findIndex(s => s && s.id === DEFAULT_CUSTOM_SKIN_ID);
+            if (idx >= 0 && (!Array.isArray(skins[idx].widgets) || skins[idx].widgets.length === 0)) {
+                skins[idx] = createDefaultCustomSkinEntry(seedWidgets);
+                saveCustomWorkspaces(skins);
+            }
+        }
+        localStorage.setItem(CUSTOM_SKIN_INIT_KEY, '1');
+    } catch {}
 }
 
 function loadCustomWorkspaces() {
@@ -3602,8 +3799,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.17",
-                progridVersion: "0.7.17",
+                prospaceVersion: "0.7.18",
+                progridVersion: "0.7.18",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -5052,7 +5249,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.17') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.18') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5147,10 +5344,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.17';
+            if (verBadge) verBadge.textContent = 'v0.7.18';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.17')) {
-                subTitle.textContent = 'Running official v0.7.17 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.18')) {
+                subTitle.textContent = 'Running official v0.7.18 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5173,7 +5370,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.17';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.18';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5190,7 +5387,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.17 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.18 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5198,7 +5395,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.17';
+                const currentVersion = '0.7.18';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5242,7 +5439,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.17.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.18.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5268,7 +5465,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.17 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.18 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

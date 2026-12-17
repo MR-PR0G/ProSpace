@@ -1745,6 +1745,43 @@ body.theme-material3.light-mode .widget-content {
     text-overflow: ellipsis;
     letter-spacing: -0.1px;
 }
+.wallpaper-thumb-card .wp-daily-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #93c5fd;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+}
+.wallpaper-thumb-card.wp-daily-more-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1.5px dashed rgba(148, 163, 184, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 8px;
+}
+.wallpaper-thumb-card.wp-daily-more-card:hover {
+    border-color: #60a5fa;
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.08);
+}
+.wallpaper-thumb-card.wp-daily-more-card .wp-more-sub {
+    font-size: 9px;
+    opacity: 0.72;
+}
 
 .store-item {
     background: var(--panel-border); border: 1px solid var(--panel-border);
