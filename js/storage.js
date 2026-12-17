@@ -8,6 +8,7 @@ export class StorageEngine {
             theme: state.theme || 'dark',
             designTheme: state.designTheme || 'frosted-glass',
             customBg: state.customBg || null,
+            gridDensity: state.gridDensity || 'standard',
             widgets: state.widgets
         }));
     }

@@ -17,7 +17,7 @@ import '../widgets/community/weather.js';
 import '../widgets/community/news.js';
 import '../widgets/community/calendar.js';
 
-let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, widgets: [] };
+let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', widgets: [] };
 window.state = state;
 window.appState = state;
 
@@ -102,10 +102,11 @@ async function init() {
     folderOverlay = document.getElementById('folder-overlay-view');
     dynamicBgLayer = document.getElementById('dynamic-bg-layer');
 
-    grid.updateMetrics();
-    currentColumnsCount = grid.columns;
-
     const loaded = StorageEngine.load();
+    state.gridDensity = grid.setDensity((loaded && loaded.gridDensity) || 'standard');
+
+    grid.updateMetrics(state.gridDensity);
+    currentColumnsCount = grid.columns;
     
     if (loaded && loaded.widgets && loaded.widgets.length > 0) {
         state.blurValue = loaded.blurValue ?? 27;
@@ -113,6 +114,7 @@ async function init() {
         state.theme = loaded.theme || 'dark';
         state.designTheme = (loaded.designTheme === 'liquid-glass') ? 'frosted-glass' : (loaded.designTheme || 'frosted-glass');
         state.customBg = loaded.customBg || null;
+        state.gridDensity = grid.setDensity(loaded.gridDensity || 'standard');
         state.widgets = (loaded.widgets || []).filter(w => w.type !== 'calculator');
 
         // Check if user is on the default 4-widget workspace -> center layout while preserving user data (tasks, assets, etc.)
@@ -172,7 +174,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.12';
+        const runningVer = '0.7.13';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -224,7 +226,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.12') {
+            if (targetClean === '0.7.13') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -1468,6 +1470,7 @@ function setupGlobalEvents() {
             }
             renderGrid();
             if (state.editMode) updateEditModeScale();
+            if (typeof updateWorkspaceDensityUI === 'function') updateWorkspaceDensityUI();
         }, 120);
     });
 
@@ -2078,6 +2081,8 @@ window.toggleEditMode = function(forceState = null) {
             tipEl.style.display = 'none';
             try { localStorage.setItem('progrid_edit_tip_seen', '1'); } catch (e) {}
         }
+        syncStoreOnlineBadge();
+        updateWorkspaceDensityUI();
     }
     renderGrid();
     const hiddenPill = document.getElementById('hidden-widgets-pill');
@@ -2218,11 +2223,8 @@ function renderInstalledDrawerList() {
                     <div class="store-card-icon">${iconSvg}</div>
                     <div class="store-card-meta">
                         <span class="store-card-title" title="${m.label || m.name}">${m.label || m.name}</span>
-                        <span class="store-card-size">${m.defaultW || 1}×${m.defaultH || 1}</span>
+                        <span class="store-card-size">${m.defaultW || 1}×${m.defaultH || 1} · ${author} · ${verStr}</span>
                     </div>
-                </div>
-                <div class="store-card-author-row">
-                    <span class="store-card-author">By ${author} • ${verStr}</span>
                     <button class="store-card-info-btn" data-type="${m.type}" title="Widget details" aria-label="Widget details">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="10"></circle>
@@ -2231,31 +2233,33 @@ function renderInstalledDrawerList() {
                         </svg>
                     </button>
                 </div>
-                <div class="store-card-subactions">
-                    <button class="store-config-btn" data-type="${m.type}" title="Configure widget" aria-label="Configure widget">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                        </svg>
-                        <span>Config</span>
-                    </button>
-                    ${!isCore ? `
-                        <button class="store-uninstall-btn" data-type="${m.type}" title="Uninstall widget from device" aria-label="Uninstall widget">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="3 6 5 6 21 6"></polyline>
-                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <div class="store-card-footer">
+                    <div class="store-card-subactions">
+                        <button class="store-config-btn" data-type="${m.type}" title="Configure widget" aria-label="Configure widget">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                             </svg>
+                            <span>Customize</span>
                         </button>
-                    ` : ''}
-                </div>
-                <div class="store-card-actions">
-                    <button class="store-add-btn" data-type="${m.type}">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                        <span>Add to Grid</span>
-                    </button>
+                        ${!isCore ? `
+                            <button class="store-uninstall-btn" data-type="${m.type}" title="Uninstall widget from device" aria-label="Uninstall widget">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                </svg>
+                            </button>
+                        ` : ''}
+                    </div>
+                    <div class="store-card-actions">
+                        <button class="store-add-btn" data-type="${m.type}">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            <span>Add to Grid</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
@@ -2317,17 +2321,30 @@ function renderInstalledDrawerList() {
     });
 }
 
+function syncStoreOnlineBadge() {
+    const badge = document.getElementById('store-status-pill-badge');
+    if (!badge) return;
+    const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+    badge.textContent = isOnline ? 'Online' : 'Offline';
+    badge.classList.toggle('offline', !isOnline);
+}
+
 async function renderMarketplaceDrawerList() {
     const listEl = document.getElementById('store-marketplace-list');
     if (!listEl) return;
 
-    listEl.innerHTML = `
-        <div style="padding: 14px; font-size: 12px; color: var(--text-secondary); text-align: center; width: 100%;">
-            Loading verified online widgets...
-        </div>
-    `;
+    syncStoreOnlineBadge();
+    const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
-    const items = await widgetHub.fetchRegistry(navigator.onLine);
+    if (isOnline) {
+        listEl.innerHTML = `
+            <div style="padding: 14px; font-size: 12px; color: var(--text-secondary); text-align: center; width: 100%;">
+                Loading verified online widgets...
+            </div>
+        `;
+    }
+
+    const items = await widgetHub.fetchRegistry(isOnline);
     const q = currentDrawerSearch.toLowerCase().trim();
     const filtered = items
         .filter(m => {
@@ -2341,16 +2358,46 @@ async function renderMarketplaceDrawerList() {
         // Prioritize uninstalled widgets first in the Widget Store
         .sort((a, b) => Number(widgetHub.isInstalled(a.id)) - Number(widgetHub.isInstalled(b.id)));
 
+    if (!isOnline && (!Array.isArray(items) || items.length === 0)) {
+        listEl.innerHTML = `
+            <div class="market-offline-notice" style="width: 100%; max-width: 100%;">
+                <div style="font-size: 13px; font-weight: 700; color: #fbbf24;">You're Offline</div>
+                <div style="font-size: 11px; color: var(--text-secondary); max-width: 240px;">Connect to the internet to browse and download online widgets from the Widget Store.</div>
+            </div>
+        `;
+        return;
+    }
+
     if (filtered.length === 0) {
         listEl.innerHTML = `
             <div style="padding: 16px; font-size: 12px; color: var(--text-secondary); text-align: center; width: 100%;">
-                No online widgets matching "${currentDrawerSearch}".
+                No ${isOnline ? 'online' : 'cached'} widgets matching "${currentDrawerSearch}".
             </div>
         `;
         return;
     }
 
     let html = '';
+    if (!isOnline) {
+        html += `
+            <div class="market-offline-notice">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                    <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+                    <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                    <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                    <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                </svg>
+                <div>
+                    <div style="font-size: 12px; font-weight: 700; color: #fbbf24;">You're Offline</div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.35; margin-top: 2px;">Showing saved offline catalog cache. Reconnect for live updates.</div>
+                </div>
+            </div>
+        `;
+    }
+
     filtered.forEach(item => {
         const isInstalled = widgetHub.isInstalled(item.id);
         const iconSvg = getWidgetIconSvg(item.id);
@@ -2366,7 +2413,7 @@ async function renderMarketplaceDrawerList() {
                         <span class="market-card-author">By ${item.author || 'MR Prog'}</span>
                     </div>
                     <button class="store-card-info-btn market-info-btn" data-id="${item.id}" title="Widget details" aria-label="Widget details">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="10"></circle>
                             <line x1="12" y1="16" x2="12" y2="12"></line>
                             <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -2448,6 +2495,11 @@ async function renderMarketplaceDrawerList() {
             const targetItem = items.find(x => x.id === id);
             if (!targetItem) return;
 
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                if (window.showToast) window.showToast('You are offline — reconnect to install from Widget Store');
+                return;
+            }
+
             btn.textContent = 'Installing...';
             const ok = await widgetHub.installWidget(targetItem);
             if (ok) {
@@ -2471,6 +2523,16 @@ async function renderMarketplaceDrawerList() {
 }
 
 function setupWidgetDrawer() {
+    syncStoreOnlineBadge();
+    const handleConnectivityChange = () => {
+        syncStoreOnlineBadge();
+        if (activeDrawerSubtab === 'marketplace') {
+            renderMarketplaceDrawerList();
+        }
+    };
+    window.addEventListener('online', handleConnectivityChange);
+    window.addEventListener('offline', handleConnectivityChange);
+
     const searchInput = document.getElementById('widget-store-search');
     const searchClear = document.getElementById('widget-store-search-clear');
     const searchToggleBtn = document.getElementById('store-search-toggle-btn');
@@ -2929,25 +2991,41 @@ function renameCustomWorkspaceSlot(slotKey) {
 }
 
 function renderCustomWorkspacesUI() {
-    const container = document.getElementById('custom-workspaces-slots-container');
+    const container = document.getElementById('unified-workspaces-grid');
     if (!container) return;
 
     const customSlots = loadCustomWorkspaces();
-    let html = '';
+    const defaultSetupCount = (getCenteredDefaultWidgets(grid.columns) || []).length;
+    let html = `
+        <div class="custom-workspace-slot" data-preset="default">
+            <div class="custom-slot-active-top">
+                <div class="custom-slot-name-group">
+                    <span class="custom-slot-name" title="Starter Preset">Starter Preset</span>
+                </div>
+                <span class="custom-slot-meta" style="font-size: 9px; color: #34d399; font-weight: 700;">Built-in</span>
+            </div>
+            <div style="font-size: 9px; color: var(--text-secondary); margin: 2px 0;">Clean ${defaultSetupCount}-widget default setup</div>
+            <div class="custom-slot-actions">
+                <button type="button" class="custom-slot-apply-btn workspace-apply-btn" data-preset="default" style="width: 100%;">Apply</button>
+            </div>
+        </div>
+    `;
 
     ['slot1', 'slot2', 'slot3'].forEach((slotKey, idx) => {
         const slotData = customSlots[slotKey];
         const num = idx + 1;
         if (!slotData) {
             html += `
-                <div class="custom-workspace-slot empty" data-slot="${slotKey}">
+                <div class="custom-workspace-slot empty quick-save-slot" data-slot="${slotKey}">
                     <div class="custom-slot-save-icon">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
                         </svg>
                     </div>
-                    <span class="custom-slot-empty-title">Save Skin ${num}</span>
-                    <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.7;">Click to save current</span>
+                    <span class="custom-slot-empty-title">Save Current · Slot ${num}</span>
+                    <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.72;">1-tap snapshot</span>
                 </div>
             `;
         } else {
@@ -2972,14 +3050,14 @@ function renderCustomWorkspacesUI() {
                             <span>Backup</span>
                         </button>
                     </div>
-                    <div style="font-size: 8.5px; color: var(--text-secondary); margin: 2px 0;">Saved ${slotData.date || 'Recently'} • ${slotData.count || (slotData.widgets ? slotData.widgets.length : 0)} widgets</div>
+                    <div style="font-size: 9px; color: var(--text-secondary); margin: 2px 0;">${slotData.date || 'Saved'} • ${slotData.count || (slotData.widgets ? slotData.widgets.length : 0)} widgets</div>
                     <div class="custom-slot-actions">
                         <button type="button" class="custom-slot-apply-btn" data-slot="${slotKey}">Apply</button>
                         <button type="button" class="custom-slot-overwrite-btn" data-slot="${slotKey}" title="Overwrite with current layout">
                             <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
                             </svg>
-                            <span>Update</span>
+                            <span>Save</span>
                         </button>
                         <button type="button" class="custom-slot-clear-btn" data-slot="${slotKey}" title="Clear slot">
                             <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -2992,14 +3070,39 @@ function renderCustomWorkspacesUI() {
         }
     });
 
+    html += `
+        <div class="custom-workspace-slot empty" id="unified-skin-plus-btn" title="Add, save or import skin">
+            <div class="custom-slot-save-icon">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </div>
+            <span class="custom-slot-empty-title">Add / Import Skin</span>
+            <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.72;">Preset, Save or .json</span>
+        </div>
+    `;
+
     container.innerHTML = html;
 
-    container.querySelectorAll('.custom-workspace-slot.empty').forEach(emptySlot => {
+    container.querySelectorAll('.workspace-apply-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const presetId = btn.getAttribute('data-preset');
+            applyWorkspacePreset(presetId);
+        });
+    });
+
+    container.querySelectorAll('.quick-save-slot').forEach(emptySlot => {
         emptySlot.addEventListener('click', () => {
             const slotKey = emptySlot.getAttribute('data-slot');
             saveCurrentLayoutToSlot(slotKey);
         });
     });
+
+    const plusCard = document.getElementById('unified-skin-plus-btn');
+    if (plusCard) {
+        plusCard.addEventListener('click', () => openSkinPlusModal());
+    }
 
     container.querySelectorAll('.custom-slot-rename-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -3017,7 +3120,7 @@ function renderCustomWorkspacesUI() {
         });
     });
 
-    container.querySelectorAll('.custom-slot-apply-btn').forEach(btn => {
+    container.querySelectorAll('.custom-slot-apply-btn[data-slot]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
             const slotKey = btn.getAttribute('data-slot');
@@ -3042,46 +3145,172 @@ function renderCustomWorkspacesUI() {
     });
 }
 
-function setupWorkspacesUI() {
-    const curatedSubtabBtn = document.getElementById('ws-subtab-curated');
-    const customSubtabBtn = document.getElementById('ws-subtab-custom');
-    const curatedView = document.getElementById('ws-view-curated');
-    const customView = document.getElementById('ws-view-custom');
+function getNextAvailableSkinSlot() {
+    const slots = loadCustomWorkspaces();
+    return ['slot1', 'slot2', 'slot3'].find(k => !slots[k]) || 'slot1';
+}
 
-    if (curatedSubtabBtn && customSubtabBtn) {
-        curatedSubtabBtn.addEventListener('click', () => {
-            curatedSubtabBtn.classList.add('active');
-            customSubtabBtn.classList.remove('active');
-            if (curatedView) curatedView.classList.add('active');
-            if (customView) customView.classList.remove('active');
+function openSkinPlusModal() {
+    const modal = document.getElementById('skin-plus-modal');
+    if (!modal) return;
+    const targetSlot = getNextAvailableSkinSlot();
+    const saveSub = document.getElementById('skin-plus-save-sub');
+    if (saveSub) {
+        const slots = loadCustomWorkspaces();
+        const isFree = !slots[targetSlot];
+        const num = targetSlot.replace('slot', '');
+        saveSub.textContent = isFree
+            ? `Save active widgets into empty Slot ${num}`
+            : `All 3 slots used — updates Slot ${num}`;
+    }
+    modal.style.display = 'flex';
+}
+
+function closeSkinPlusModal() {
+    const modal = document.getElementById('skin-plus-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function updateWorkspaceDensityUI() {
+    const selector = document.getElementById('ws-density-selector');
+    const dimsLabel = document.getElementById('ws-current-dims-label');
+    if (!selector) return;
+
+    const currentDensity = state.gridDensity || 'standard';
+    selector.querySelectorAll('.ws-density-btn').forEach(btn => {
+        const d = btn.getAttribute('data-density');
+        btn.classList.toggle('active', d === currentDensity);
+        const dimEl = btn.querySelector('.ws-density-dims');
+        if (dimEl && grid.computeMetricsForDensity) {
+            const metrics = grid.computeMetricsForDensity(d);
+            dimEl.textContent = `${metrics.cols}×${metrics.minRows}`;
+        }
+    });
+
+    if (dimsLabel) {
+        const names = { dense: 'Dense', compact: 'Compact', standard: 'Standard (Default)', spacious: 'Large' };
+        dimsLabel.textContent = `${names[currentDensity] || 'Standard'} · ${grid.columns}×${grid.rowsCount}`;
+    }
+}
+
+function applyGridDensity(density) {
+    const valid = ['dense', 'compact', 'standard', 'spacious'].includes(density) ? density : 'standard';
+    state.gridDensity = grid.setDensity(valid);
+    StorageEngine.save(state);
+    renderGrid();
+    if (state.editMode) updateEditModeScale();
+    updateWorkspaceDensityUI();
+    if (navigator.vibrate) navigator.vibrate(25);
+}
+
+function setupWorkspacesUI() {
+    const skinsSubtabBtn = document.getElementById('ws-subtab-skins');
+    const layoutSubtabBtn = document.getElementById('ws-subtab-layout');
+    const skinsView = document.getElementById('ws-view-skins');
+    const layoutView = document.getElementById('ws-view-layout');
+
+    if (skinsSubtabBtn && layoutSubtabBtn) {
+        skinsSubtabBtn.addEventListener('click', () => {
+            skinsSubtabBtn.classList.add('active');
+            layoutSubtabBtn.classList.remove('active');
+            if (skinsView) skinsView.classList.add('active');
+            if (layoutView) layoutView.classList.remove('active');
+            renderCustomWorkspacesUI();
         });
 
-        customSubtabBtn.addEventListener('click', () => {
-            customSubtabBtn.classList.add('active');
-            curatedSubtabBtn.classList.remove('active');
-            if (customView) customView.classList.add('active');
-            if (curatedView) curatedView.classList.remove('active');
-            renderCustomWorkspacesUI();
+        layoutSubtabBtn.addEventListener('click', () => {
+            layoutSubtabBtn.classList.add('active');
+            skinsSubtabBtn.classList.remove('active');
+            if (layoutView) layoutView.classList.add('active');
+            if (skinsView) skinsView.classList.remove('active');
+            updateWorkspaceDensityUI();
         });
     }
 
-    document.querySelectorAll('.workspace-apply-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const presetId = btn.getAttribute('data-preset');
-            applyWorkspacePreset(presetId);
+    const densitySelector = document.getElementById('ws-density-selector');
+    if (densitySelector) {
+        densitySelector.querySelectorAll('.ws-density-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.getAttribute('data-density');
+                applyGridDensity(mode);
+            });
         });
-    });
+    }
 
-    const curatedAddBtn = document.getElementById('curated-add-slot-btn');
-    if (curatedAddBtn) {
-        curatedAddBtn.addEventListener('click', () => {
-            if (window.showToast) window.showToast('Online Skin Store coming soon in future updates');
-            if (navigator.vibrate) navigator.vibrate(30);
+    const tidyBtn = document.getElementById('ws-tidy-grid-btn');
+    if (tidyBtn) {
+        tidyBtn.addEventListener('click', () => {
+            if (!Array.isArray(state.widgets) || state.widgets.length === 0) return;
+            grid.updateMetrics(state.gridDensity);
+            const sorted = [...state.widgets.filter(w => !w.isHidden)].sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
+            const maxRows = Math.max(grid.minRows, grid.rowsCount);
+            const occ = grid._createOcc(maxRows);
+            sorted.forEach(w => {
+                const safeW = Math.min(w.w || 1, grid.columns);
+                const safeH = Math.min(w.h || 1, maxRows);
+                let placed = false;
+                for (let r = 0; r <= maxRows - safeH && !placed; r++) {
+                    for (let c = 0; c <= grid.columns - safeW && !placed; c++) {
+                        if (grid._canPlaceOcc(occ, c, r, safeW, safeH, maxRows)) {
+                            w.x = c;
+                            w.y = r;
+                            grid._markOcc(occ, c, r, safeW, safeH, 1, maxRows);
+                            placed = true;
+                        }
+                    }
+                }
+            });
+            StorageEngine.save(state);
+            renderGrid();
+            if (window.showToast) window.showToast('Packed & tidied workspace layout');
+            if (navigator.vibrate) navigator.vibrate(25);
+        });
+    }
+
+    const resetDefaultBtn = document.getElementById('ws-reset-default-btn');
+    if (resetDefaultBtn) {
+        resetDefaultBtn.addEventListener('click', () => {
+            applyWorkspacePreset('default');
+        });
+    }
+
+    const plusModal = document.getElementById('skin-plus-modal');
+    const plusCloseBtn = document.getElementById('skin-plus-close-btn');
+    const plusSaveBtn = document.getElementById('skin-plus-save-current-btn');
+    const plusPresetBtn = document.getElementById('skin-plus-preset-btn');
+    const plusImportBtn = document.getElementById('skin-plus-import-json-btn');
+    const backupFileInput = document.getElementById('skin-backup-file-input');
+
+    if (plusCloseBtn) plusCloseBtn.addEventListener('click', closeSkinPlusModal);
+    if (plusModal) {
+        plusModal.addEventListener('click', (e) => {
+            if (e.target === plusModal) closeSkinPlusModal();
+        });
+    }
+    if (plusSaveBtn) {
+        plusSaveBtn.addEventListener('click', () => {
+            const targetSlot = getNextAvailableSkinSlot();
+            closeSkinPlusModal();
+            saveCurrentLayoutToSlot(targetSlot);
+        });
+    }
+    if (plusPresetBtn) {
+        plusPresetBtn.addEventListener('click', () => {
+            closeSkinPlusModal();
+            applyWorkspacePreset('default');
+        });
+    }
+    if (plusImportBtn && backupFileInput) {
+        plusImportBtn.addEventListener('click', () => {
+            activeBackupSlotKey = getNextAvailableSkinSlot();
+            closeSkinPlusModal();
+            backupFileInput.value = '';
+            backupFileInput.click();
         });
     }
 
     renderCustomWorkspacesUI();
+    updateWorkspaceDensityUI();
     setupSkinBackupModal();
 }
 
@@ -3137,8 +3366,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.12",
-                progridVersion: "0.7.12",
+                prospaceVersion: "0.7.13",
+                progridVersion: "0.7.13",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -4548,7 +4777,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.12') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.13') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4643,10 +4872,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.12';
+            if (verBadge) verBadge.textContent = 'v0.7.13';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.12')) {
-                subTitle.textContent = 'Running official v0.7.12 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.13')) {
+                subTitle.textContent = 'Running official v0.7.13 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4669,7 +4898,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.12';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.13';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4686,7 +4915,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.12 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.13 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4694,7 +4923,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.12';
+                const currentVersion = '0.7.13';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4738,7 +4967,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.12.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.13.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4764,7 +4993,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.12 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.13 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

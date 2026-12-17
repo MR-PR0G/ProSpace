@@ -16,9 +16,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.12" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.12">
-    <link rel="stylesheet" href="css/style.css?v=0.7.12">
+    <link rel="preload" href="css/style.css?v=0.7.13" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.13">
+    <link rel="stylesheet" href="css/style.css?v=0.7.13">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -48,7 +48,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.12').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.13').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -179,7 +179,7 @@
                             <path d="M16 10a4 4 0 0 1-8 0"></path>
                         </svg>
                         <span>Widget Store</span>
-                        <span class="subnav-pill-badge hub">Store</span>
+                        <span class="subnav-pill-badge hub" id="store-status-pill-badge">Online</span>
                     </button>
                 </div>
 
@@ -218,60 +218,68 @@
             <div class="store-list-container" id="store-marketplace-list" style="display: none;"></div>
         </div>
 
-        <!-- Workspaces & Layout Presets Tab (Skins) -->
+        <!-- Workspaces & Layout Control Tab -->
         <div class="panel-content" id="tab-workspaces" style="flex-direction: column; gap: 8px;">
-            <!-- Segmented Sub-navigation: Curated Presets vs Custom Workspaces -->
+            <!-- Segmented Sub-navigation: Unified Skins vs Grid Scale / Settings -->
             <div class="appearance-subtabs-row">
-                <button type="button" class="appearance-subtab-btn active" id="ws-subtab-curated">
+                <button type="button" class="appearance-subtab-btn active" id="ws-subtab-skins">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="3" width="7" height="7"></rect>
                         <rect x="14" y="3" width="7" height="7"></rect>
                         <rect x="14" y="14" width="7" height="7"></rect>
                         <rect x="3" y="14" width="7" height="7"></rect>
                     </svg>
-                    <span>Curated Skins</span>
+                    <span>Skins &amp; Backups</span>
                 </button>
-                <button type="button" class="appearance-subtab-btn" id="ws-subtab-custom">
+                <button type="button" class="appearance-subtab-btn" id="ws-subtab-layout">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                        <polyline points="7 3 7 8 15 8"></polyline>
+                        <path d="M12 3v18M3 12h18M3 6h18M3 18h18M6 3v18M18 3v18"></path>
                     </svg>
-                    <span>My Custom Skins (1-3)</span>
+                    <span>Grid Scale</span>
                 </button>
             </div>
 
-            <!-- View 1: Curated Workspaces List -->
-            <div class="workspaces-view-container active" id="ws-view-curated">
-                <div class="custom-workspaces-grid" id="curated-workspaces-grid">
-                    <!-- Preset 1: Default Workspace -->
-                    <div class="custom-workspace-slot" data-preset="default">
-                        <div class="custom-slot-active-top">
-                            <span class="custom-slot-name">Default Workspace</span>
-                            <span class="custom-slot-meta">4 widgets</span>
-                        </div>
-                        <div style="font-size: 8.5px; color: var(--text-secondary); margin: 2px 0;">System Core Preset</div>
-                        <div class="custom-slot-actions">
-                            <button type="button" class="custom-slot-apply-btn workspace-apply-btn" data-preset="default" style="width: 100%;">Apply</button>
-                        </div>
-                    </div>
+            <!-- View 1: Unified Skins (Presets + My Custom Slots + Plus Action) -->
+            <div class="workspaces-view-container active" id="ws-view-skins">
+                <div class="custom-workspaces-grid" id="unified-workspaces-grid"></div>
+            </div>
 
-                    <!-- Preset 2: Explore / Add More Skins (Store Placeholder) -->
-                    <div class="custom-workspace-slot empty" id="curated-add-slot-btn" title="Explore more skins">
-                        <div class="custom-slot-save-icon">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
-                            </svg>
-                        </div>
-                        <span class="custom-slot-empty-title">Explore Skins</span>
-                        <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.7;">Coming in future updates</span>
+            <!-- View 2: Grid Density / Workspace Control -->
+            <div class="workspaces-view-container" id="ws-view-layout">
+                <div class="ws-layout-controls-wrap">
+                    <div class="ws-layout-section-head">
+                        <span class="ws-layout-title">Grid Density &amp; Cell Size</span>
+                        <span class="ws-layout-sub" id="ws-current-dims-label">Auto-adapted</span>
+                    </div>
+                    <div class="ws-density-segmented" id="ws-density-selector" role="radiogroup" aria-label="Grid Density">
+                        <button type="button" class="ws-density-btn" data-density="dense">
+                            <span class="ws-density-name">Dense</span>
+                            <span class="ws-density-dims" data-density-dims="dense">6×10</span>
+                        </button>
+                        <button type="button" class="ws-density-btn" data-density="compact">
+                            <span class="ws-density-name">Compact</span>
+                            <span class="ws-density-dims" data-density-dims="compact">5×8</span>
+                        </button>
+                        <button type="button" class="ws-density-btn active" data-density="standard">
+                            <span class="ws-density-name">Standard</span>
+                            <span class="ws-density-dims" data-density-dims="standard">4×6</span>
+                        </button>
+                        <button type="button" class="ws-density-btn" data-density="spacious">
+                            <span class="ws-density-name">Large</span>
+                            <span class="ws-density-dims" data-density-dims="spacious">3×5</span>
+                        </button>
+                    </div>
+                    <div class="ws-layout-quick-actions">
+                        <button type="button" class="ws-quick-tool-btn" id="ws-tidy-grid-btn" title="Pack gaps & align widgets neatly">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                            <span>Tidy Grid Gaps</span>
+                        </button>
+                        <button type="button" class="ws-quick-tool-btn" id="ws-reset-default-btn" title="Reset widgets to default starter layout">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                            <span>Reset Default</span>
+                        </button>
                     </div>
                 </div>
-            </div>
-
-            <!-- View 2: Custom User Slots (1 to 3) -->
-            <div class="workspaces-view-container" id="ws-view-custom">
-                <div class="custom-workspaces-grid" id="custom-workspaces-slots-container"></div>
             </div>
         </div>
 
@@ -899,7 +907,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.12</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.13</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -933,7 +941,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.12 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.13 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1003,6 +1011,55 @@
                     </div>
                 </button>
                 <input type="file" id="skin-backup-file-input" accept=".json" style="display: none;">
+            </div>
+        </div>
+    </div>
+
+    <!-- Unified Add / Import Skin Action Modal -->
+    <div id="skin-plus-modal" style="display: none; position: fixed; inset: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.68); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); z-index: 10080; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;">
+        <div style="background: var(--modal-bg); border: 1px solid var(--panel-border); border-radius: 20px; width: 340px; max-width: 95%; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 48px rgba(0,0,0,0.5);">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 30px; height: 30px; border-radius: 9px; background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(59, 130, 246, 0.35); color: #60a5fa; display: flex; align-items: center; justify-content: center;">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 13.5px; font-weight: 700; color: var(--text-primary);">Add or Save Skin</h3>
+                        <div style="font-size: 9.5px; color: var(--text-secondary); margin-top: 1px;">Save current layout, use presets, or import .json</div>
+                    </div>
+                </div>
+                <button type="button" id="skin-plus-close-btn" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button type="button" id="skin-plus-save-current-btn" class="skin-modal-action-btn">
+                    <div class="skin-modal-action-icon export">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Save Current Layout</div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);" id="skin-plus-save-sub">Store your active widgets &amp; positions into a skin slot</div>
+                    </div>
+                </button>
+                <button type="button" id="skin-plus-preset-btn" class="skin-modal-action-btn">
+                    <div class="skin-modal-action-icon" style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399;">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Apply Starter Preset</div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);">Load clean built-in ProSpace starter layout</div>
+                    </div>
+                </button>
+                <button type="button" id="skin-plus-import-json-btn" class="skin-modal-action-btn">
+                    <div class="skin-modal-action-icon import">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Import Skin File (.json)</div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);">Load an exported ProSpace skin backup directly</div>
+                    </div>
+                </button>
             </div>
         </div>
     </div>
@@ -1137,7 +1194,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.12</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.13</span>
         </div>
     </div>
 
@@ -1146,7 +1203,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.12 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.13 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1170,6 +1227,6 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.12"></script>
+    <script type="module" src="js/app.js?v=0.7.13"></script>
 </body>
 </html>

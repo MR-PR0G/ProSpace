@@ -4,6 +4,8 @@
  * automatic red-warning rejection only on genuinely impossible fits, and 60fps zero-GC drag dynamics.
  */
 
+export const GRID_DENSITY_LEVELS = ['dense', 'compact', 'standard', 'spacious'];
+
 export class GridEngine {
     constructor() {
         this.version = '2.0.1 ProSpace Matrix Engine';
@@ -14,47 +16,89 @@ export class GridEngine {
         this.cols = 4;
         this.rows = 4;
         this.minRows = 4;
+        this.density = 'standard';
     }
 
-    updateMetrics() {
-        const width = typeof window !== 'undefined' ? window.innerWidth : 375;
-        const height = typeof window !== 'undefined' ? window.innerHeight : 667;
+    setDensity(density = 'standard') {
+        this.density = GRID_DENSITY_LEVELS.includes(density) ? density : 'standard';
+        return this.density;
+    }
+
+    computeMetricsForDensity(density = this.density, width = (typeof window !== 'undefined' ? window.innerWidth : 375), height = (typeof window !== 'undefined' ? window.innerHeight : 667)) {
+        const mode = GRID_DENSITY_LEVELS.includes(density) ? density : 'standard';
         const isMobile = width < 640;
 
         if (isMobile) {
-            this.cols = 4;
-            this.GAP = 12;
             const availableW = Math.max(280, width - 24);
-            const calculatedCell = Math.floor((availableW - (3 * this.GAP)) / 4);
-            this.CELL_SIZE = Math.max(72, Math.min(84, calculatedCell));
             const availableH = Math.max(300, height - (height < 700 ? 70 : 90));
-            this.minRows = Math.max(6, Math.floor((availableH + this.GAP) / (this.CELL_SIZE + this.GAP)));
-            this.rows = this.minRows;
-        } else {
-            const availableW = width * 0.85;
-            const availableH = height - 40;
-            const baseGap = 16;
-            const baseCell = 96;
 
-            let calculatedCols = Math.floor((availableW + baseGap) / (baseCell + baseGap));
-            if (calculatedCols % 2 !== 0) calculatedCols--;
+            let cols = 4;
+            let gap = 12;
+            let maxCell = 84;
+            let minCell = 72;
 
-            this.cols = Math.max(4, calculatedCols);
-            this.minRows = Math.max(4, Math.floor((availableH + baseGap) / (baseCell + baseGap)));
-            this.rows = this.minRows;
-
-            const targetGridW = this.cols * baseCell + (this.cols - 1) * baseGap;
-            const targetGridH = this.rows * baseCell + (this.rows - 1) * baseGap;
-
-            let scale = 1;
-            if (targetGridW > availableW || targetGridH > availableH) {
-                scale = Math.min(availableW / targetGridW, availableH / targetGridH);
+            if (mode === 'dense') {
+                cols = 6;
+                gap = 8;
+                minCell = 48;
+                maxCell = 66;
+            } else if (mode === 'compact') {
+                cols = 5;
+                gap = 10;
+                minCell = 56;
+                maxCell = 74;
+            } else if (mode === 'spacious') {
+                cols = 3;
+                gap = 14;
+                minCell = 82;
+                maxCell = 98;
             }
 
-            this.CELL_SIZE = Math.round(baseCell * scale);
-            this.GAP = Math.round(baseGap * scale);
+            const calculatedCell = Math.floor((availableW - ((cols - 1) * gap)) / cols);
+            const cellSize = Math.max(minCell, Math.min(maxCell, calculatedCell));
+            const minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + gap) / (cellSize + gap)));
+            return { mode, cols, minRows, cellSize, gap };
         }
 
+        const scaleMap = {
+            dense: 0.78,
+            compact: 0.89,
+            standard: 1.0,
+            spacious: 1.15
+        };
+        const factor = scaleMap[mode] || 1.0;
+
+        const availableW = width * 0.85;
+        const availableH = height - 40;
+        const baseGap = Math.max(10, Math.round(16 * factor));
+        const baseCell = Math.max(66, Math.round(96 * factor));
+
+        let calculatedCols = Math.floor((availableW + baseGap) / (baseCell + baseGap));
+        if (calculatedCols % 2 !== 0 && calculatedCols > 4) calculatedCols--;
+
+        const cols = Math.max(4, calculatedCols);
+        const minRows = Math.max(4, Math.floor((availableH + baseGap) / (baseCell + baseGap)));
+
+        const targetGridW = cols * baseCell + (cols - 1) * baseGap;
+        const targetGridH = minRows * baseCell + (minRows - 1) * baseGap;
+
+        let scale = 1;
+        if (targetGridW > availableW || targetGridH > availableH) {
+            scale = Math.min(availableW / targetGridW, availableH / targetGridH);
+        }
+
+        const cellSize = Math.round(baseCell * scale);
+        const gap = Math.round(baseGap * scale);
+        return { mode, cols, minRows, cellSize, gap };
+    }
+
+    updateMetrics(density = null) {
+        if (density) this.setDensity(density);
+        const m = this.computeMetricsForDensity(this.density);
+        this.cols = m.cols;
+        this.minRows = m.minRows;
+        this.CELL_SIZE = m.cellSize;
+        this.GAP = m.gap;
         this.rows = this.minRows;
         this.syncContainerDimensions();
     }
@@ -68,7 +112,10 @@ export class GridEngine {
         if (container) {
             container.style.width = `${finalGridW}px`;
             container.style.height = `${finalGridH}px`;
+            container.setAttribute('data-grid-density', this.density || 'standard');
+            container.setAttribute('data-compact-cells', this.CELL_SIZE < 66 ? '1' : '0');
         }
+        document.body.setAttribute('data-grid-density', this.density || 'standard');
     }
 
     calculateMaxY(widgets) {

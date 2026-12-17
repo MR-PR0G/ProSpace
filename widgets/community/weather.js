@@ -1380,7 +1380,7 @@ export default class WeatherWidget extends BaseWidget {
                     </div>
 
                     <div class="wtr-modal-footer">
-                        <span>Open-Meteo 7-Day Offline Cache</span>
+                        <span>Open-Meteo · High-Resolution Model</span>
                         <button type="button" class="wtr-modal-btn wtr-modal-done">Close</button>
                     </div>
                 </div>

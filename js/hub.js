@@ -195,30 +195,71 @@ export class WidgetHubEngine {
         }
     }
 
-    async fetchRegistry(forceNetwork = false) {
+    getCachedRegistrySync() {
+        if (Array.isArray(this.registryCache) && this.registryCache.length > 0) {
+            return this.registryCache;
+        }
         try {
-            const url = forceNetwork ? `./widgets/registry.json?t=${Date.now()}` : './widgets/registry.json';
-            const opts = forceNetwork
-                ? { cache: 'no-store', signal: AbortSignal.timeout(4500) }
-                : { signal: AbortSignal.timeout(4500) };
-            const res = await fetch(url, opts);
-            if (res.ok) {
-                const cloneForCache = res.clone();
-                this.registryCache = await res.json();
-                if (forceNetwork && typeof caches !== 'undefined') {
-                    try {
-                        const keys = await caches.keys();
-                        const targetKey = keys.find(k => k.startsWith('prospace-cache-')) || keys[0];
-                        if (targetKey) {
-                            const cache = await caches.open(targetKey);
-                            await cache.put('./widgets/registry.json', cloneForCache);
-                        }
-                    } catch (_) {}
+            const raw = localStorage.getItem('prospace_registry_offline_cache_v1');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    this.registryCache = parsed;
+                    return parsed;
                 }
-                return this.registryCache;
             }
-        } catch (err) {
-            console.warn("Registry fetch fallback to embedded:", err);
+        } catch (_) {}
+        return null;
+    }
+
+    async fetchRegistry(forceNetwork = false) {
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+        this.lastFetchFromCache = !isOnline;
+
+        if (!isOnline) {
+            const cachedSync = this.getCachedRegistrySync();
+            if (cachedSync) return cachedSync;
+            if (typeof caches !== 'undefined') {
+                try {
+                    const cachedRes = await caches.match('./widgets/registry.json');
+                    if (cachedRes && cachedRes.ok) {
+                        this.registryCache = await cachedRes.json();
+                        return this.registryCache;
+                    }
+                } catch (_) {}
+            }
+        } else {
+            try {
+                const url = forceNetwork ? `./widgets/registry.json?t=${Date.now()}` : './widgets/registry.json';
+                const opts = forceNetwork
+                    ? { cache: 'no-store', signal: AbortSignal.timeout(4500) }
+                    : { signal: AbortSignal.timeout(4500) };
+                const res = await fetch(url, opts);
+                if (res.ok) {
+                    const cloneForCache = res.clone();
+                    this.registryCache = await res.json();
+                    this.lastFetchFromCache = false;
+                    try {
+                        localStorage.setItem('prospace_registry_offline_cache_v1', JSON.stringify(this.registryCache));
+                    } catch (_) {}
+                    if (forceNetwork && typeof caches !== 'undefined') {
+                        try {
+                            const keys = await caches.keys();
+                            const targetKey = keys.find(k => k.startsWith('prospace-cache-')) || keys[0];
+                            if (targetKey) {
+                                const cache = await caches.open(targetKey);
+                                await cache.put('./widgets/registry.json', cloneForCache);
+                            }
+                        } catch (_) {}
+                    }
+                    return this.registryCache;
+                }
+            } catch (err) {
+                console.warn("Registry fetch fallback to cache/embedded:", err);
+                this.lastFetchFromCache = true;
+                const cachedSync = this.getCachedRegistrySync();
+                if (cachedSync) return cachedSync;
+            }
         }
 
         // Offline fallback
