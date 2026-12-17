@@ -1,12 +1,12 @@
 /**
- * ProSpace Matrix Engine v2.0 LTS
- * Bounded O(1)-occupancy collision solver, locality-preserving minimal displacement,
- * automatic red-warning rejection on impossible drops, and 60fps zero-GC drag dynamics.
+ * ProSpace Matrix Engine v2.0.1 LTS
+ * Smart magnetic chain displacement, locality-preserving bounded solver,
+ * automatic red-warning rejection only on genuinely impossible fits, and 60fps zero-GC drag dynamics.
  */
 
 export class GridEngine {
     constructor() {
-        this.version = '2.0.0 ProSpace Matrix Engine';
+        this.version = '2.0.1 ProSpace Matrix Engine';
         this.BASE_CELL_SIZE = 96;
         this.BASE_GAP = 16;
         this.CELL_SIZE = 96;
@@ -263,10 +263,14 @@ export class GridEngine {
         // Fast exact check: single victim swap into vacated origX, origY or nearest free gap
         if (victims.length === 1) {
             const v = victims[0];
-            if (this._canPlaceOcc(occ, origX, origY, v.w, v.h, maxRows)) {
-                return new Map([[v.id, { x: origX, y: origY }]]);
-            }
             const best = this._findBestBoundedSlotOcc(occ, v.w, v.h, v.x, v.y, origX - activeWidget.x, origY - activeWidget.y, maxRows);
+            const canSwapOrig = this._canPlaceOcc(occ, origX, origY, v.w, v.h, maxRows);
+            if (canSwapOrig) {
+                const swapCost = Math.abs(origX - v.x) * 3.2 + Math.abs(origY - v.y) * 2.2;
+                if (!best || swapCost <= best.cost + 4.5) {
+                    return new Map([[v.id, { x: origX, y: origY }]]);
+                }
+            }
             if (!best) return null;
             return new Map([[v.id, { x: best.x, y: best.y }]]);
         }
@@ -303,19 +307,146 @@ export class GridEngine {
     }
 
     /**
+     * Directional Magnetic Domino Solver:
+     * Pushes colliding widgets along natural push waves (down, up, left/right, radial),
+     * propagating minimal chain bumps strictly inside [0..cols-1] x [0..maxRows-1] while keeping
+     * unrelated neighbors untouched whenever possible.
+     */
+    _solveMagneticChainPush(activeWidget, others, initialMap, biasDx, biasDy, maxRows) {
+        const directHits = others.filter(w => this.checkOverlap(w, activeWidget));
+        if (directHits.length === 0) return { resultPos: new Map(), score: 0, movedCount: 0 };
+
+        const cols = this.cols;
+        const runWave = (waveMode) => {
+            const fixedOcc = this._createOcc(maxRows);
+            this._markOcc(fixedOcc, activeWidget.x, activeWidget.y, activeWidget.w, activeWidget.h, 1, maxRows);
+
+            const lockedIds = new Set([activeWidget.id]);
+            const queue = [...directHits].sort((a, b) => (b.w * b.h) - (a.w * a.h));
+            const queuedIds = new Set(queue.map(q => q.id));
+            const remaining = new Map();
+            others.forEach(w => {
+                if (!queuedIds.has(w.id)) remaining.set(w.id, w);
+            });
+            const resultPos = new Map();
+
+            let safety = 0;
+            while (queue.length > 0 && safety++ < 48) {
+                const item = queue.shift();
+                queuedIds.delete(item.id);
+
+                const safeW = Math.min(item.w, cols);
+                const safeH = item.h;
+                if (safeH > maxRows) return null;
+
+                let prefDx = biasDx;
+                let prefDy = biasDy;
+                if (waveMode === 'down') {
+                    prefDx = 0;
+                    prefDy = 1;
+                } else if (waveMode === 'up') {
+                    prefDx = 0;
+                    prefDy = -1;
+                } else if (waveMode === 'radial') {
+                    const cxA = activeWidget.x + activeWidget.w / 2;
+                    const cyA = activeWidget.y + activeWidget.h / 2;
+                    const cxI = item.x + item.w / 2;
+                    const cyI = item.y + item.h / 2;
+                    prefDx = Math.abs(cxI - cxA) >= Math.abs(cyI - cyA) ? Math.sign(cxI - cxA) : 0;
+                    prefDy = Math.abs(cyI - cyA) > Math.abs(cxI - cxA) ? Math.sign(cyI - cyA) : 1;
+                }
+
+                let bestSlot = null;
+                let bestBumps = null;
+                let bestCost = Infinity;
+
+                for (let r = 0; r <= maxRows - safeH; r++) {
+                    for (let c = 0; c <= cols - safeW; c++) {
+                        if (!this._canPlaceOcc(fixedOcc, c, r, safeW, safeH, maxRows)) continue;
+
+                        const candBox = { x: c, y: r, w: safeW, h: safeH };
+                        const bumps = [];
+                        remaining.forEach(rem => {
+                            if (this.checkOverlap(candBox, rem)) bumps.push(rem);
+                        });
+
+                        const dx = c - item.x;
+                        const dy = r - item.y;
+                        const dist = Math.abs(dx) * 2.4 + Math.abs(dy) * 2.0;
+                        let cost = bumps.length * 45 + dist;
+                        if (prefDx !== 0 && Math.sign(dx) === Math.sign(prefDx)) cost -= 1.2;
+                        if (prefDy !== 0 && Math.sign(dy) === Math.sign(prefDy)) cost -= 1.5;
+
+                        if (cost < bestCost) {
+                            bestCost = cost;
+                            bestSlot = { x: c, y: r };
+                            bestBumps = bumps;
+                        }
+                    }
+                }
+
+                if (!bestSlot) return null;
+
+                this._markOcc(fixedOcc, bestSlot.x, bestSlot.y, safeW, safeH, 1, maxRows);
+                lockedIds.add(item.id);
+                resultPos.set(item.id, bestSlot);
+
+                for (let i = 0; i < bestBumps.length; i++) {
+                    const b = bestBumps[i];
+                    remaining.delete(b.id);
+                    if (!lockedIds.has(b.id) && !queuedIds.has(b.id)) {
+                        queue.push(b);
+                        queuedIds.add(b.id);
+                    }
+                }
+            }
+
+            if (queue.length > 0) return null;
+
+            let movedCount = 0;
+            let totalDist = 0;
+            remaining.forEach(rem => {
+                resultPos.set(rem.id, { x: rem.x, y: rem.y });
+            });
+            resultPos.forEach((pos, wid) => {
+                const orig = initialMap.get(wid);
+                if (orig) {
+                    const dist = Math.abs(pos.x - orig.x) + Math.abs(pos.y - orig.y);
+                    if (dist > 0) {
+                        movedCount += 1;
+                        totalDist += dist;
+                    }
+                }
+            });
+
+            return { resultPos, score: movedCount * 100 + totalDist, movedCount };
+        };
+
+        const modes = ['radial', 'down', 'up', 'bias'];
+        let bestWave = null;
+        for (let i = 0; i < modes.length; i++) {
+            const res = runWave(modes[i]);
+            if (res && (!bestWave || res.score < bestWave.score)) {
+                bestWave = res;
+            }
+        }
+        return bestWave;
+    }
+
+    /**
      * Bounded Minimum-Displacement Ripple Solver:
-     * Only moves neighbors strictly when free pockets aren't sufficient, always staying strictly
-     * inside [0..cols-1] x [0..maxRows-1] and scoring solutions to minimize global movement.
+     * Evaluates multiple smart ordering heuristics strictly inside [0..cols-1] x [0..maxRows-1],
+     * letting tight multi-widget layouts coalesce open gaps cleanly while picking minimal displacement.
      */
     _solveBoundedRipple(activeWidget, others, initialMap, biasDx, biasDy, maxRows) {
-        const tryOrder = (sortedOthers) => {
+        const tryOrder = (sortedOthers, preferLargerInDeferred = true) => {
             const occ = this._createOcc(maxRows);
             this._markOcc(occ, activeWidget.x, activeWidget.y, activeWidget.w, activeWidget.h, 1, maxRows);
             const resultPos = new Map();
             let movedCount = 0;
             let totalDist = 0;
 
-            // Phase 1: anchor all non-overlapping neighbors in place first if possible
+            // Phase 1: anchor non-overlapping widgets in order at their existing coordinates if free
             const deferred = [];
             for (let i = 0; i < sortedOthers.length; i++) {
                 const item = sortedOthers[i];
@@ -327,12 +458,14 @@ export class GridEngine {
                 }
             }
 
-            // Phase 2: pack deferred items (larger items first so 2x2 / 4x1 aren't stranded by 1x1 gaps)
-            deferred.sort((a, b) => (b.w * b.h) - (a.w * a.h));
+            // Phase 2: pack deferred items inside bounded bounds
+            if (preferLargerInDeferred) {
+                deferred.sort((a, b) => (b.w * b.h) - (a.w * a.h));
+            }
             for (let i = 0; i < deferred.length; i++) {
                 const item = deferred[i];
                 const slot = this._findBestBoundedSlotOcc(occ, item.w, item.h, item.x, item.y, biasDx, biasDy, maxRows);
-                if (!slot) return null; // Strictly reject if it doesn't fit inside bounded grid!
+                if (!slot) return null; // Strictly reject if no bounded slot exists!
                 this._markOcc(occ, slot.x, slot.y, item.w, item.h, 1, maxRows);
                 resultPos.set(item.id, { x: slot.x, y: slot.y });
                 const orig = initialMap.get(item.id);
@@ -348,38 +481,89 @@ export class GridEngine {
 
         const directHits = others.filter(w => this.checkOverlap(w, activeWidget));
         const settled = others.filter(w => !this.checkOverlap(w, activeWidget));
+        const candidates = [];
 
-        // Variant A: Keep non-overlapping neighbors frozen, relocate hits
+        // Variant A: Keep non-overlapping neighbors frozen, relocate direct hits
         const candA = tryOrder([...settled, ...directHits]);
+        if (candA) candidates.push(candA);
 
-        // Variant B: Allow hits + immediate adjacent neighbors to nudge cleanly if Variant A couldn't pack
-        let candB = null;
-        if (!candA) {
-            const adj = [];
-            const far = [];
-            for (let i = 0; i < settled.length; i++) {
-                const s = settled[i];
-                const nearActive = Math.abs(s.x - activeWidget.x) <= activeWidget.w && Math.abs(s.y - activeWidget.y) <= activeWidget.h;
-                if (nearActive) adj.push(s);
-                else far.push(s);
+        // Variant B: Allow hits + immediate adjacent neighbors to nudge while pinning distant widgets
+        const adj = [];
+        const far = [];
+        for (let i = 0; i < settled.length; i++) {
+            const s = settled[i];
+            const nearActive = Math.abs(s.x - activeWidget.x) <= activeWidget.w && Math.abs(s.y - activeWidget.y) <= activeWidget.h;
+            if (nearActive) adj.push(s);
+            else far.push(s);
+        }
+        far.sort((a, b) => (b.w * b.h) - (a.w * a.h));
+        adj.sort((a, b) => (b.w * b.h) - (a.w * a.h));
+        const hitsDesc = [...directHits].sort((a, b) => (b.w * b.h) - (a.w * a.h));
+
+        const candB = tryOrder([...far, ...hitsDesc, ...adj]);
+        if (candB) candidates.push(candB);
+
+        // Variant C: Give colliding victims priority placement first so split rows can coalesce cleanly
+        const occHitsFirst = this._createOcc(maxRows);
+        this._markOcc(occHitsFirst, activeWidget.x, activeWidget.y, activeWidget.w, activeWidget.h, 1, maxRows);
+        const posC = new Map();
+        let validC = true;
+        let movedC = 0;
+        let distC = 0;
+        for (let i = 0; i < hitsDesc.length; i++) {
+            const h = hitsDesc[i];
+            const slot = this._findBestBoundedSlotOcc(occHitsFirst, h.w, h.h, h.x, h.y, biasDx, biasDy, maxRows);
+            if (!slot) { validC = false; break; }
+            this._markOcc(occHitsFirst, slot.x, slot.y, h.w, h.h, 1, maxRows);
+            posC.set(h.id, { x: slot.x, y: slot.y });
+            const d = Math.abs(slot.x - h.x) + Math.abs(slot.y - h.y);
+            if (d > 0) { movedC++; distC += d; }
+        }
+        if (validC) {
+            const settledDeferred = [];
+            const settledSorted = [...settled].sort((a, b) => (b.w * b.h) - (a.w * a.h));
+            for (let i = 0; i < settledSorted.length; i++) {
+                const s = settledSorted[i];
+                if (this._canPlaceOcc(occHitsFirst, s.x, s.y, s.w, s.h, maxRows)) {
+                    this._markOcc(occHitsFirst, s.x, s.y, s.w, s.h, 1, maxRows);
+                    posC.set(s.id, { x: s.x, y: s.y });
+                } else {
+                    settledDeferred.push(s);
+                }
             }
-            far.sort((a, b) => (b.w * b.h) - (a.w * a.h));
-            adj.sort((a, b) => (b.w * b.h) - (a.w * a.h));
-            candB = tryOrder([...far, ...directHits, ...adj]);
+            for (let i = 0; i < settledDeferred.length; i++) {
+                const s = settledDeferred[i];
+                const slot = this._findBestBoundedSlotOcc(occHitsFirst, s.w, s.h, s.x, s.y, biasDx, biasDy, maxRows);
+                if (!slot) { validC = false; break; }
+                this._markOcc(occHitsFirst, slot.x, slot.y, s.w, s.h, 1, maxRows);
+                posC.set(s.id, { x: slot.x, y: slot.y });
+                const d = Math.abs(slot.x - s.x) + Math.abs(slot.y - s.y);
+                if (d > 0) { movedC++; distC += d; }
+            }
+            if (validC) {
+                candidates.push({ resultPos: posC, score: movedC * 100 + distC, movedCount: movedC });
+            }
         }
 
-        if (candA && candB) return candA.score <= candB.score ? candA : candB;
-        return candA || candB || null;
+        // Variant D: Full largest-first compaction fallback within strict bounds
+        const areaDescAll = [...others].sort((a, b) => (b.w * b.h) - (a.w * a.h));
+        const candD = tryOrder(areaDescAll, true);
+        if (candD) candidates.push(candD);
+
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => a.score - b.score);
+        return candidates[0];
     }
 
     /**
-     * ProSpace Matrix v2.0 Live Layout Solver:
+     * ProSpace Matrix v2.0.1 Live Layout Solver:
      * Returns { valid, widgets, totalRows, movedCount }.
-     * Never ejects widgets off-screen: if target placement cannot legally coexist within
-     * [0..cols-1] x [0..minRows-1], returns valid: false with original coordinates untouched.
+     * Coordinates smart magnetic wave repulsion & bounded gap coalescing within [0..cols-1] x [0..maxRows-1],
+     * returning valid: false ONLY when no legal non-overlapping arrangement fits inside the grid.
      */
     computeLiveDragLayout(activeId, targetX, targetY, targetW, targetH, snapshotWidgets) {
-        const maxRows = Math.max(1, this.minRows || this.rows || 4);
+        const currentMaxY = Array.isArray(snapshotWidgets) ? this.calculateMaxY(snapshotWidgets) : 0;
+        const maxRows = Math.max(1, this.minRows || this.rows || 4, currentMaxY);
         if (!Array.isArray(snapshotWidgets) || snapshotWidgets.length === 0) {
             return { valid: true, widgets: [], totalRows: maxRows, movedCount: 0 };
         }
@@ -429,7 +613,7 @@ export class GridEngine {
             return { valid: true, widgets: layout, totalRows: maxRows, movedCount: 0 };
         }
 
-        // Strategy A & B: Repel/swap ONLY colliding widgets into free pockets while keeping all non-colliding widgets frozen
+        // Strategy A: Keep all non-colliding widgets 100% frozen, move/swap ONLY direct hits into pockets
         const settled = others.filter(w => !this.checkOverlap(w, activeWidget));
         const pocketAssign = this._solveVictimsInFreePockets(collisions, settled, activeWidget, origX, origY, maxRows);
         if (pocketAssign) {
@@ -443,19 +627,28 @@ export class GridEngine {
             return { valid: true, widgets: layout, totalRows: maxRows, movedCount: pocketAssign.size };
         }
 
-        // Strategy C: Minimum bounded ripple strictly within [0..cols-1] x [0..maxRows-1]
+        // Strategy B & C: Pick the minimum-displacement legal arrangement across magnetic domino push & bounded ripple
         const biasDx = safeX - origX;
         const biasDy = safeY - origY;
-        const ripple = this._solveBoundedRipple(activeWidget, others, initialMap, biasDx, biasDy, maxRows);
-        if (ripple) {
-            ripple.resultPos.forEach((pos, wid) => {
+        const chainRes = this._solveMagneticChainPush(activeWidget, others, initialMap, biasDx, biasDy, maxRows);
+        const rippleRes = this._solveBoundedRipple(activeWidget, others, initialMap, biasDx, biasDy, maxRows);
+
+        let chosen = null;
+        if (chainRes && rippleRes) {
+            chosen = chainRes.score <= rippleRes.score ? chainRes : rippleRes;
+        } else {
+            chosen = chainRes || rippleRes;
+        }
+
+        if (chosen) {
+            chosen.resultPos.forEach((pos, wid) => {
                 const target = layout.find(w => w.id === wid);
                 if (target) {
                     target.x = pos.x;
                     target.y = pos.y;
                 }
             });
-            return { valid: true, widgets: layout, totalRows: maxRows, movedCount: ripple.movedCount };
+            return { valid: true, widgets: layout, totalRows: maxRows, movedCount: chosen.movedCount };
         }
 
         // No legal bounded arrangement exists -> reject drop cleanly & preserve original coordinates
@@ -481,7 +674,7 @@ export class GridEngine {
             }
         });
 
-        this.rows = this.minRows;
+        this.rows = Math.max(this.minRows, this.calculateMaxY(widgets));
         this.syncContainerDimensions();
         return true;
     }

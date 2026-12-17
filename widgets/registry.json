@@ -10,7 +10,7 @@
     "id": "search",
     "name": "Search Bar",
     "isCore": true,
-    "version": "1.7.0",
+    "version": "1.7.1",
     "scriptUrl": "./widgets/search.js"
   },
   {

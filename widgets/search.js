@@ -469,7 +469,7 @@ const SEARCH_INTERNAL_CSS = `
     /* Live Suggestions & History Dropdown */
     .search-dropdown-menu {
         position: absolute;
-        top: calc(100% + 6px);
+        top: calc(50% + 30px);
         left: 4px;
         right: 4px;
         background: rgba(13, 16, 26, 0.96);
@@ -493,7 +493,7 @@ const SEARCH_INTERNAL_CSS = `
     }
     .search-dropdown-menu.open-upward {
         top: auto;
-        bottom: calc(100% + 6px);
+        bottom: calc(50% + 30px);
         box-shadow: 0 -18px 42px rgba(0, 0, 0, 0.62), 0 -2px 8px rgba(0, 0, 0, 0.28);
         animation: searchDropFadeUp 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
@@ -642,13 +642,31 @@ function ensureSearchStyles() {
     }
 }
 
-export function computeDropdownPlacement({ rectTop = 0, rectBottom = 60, vpTop = 0, vpHeight = 800 } = {}) {
+export function computeDropdownPlacement({
+    rectTop = 0,
+    rectBottom = 60,
+    vpTop = 0,
+    vpHeight = 800,
+    isLifted = false,
+    keyboardOpen = false,
+    isFocusedMobile = false
+} = {}) {
     const vpBottom = vpTop + vpHeight;
     const spaceAbove = Math.max(0, rectTop - vpTop - 10);
     const spaceBelow = Math.max(0, vpBottom - rectBottom - 10);
-    const openUpward = spaceBelow < 165 && spaceAbove > spaceBelow;
+    const barMidY = (rectTop + rectBottom) / 2;
+    const inLowerHalf = barMidY > (vpTop + vpHeight * 0.48);
+
+    // Flip upward whenever lifted above keyboard, insufficient below room, or focused in lower mobile screen
+    const openUpward = (
+        (isLifted && spaceAbove >= 80) ||
+        (keyboardOpen && spaceBelow < 245 && spaceAbove >= 90) ||
+        (isFocusedMobile && inLowerHalf && spaceAbove >= 110) ||
+        (spaceBelow < 220 && spaceAbove > spaceBelow)
+    );
+
     const availableSpace = openUpward ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(108, Math.min(280, Math.floor(availableSpace - 6)));
+    const maxHeight = Math.max(96, Math.min(280, Math.floor(availableSpace - 6)));
     return { openUpward, maxHeight };
 }
 
@@ -658,7 +676,7 @@ export default class SearchWidget extends BaseWidget {
             type: 'search',
             label: 'Search Bar',
             author: 'ProSpace',
-            version: '1.7.0',
+            version: '1.7.1',
             description: 'Multi-engine web search with live Google autocomplete, search history, RTL support, and 4 aesthetic layouts (Pill, Cyber, Minimal, Liquid).',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
             defaultW: 3, defaultH: 1,
@@ -738,15 +756,29 @@ export default class SearchWidget extends BaseWidget {
             form.submit();
         };
 
+        let focusRepositionTimers = [];
+        const clearFocusRepositionTimers = () => {
+            focusRepositionTimers.forEach(t => clearTimeout(t));
+            focusRepositionTimers = [];
+        };
+
         const repositionDropdown = () => {
             if (typeof window === 'undefined' || dropdown.style.display === 'none') return;
             const rect = form.getBoundingClientRect();
             const vv = window.visualViewport;
+            const isLifted = wrapper.classList.contains('widget-keyboard-lifted') || !!(wrapper.closest && wrapper.closest('.widget-keyboard-lifted'));
+            const keyboardOpen = document.documentElement.dataset.keyboardOpen === '1';
+            const isTouchLayout = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth <= 768;
+            const isFocusedMobile = isTouchLayout && document.activeElement === input;
+
             const { openUpward, maxHeight } = computeDropdownPlacement({
                 rectTop: rect.top,
                 rectBottom: rect.bottom,
                 vpTop: vv ? vv.offsetTop : 0,
-                vpHeight: vv ? vv.height : window.innerHeight
+                vpHeight: vv ? vv.height : window.innerHeight,
+                isLifted,
+                keyboardOpen,
+                isFocusedMobile
             });
             dropdown.classList.toggle('open-upward', openUpward);
             dropdown.style.maxHeight = `${maxHeight}px`;
@@ -887,8 +919,13 @@ export default class SearchWidget extends BaseWidget {
         input.addEventListener('focus', () => {
             if (clearBtn) clearBtn.style.display = input.value.length > 0 ? 'flex' : 'none';
             showRelevantDropdown();
-            setTimeout(repositionDropdown, 120);
+            clearFocusRepositionTimers();
+            [40, 120, 240, 420].forEach(ms => {
+                focusRepositionTimers.push(setTimeout(repositionDropdown, ms));
+            });
         });
+
+        input.addEventListener('blur', clearFocusRepositionTimers);
 
         if (clearBtn) {
             clearBtn.addEventListener('click', (e) => {
@@ -947,17 +984,26 @@ export default class SearchWidget extends BaseWidget {
         };
         document.addEventListener('mousedown', clickOutsideHandler);
         document.addEventListener('touchstart', clickOutsideHandler, { passive: true });
-        if (typeof window !== 'undefined' && window.visualViewport) {
-            window.visualViewport.addEventListener('resize', repositionDropdown);
-            window.visualViewport.addEventListener('scroll', repositionDropdown);
+        if (typeof window !== 'undefined') {
+            window.addEventListener('resize', repositionDropdown);
+            window.addEventListener('progrid:keyboardlayout', repositionDropdown);
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', repositionDropdown);
+                window.visualViewport.addEventListener('scroll', repositionDropdown);
+            }
         }
 
         this._cleanupFn = () => {
+            clearFocusRepositionTimers();
             document.removeEventListener('mousedown', clickOutsideHandler);
             document.removeEventListener('touchstart', clickOutsideHandler);
-            if (typeof window !== 'undefined' && window.visualViewport) {
-                window.visualViewport.removeEventListener('resize', repositionDropdown);
-                window.visualViewport.removeEventListener('scroll', repositionDropdown);
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('resize', repositionDropdown);
+                window.removeEventListener('progrid:keyboardlayout', repositionDropdown);
+                if (window.visualViewport) {
+                    window.visualViewport.removeEventListener('resize', repositionDropdown);
+                    window.visualViewport.removeEventListener('scroll', repositionDropdown);
+                }
             }
             if (debounceTimer) clearTimeout(debounceTimer);
         };

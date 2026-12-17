@@ -172,7 +172,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.11';
+        const runningVer = '0.7.12';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -224,7 +224,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.11') {
+            if (targetClean === '0.7.12') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -662,9 +662,10 @@ function attachInteractionEngine(el, w, instance) {
 
                 const effW = Math.max(minW, Math.min(w.w, grid.columns));
                 const effH = Math.max(minH, w.h);
+                const maxDragRows = Math.max(grid.minRows, grid.calculateMaxY(initialWidgetsState || state.widgets));
 
                 targetCol = Math.max(0, Math.min(targetCol, grid.columns - effW));
-                targetRow = Math.max(0, Math.min(targetRow, Math.max(0, grid.minRows - effH)));
+                targetRow = Math.max(0, Math.min(targetRow, Math.max(0, maxDragRows - effH)));
 
                 // Shortcut merge into folder (only evaluated for shortcuts using cached rects)
                 potentialMergeTargetId = null;
@@ -883,13 +884,14 @@ function attachInteractionEngine(el, w, instance) {
                         target.h = lw.h;
                     }
                 });
-                grid.rows = grid.minRows;
+                grid.rows = Math.max(grid.minRows, grid.calculateMaxY(state.widgets));
                 grid.syncContainerDimensions();
             } else if (ghost) {
                 const finalCol = Math.round(parseInt(ghost.style.left) / step);
                 const finalRow = Math.round(parseInt(ghost.style.top) / step);
+                const maxDragRows = Math.max(grid.minRows, grid.calculateMaxY(state.widgets));
                 const candX = Math.max(0, Math.min(finalCol, grid.columns - w.w));
-                const candY = Math.max(0, Math.min(finalRow, Math.max(0, grid.minRows - w.h)));
+                const candY = Math.max(0, Math.min(finalRow, Math.max(0, maxDragRows - w.h)));
                 const res = grid.computeLiveDragLayout(w.id, candX, candY, w.w, w.h, state.widgets);
                 if (res.valid) {
                     res.widgets.forEach(lw => {
@@ -1042,6 +1044,13 @@ let longPressStartX = 0;
 let longPressStartY = 0;
 let longPressTarget = null;
 let isTrackingLongPress = false;
+let lastNavResumeTime = 0;
+
+function isEdgeGestureZone(clientX, clientY) {
+    const vw = window.innerWidth || document.documentElement.clientWidth || 375;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 667;
+    return clientX <= 28 || clientX >= (vw - 28) || clientY >= (vh - 18);
+}
 
 function isInteractiveModalOrInput(target) {
     if (!target || !target.closest) return false;
@@ -1056,7 +1065,10 @@ function isInteractiveModalOrInput(target) {
         target.closest('#widget-quick-menu') ||
         target.closest('#pwa-install-modal') ||
         target.closest('#done-btn') ||
-        target.closest('input, textarea, select')
+        target.closest('.search-widget-container') ||
+        target.closest('.search-dropdown-menu') ||
+        target.closest('.search-form') ||
+        target.closest('input, textarea, select, form, button, a, label, [role="button"], [contenteditable="true"]')
     );
 }
 
@@ -1087,6 +1099,9 @@ function cancelGlobalLongPress() {
 function handleLongPressTrigger(clientX, clientY, target) {
     cancelGlobalLongPress();
     if (state.editMode) return;
+    if (document.hidden || (document.hasFocus && !document.hasFocus())) return;
+    if (Date.now() - lastNavResumeTime < 500) return;
+    if (isEdgeGestureZone(clientX, clientY)) return;
     if (isInteractiveModalOrInput(target)) return;
 
     suppressNextClick = true;
@@ -1133,14 +1148,23 @@ function setupGlobalLongPressSensor() {
     const onMove = (clientX, clientY) => {
         if (!isTrackingLongPress || state.editMode) return;
         const dist = Math.hypot(clientX - longPressStartX, clientY - longPressStartY);
-        if (dist > 18) {
+        if (dist > 14) {
             cancelGlobalLongPress();
         }
     };
 
     const onStart = (clientX, clientY, target) => {
         if (state.editMode) return;
-        if (isInteractiveModalOrInput(target)) return;
+        if (document.hidden) return;
+        if (Date.now() - lastNavResumeTime < 350) return;
+        if (isEdgeGestureZone(clientX, clientY)) {
+            cancelGlobalLongPress();
+            return;
+        }
+        if (isInteractiveModalOrInput(target)) {
+            cancelGlobalLongPress();
+            return;
+        }
 
         longPressStartX = clientX;
         longPressStartY = clientY;
@@ -1166,10 +1190,10 @@ function setupGlobalLongPressSensor() {
 
         if (globalLongPressTimer) clearTimeout(globalLongPressTimer);
         globalLongPressTimer = setTimeout(() => {
-            if (isTrackingLongPress && !state.editMode) {
+            if (isTrackingLongPress && !state.editMode && !document.hidden) {
                 handleLongPressTrigger(longPressStartX, longPressStartY, longPressTarget);
             }
-        }, 380);
+        }, 400);
     };
 
     // Pointer events (Desktop mouse only - touch is handled cleanly by touchstart)
@@ -1183,6 +1207,7 @@ function setupGlobalLongPressSensor() {
         if (e.pointerType === 'touch') return;
         cancelGlobalLongPress();
     }, { passive: true });
+    window.addEventListener('pointercancel', cancelGlobalLongPress, { passive: true });
 
     // Touch events for mobile browsers (with zero touch/pointer duplicate conflicts)
     window.addEventListener('touchstart', (e) => {
@@ -1194,10 +1219,42 @@ function setupGlobalLongPressSensor() {
     }, { passive: true });
 
     window.addEventListener('touchend', cancelGlobalLongPress, { passive: true });
+    window.addEventListener('touchcancel', cancelGlobalLongPress, { passive: true });
+
+    // Cancel pending holds immediately on scrolls, keyboard/input focus, navigation or edge-swipe transitions
+    window.addEventListener('scroll', cancelGlobalLongPress, { passive: true, capture: true });
+    window.addEventListener('wheel', cancelGlobalLongPress, { passive: true });
+    window.addEventListener('blur', cancelGlobalLongPress);
+    window.addEventListener('pagehide', () => {
+        cancelGlobalLongPress();
+        suppressNextClick = false;
+    });
+    window.addEventListener('pageshow', (e) => {
+        lastNavResumeTime = Date.now();
+        cancelGlobalLongPress();
+        suppressNextClick = false;
+        if (e && e.persisted && state.editMode) {
+            window.toggleEditMode(false);
+        }
+    });
+    window.addEventListener('popstate', () => {
+        lastNavResumeTime = Date.now();
+        cancelGlobalLongPress();
+        suppressNextClick = false;
+    });
+    document.addEventListener('visibilitychange', () => {
+        cancelGlobalLongPress();
+        if (!document.hidden) {
+            lastNavResumeTime = Date.now();
+        }
+    });
+    document.addEventListener('focusin', cancelGlobalLongPress, true);
+    document.addEventListener('submit', cancelGlobalLongPress, true);
 
     // Native contextmenu event (Android long-press / desktop right click)
     window.addEventListener('contextmenu', (e) => {
-        if (isInteractiveModalOrInput(e.target)) return;
+        if (isInteractiveModalOrInput(e.target) || isEdgeGestureZone(e.clientX, e.clientY)) return;
+        if (Date.now() - lastNavResumeTime < 500 || document.hidden) return;
         e.preventDefault();
         if (state.editMode) return;
         e.stopPropagation();
@@ -1278,6 +1335,12 @@ function resetKeyboardContainerScroll() {
     if (scaleEl && scaleEl.scrollTop !== 0) scaleEl.scrollTop = 0;
 }
 
+function notifyKeyboardLayout(detail) {
+    try {
+        window.dispatchEvent(new CustomEvent('progrid:keyboardlayout', { detail }));
+    } catch (e) {}
+}
+
 function updateKeyboardWidgetLift() {
     if (!activeKeyboardWrapper) return;
     resetKeyboardContainerScroll();
@@ -1286,11 +1349,14 @@ function updateKeyboardWidgetLift() {
     const vTop = vv ? vv.offsetTop : 0;
     const refFullHeight = Math.max(baseViewportHeight, window.innerHeight, document.documentElement.clientHeight);
     const keyboardHeight = refFullHeight - vh;
+    const keyboardOpen = keyboardHeight > 90;
+    document.documentElement.dataset.keyboardOpen = keyboardOpen ? '1' : '0';
 
     // Only lift if soft keyboard is visibly open (> 90px)
-    if (keyboardHeight <= 90) {
+    if (!keyboardOpen) {
         activeKeyboardWrapper.style.transform = '';
         activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
+        notifyKeyboardLayout({ keyboardOpen: false, lifted: false, vh, vTop });
         return;
     }
 
@@ -1306,17 +1372,22 @@ function updateKeyboardWidgetLift() {
         const finalShift = Math.round(Math.min(0, Math.max(minShift, neededShift)));
         activeKeyboardWrapper.classList.add('widget-keyboard-lifted');
         activeKeyboardWrapper.style.transform = `translate3d(0, ${finalShift}px, 0)`;
+        notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop });
+        setTimeout(() => notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop }), 220);
     } else {
         activeKeyboardWrapper.style.transform = '';
         activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
+        notifyKeyboardLayout({ keyboardOpen: true, lifted: false, vh, vTop });
     }
 }
 
 function resetKeyboardWidgetLift() {
+    document.documentElement.dataset.keyboardOpen = '0';
     if (!activeKeyboardWrapper) return;
     activeKeyboardWrapper.style.transform = '';
     activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
     activeKeyboardWrapper = null;
+    notifyKeyboardLayout({ keyboardOpen: false, lifted: false });
 }
 
 if (window.visualViewport) {
@@ -1325,6 +1396,7 @@ if (window.visualViewport) {
             resetKeyboardContainerScroll();
             updateKeyboardWidgetLift();
         } else {
+            document.documentElement.dataset.keyboardOpen = '0';
             baseViewportHeight = Math.max(baseViewportHeight, window.visualViewport.height);
         }
     };
@@ -1337,6 +1409,7 @@ document.addEventListener('focusin', (e) => {
         if (kbFocusOutTimer) { clearTimeout(kbFocusOutTimer); kbFocusOutTimer = null; }
         if (kbUnlockTimer) { clearTimeout(kbUnlockTimer); kbUnlockTimer = null; }
         isInputActive = true;
+        document.documentElement.dataset.inputFocused = '1';
         const wrapper = e.target.closest('.widget-wrapper');
         if (wrapper && !e.target.closest('.modal-overlay')) {
             lockGridContainerForKeyboard();
@@ -1362,6 +1435,7 @@ document.addEventListener('focusout', (e) => {
             const activeEl = document.activeElement;
             if (!activeEl || !activeEl.matches('input, textarea, select')) {
                 isInputActive = false;
+                document.documentElement.dataset.inputFocused = '0';
                 resetKeyboardWidgetLift();
                 resetKeyboardContainerScroll();
                 if (kbUnlockTimer) clearTimeout(kbUnlockTimer);
@@ -3063,8 +3137,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.11",
-                progridVersion: "0.7.11",
+                prospaceVersion: "0.7.12",
+                progridVersion: "0.7.12",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -4474,7 +4548,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.11') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.12') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4569,10 +4643,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.11';
+            if (verBadge) verBadge.textContent = 'v0.7.12';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.11')) {
-                subTitle.textContent = 'Running official v0.7.11 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.12')) {
+                subTitle.textContent = 'Running official v0.7.12 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4595,7 +4669,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.11';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.12';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4612,7 +4686,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.11 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.12 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4620,7 +4694,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.11';
+                const currentVersion = '0.7.12';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4664,7 +4738,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.11.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.12.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4690,7 +4764,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.11 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.12 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
