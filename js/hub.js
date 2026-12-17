@@ -14,6 +14,7 @@ const BASE_DOWNLOADS = {
     notes: 36,
     pomodoro: 52,
     finance: 64,
+    sessions: 41,
     weather: 42,
     quote: 29
 };
@@ -23,6 +24,7 @@ const BASE_LIKES = {
     notes: 9,
     pomodoro: 17,
     finance: 22,
+    sessions: 15,
     weather: 18,
     quote: 8
 };
@@ -316,6 +318,23 @@ export class WidgetHubEngine {
                 verified: true,
                 description: "Professional live financial tracker with real-time crypto & forex rates, USD/IRT currency toggle, responsive tiles, and 24h charts.",
                 scriptUrl: "./widgets/community/finance.js"
+            },
+            {
+                id: "sessions",
+                name: "World Market Sessions",
+                author: "MR Prog",
+                version: "1.0.0",
+                downloads: this.getDownloads("sessions"),
+                category: "finance",
+                defaultW: 2,
+                defaultH: 2,
+                minW: 2,
+                minH: 1,
+                maxW: 4,
+                maxH: 3,
+                verified: true,
+                description: "Live DST-aware Forex trading sessions (Sydney, Tokyo, London, New York) with peak liquidity overlap alerts.",
+                scriptUrl: "./widgets/community/sessions.js"
             },
             {
                 id: "weather",

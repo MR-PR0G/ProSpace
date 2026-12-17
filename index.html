@@ -16,9 +16,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.14" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.14">
-    <link rel="stylesheet" href="css/style.css?v=0.7.14">
+    <link rel="preload" href="css/style.css?v=0.7.15" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.15">
+    <link rel="stylesheet" href="css/style.css?v=0.7.15">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -79,7 +79,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.14').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.15').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -947,7 +947,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.14</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.15</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -981,7 +981,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.14 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.15 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1073,22 +1073,22 @@
                 </button>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button type="button" id="skin-plus-new-blank-btn" class="skin-modal-action-btn">
+                    <div class="skin-modal-action-icon" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa;">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">New Blank Skin</div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);">Create a clean empty canvas to build from scratch</div>
+                    </div>
+                </button>
                 <button type="button" id="skin-plus-save-current-btn" class="skin-modal-action-btn">
                     <div class="skin-modal-action-icon export">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                     </div>
                     <div>
                         <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Save Current Layout</div>
-                        <div style="font-size: 9.5px; color: var(--text-secondary);" id="skin-plus-save-sub">Store your active widgets &amp; positions into a skin slot</div>
-                    </div>
-                </button>
-                <button type="button" id="skin-plus-preset-btn" class="skin-modal-action-btn">
-                    <div class="skin-modal-action-icon" style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399;">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                    </div>
-                    <div>
-                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Apply Starter Preset</div>
-                        <div style="font-size: 9.5px; color: var(--text-secondary);">Load clean built-in ProSpace starter layout</div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);" id="skin-plus-save-sub">Snapshot your active widgets as a new skin</div>
                     </div>
                 </button>
                 <button type="button" id="skin-plus-import-json-btn" class="skin-modal-action-btn">
@@ -1096,8 +1096,20 @@
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                     </div>
                     <div>
-                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Import Skin File (.json)</div>
-                        <div style="font-size: 9.5px; color: var(--text-secondary);">Load an exported ProSpace skin backup directly</div>
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Import from File (.json)</div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);">Load a saved ProSpace skin file directly</div>
+                    </div>
+                </button>
+                <button type="button" id="skin-plus-store-soon-btn" class="skin-modal-action-btn" style="opacity: 0.72; border-style: dashed;">
+                    <div class="skin-modal-action-icon" style="background: rgba(168, 85, 247, 0.14); border: 1px solid rgba(168, 85, 247, 0.3); color: #c084fc;">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                    </div>
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-primary); display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                            <span>Skin Store</span>
+                            <span style="font-size:9px; font-weight:700; padding:2px 7px; border-radius:999px; background:rgba(168,85,247,0.18); color:#c084fc; border:1px solid rgba(168,85,247,0.3);">Coming Soon</span>
+                        </div>
+                        <div style="font-size: 9.5px; color: var(--text-secondary);">Community curated workspaces arriving in future updates</div>
                     </div>
                 </button>
             </div>
@@ -1234,7 +1246,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.14</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.15</span>
         </div>
     </div>
 
@@ -1243,7 +1255,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.14 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.15 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1267,6 +1279,6 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.14"></script>
+    <script type="module" src="js/app.js?v=0.7.15"></script>
 </body>
 </html>

@@ -64,6 +64,46 @@ export const KNOWN_SERVICES = {
     netflix: {
         matches: ['netflix.com', 'netflix'],
         svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="4" fill="#000000"/><path fill="#E50914" d="M5.5 3.5h3.2v17H5.5zm9.8 0h3.2v17h-3.2z"/><path fill="#B81D24" d="M5.5 3.5l9.8 17h3.2l-9.8-17z"/></svg>`
+    },
+    translate: {
+        matches: ['translate.google.com', 'translate.google'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="5" fill="#4285F4"/><path fill="#FFF" d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17A15.39 15.39 0 0 1 9 11.35a15.35 15.35 0 0 1-2.31-3.35h-2a17.28 17.28 0 0 0 2.98 4.56L2.58 17.58 4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>`
+    },
+    drive: {
+        matches: ['drive.google.com', 'docs.google.com/drive'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="#0066DA" d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5z"/><path fill="#00AC47" d="M16.29 3.5H7.71l6.58 11.5h8.57z"/><path fill="#EA4335" d="M11.13 15H4.58l-3.43 6h13.71l3.43-6z"/><path fill="#FFBA00" d="M16.29 3.5L9.71 15l3.43 6 6.58-11.5z" opacity=".88"/></svg>`
+    },
+    maps: {
+        matches: ['maps.google.com', 'google.com/maps'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="#34A853" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/><path fill="#4285F4" d="M12 2a7 7 0 0 0-5.85 3.16L12 11l5.85-5.84A7 7 0 0 0 12 2z"/><path fill="#EA4335" d="M6.15 5.16A6.96 6.96 0 0 0 5 9c0 1.98.98 4.44 2.34 6.67L12 11 6.15 5.16z"/><circle cx="12" cy="9" r="2.7" fill="#FFF"/></svg>`
+    },
+    gemini: {
+        matches: ['gemini.google.com', 'gemini'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><defs><linearGradient id="gemG" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4285F4"/><stop offset="50%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/></linearGradient></defs><path fill="url(#gemG)" d="M12 2c.4 5.3 4.7 9.6 10 10-5.3.4-9.6 4.7-10 10-.4-5.3-4.7-9.6-10-10 5.3-.4 9.6-4.7 10-10z"/></svg>`
+    },
+    photos: {
+        matches: ['photos.google.com'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="#EA4335" d="M12 12H6.5a3.5 3.5 0 0 1 0-7C8.4 5 10.6 6.8 12 12z"/><path fill="#FBBC05" d="M12 12V6.5a3.5 3.5 0 0 1 7 0c0 1.9-1.8 4.1-7 5.5z"/><path fill="#34A853" d="M12 12h5.5a3.5 3.5 0 0 1 0 7c-1.9 0-4.1-1.8-5.5-7z"/><path fill="#4285F4" d="M12 12v5.5a3.5 3.5 0 0 1-7 0c0-1.9 1.8-4.1 7-5.5z"/></svg>`
+    },
+    notion: {
+        matches: ['notion.so', 'notion.site', 'notion'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="5" fill="#FFF"/><path fill="#111" d="M5.5 5.8l9.8-.7 3.2 2.1v11l-9.9.7-3.1-2.4V5.8zm1.9 2.3v8l1.6.1V10l4.9 6.7h1.4V8.3l-1.5-.1v5.8L9 7.9l-1.6.2z"/></svg>`
+    },
+    claude: {
+        matches: ['claude.ai', 'anthropic.com'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="6" fill="#D97757"/><path fill="#FFF" d="M13.6 6h-3.2L5.8 18h2.6l1-2.7h5.2l1 2.7h2.6L13.6 6zm-3.4 7.1L12 8.3l1.8 4.8h-3.6z"/></svg>`
+    },
+    tradingview: {
+        matches: ['tradingview.com', 'tradingview'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="5" fill="#131722"/><path fill="#2962FF" d="M4 15h4.2v4H4zm0-6h7v4H4zm10.2 0H20l-3.8 10h-3.5l3.5-10z"/><circle cx="13" cy="7.2" r="2.1" fill="#2962FF"/></svg>`
+    },
+    binance: {
+        matches: ['binance.com', 'binance'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="5" fill="#1E2329"/><path fill="#F0B90B" d="M12 4.5l2.8 2.8-5.1 5.1-2.8-2.8L12 4.5zm-7.5 7.5l2.4-2.4 2.4 2.4-2.4 2.4-2.4-2.4zm7.5 7.5l-5.1-5.1 2.8-2.8 2.3 2.3 2.3-2.3 2.8 2.8-5.1 5.1zm7.5-7.5l-2.4 2.4-2.4-2.4 2.4-2.4 2.4 2.4zm-7.5-2.3l2.3 2.3-2.3 2.3-2.3-2.3 2.3-2.3z"/></svg>`
+    },
+    coinmarketcap: {
+        matches: ['coinmarketcap.com', 'coinmarketcap'],
+        svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><circle cx="12" cy="12" r="11" fill="#3861FB"/><path fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6.5 14.5l2.5-5 2.4 4.2 3-5.2 2.1 4.2a2.5 2.5 0 0 0 2-.5"/></svg>`
     }
 };
 
@@ -176,6 +216,6 @@ export default class ShortcutWidget extends BaseWidget {
     }
 }
 
-if (window.WidgetGlobals) {
+if (typeof window !== 'undefined' && window.WidgetGlobals) {
     window.WidgetGlobals.register(ShortcutWidget);
 }

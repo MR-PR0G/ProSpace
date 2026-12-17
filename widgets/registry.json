@@ -90,6 +90,23 @@
     "scriptUrl": "./widgets/community/finance.js"
   },
   {
+    "id": "sessions",
+    "name": "World Market Sessions",
+    "author": "MR Prog",
+    "version": "1.0.0",
+    "downloads": "41",
+    "category": "finance",
+    "defaultW": 2,
+    "defaultH": 2,
+    "minW": 2,
+    "minH": 1,
+    "maxW": 4,
+    "maxH": 3,
+    "verified": true,
+    "description": "Live DST-aware Forex trading sessions (Sydney, Tokyo, London, New York) with peak liquidity overlap alerts.",
+    "scriptUrl": "./widgets/community/sessions.js"
+  },
+  {
     "id": "weather",
     "name": "Live Weather",
     "author": "MR Prog",

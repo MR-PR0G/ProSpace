@@ -4,6 +4,7 @@ import { widgetHub } from './hub.js';
 import { WALLPAPER_COLLECTION } from './wallpapers.js';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
+import { detectServiceIcon } from '../widgets/shortcut.js';
 import '../widgets/shortcut.js';
 import '../widgets/search.js';
 import '../widgets/checklist.js';
@@ -11,6 +12,7 @@ import '../widgets/folder.js';
 import '../widgets/clock.js';
 import '../widgets/notes.js';
 import '../widgets/community/finance.js';
+import '../widgets/community/sessions.js';
 import '../widgets/community/pomodoro.js';
 import '../widgets/community/quote.js';
 import '../widgets/community/weather.js';
@@ -57,27 +59,117 @@ let rAFActive = false;
 let currentColumnsCount = 8;
 let activeQuickMenuWidget = null;
 
-function getCenteredDefaultWidgets(cols = 4) {
-    if (cols <= 4) {
+function buildPresetSkinWidgets(presetKey = 'essential', cols = 4) {
+    const isNarrow = cols <= 4;
+    const clusterW = isNarrow ? cols : Math.min(6, cols);
+    const startX = isNarrow ? 0 : Math.max(0, Math.floor((cols - clusterW) / 2));
+
+    if (presetKey === 'markets') {
+        const tradingFolderChildren = [
+            { id: 'tr-tv', type: 'shortcut', title: 'TradingView', url: 'https://www.tradingview.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'tr-cmc', type: 'shortcut', title: 'CoinMarketCap', url: 'https://coinmarketcap.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'tr-bin', type: 'shortcut', title: 'Binance', url: 'https://www.binance.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'tr-inv', type: 'shortcut', title: 'Investing', url: 'https://www.investing.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'tr-nob', type: 'shortcut', title: 'Nobitex', url: 'https://nobitex.ir', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'tr-tgju', type: 'shortcut', title: 'TGJU', url: 'https://www.tgju.org', icon: '', shape: '20px', iconBg: 'transparent' }
+        ];
+
+        if (isNarrow) {
+            return [
+                { id: 'w-mk-search', type: 'search', x: 0, y: 0, w: Math.min(4, cols), h: 1, engine: 'google', placeholder: 'Search tickers, news or web...', searchShape: 'pill', isGlass: true, bg: '#ffffff' },
+                { id: 'w-mk-fin-ir', type: 'finance', x: 0, y: 1, w: Math.min(4, cols), h: 2, assets: ['USDIRR', 'GOLD_18K'], primaryAsset: 'USDIRR', secondaryAsset: 'GOLD_18K', baseCurrency: 'IRT', showChart: true, isGlass: true, bg: '#ffffff' },
+                { id: 'w-mk-fin-btc', type: 'finance', x: 0, y: 3, w: 2, h: 2, assets: ['BTC'], primaryAsset: 'BTC', secondaryAsset: 'BTC', baseCurrency: 'USD', showChart: true, isGlass: true, bg: '#ffffff' },
+                { id: 'w-mk-sess', type: 'sessions', x: 2, y: 3, w: 2, h: 2, showOverlap: true, isGlass: true, bg: '#ffffff' },
+                { id: 'w-mk-news', type: 'news', x: 0, y: 5, w: Math.min(3, cols - 1), h: 1, region: 'World', query: 'دلار طلا بیتکوین ارز', lang: 'fa', isGlass: true, bg: '#ffffff' },
+                { id: 'w-mk-folder', type: 'folder', x: Math.min(3, cols - 1), y: 5, w: 1, h: 1, title: 'Trading', isGlass: true, bg: '#ffffff', children: tradingFolderChildren }
+            ];
+        }
+
+        const halfW = Math.floor(clusterW / 2);
         return [
-            { id: "w-clock-default", type: "clock", x: 0, y: 0, w: 4, h: 1, format24: true, showDate: true, calendarType: "gregorian", isGlass: true, bg: "#ffffff", idealLayout: { x: 0, y: 0, w: 4, h: 1, baseCols: 4 }, isHidden: false },
-            { id: "w-search-default", type: "search", x: 0, y: 1, w: 4, h: 1, engine: "google", placeholder: "Search web, apps & bookmarks...", searchShape: "pill", isGlass: true, bg: "#ffffff", idealLayout: { x: 0, y: 1, w: 4, h: 1, baseCols: 4 }, isHidden: false },
-            { id: "w-finance-default", type: "finance", x: 0, y: 2, w: 4, h: 2, assets: ["USDIRR", "GOLD_18K"], primaryAsset: "USDIRR", secondaryAsset: "GOLD_18K", baseCurrency: "IRT", showChart: true, isGlass: true, bg: "#ffffff", idealLayout: { x: 0, y: 2, w: 4, h: 2, baseCols: 4 }, isHidden: false },
-            { id: "w-tasks-default", type: "checklist", x: 0, y: 4, w: 4, h: 2, isGlass: true, bg: "#ffffff", tasks: [{ id: 1, text: "Focus block", done: false }, { id: 2, text: "Daily review", done: false }], idealLayout: { x: 0, y: 4, w: 4, h: 2, baseCols: 4 }, isHidden: false }
+            { id: 'w-mk-search', type: 'search', x: startX, y: 0, w: clusterW, h: 1, engine: 'google', placeholder: 'Search tickers, news or web...', searchShape: 'pill', isGlass: true, bg: '#ffffff' },
+            { id: 'w-mk-fin-ir', type: 'finance', x: startX, y: 1, w: halfW, h: 2, assets: ['USDIRR', 'GOLD_18K'], primaryAsset: 'USDIRR', secondaryAsset: 'GOLD_18K', baseCurrency: 'IRT', showChart: true, isGlass: true, bg: '#ffffff' },
+            { id: 'w-mk-fin-btc', type: 'finance', x: startX + halfW, y: 1, w: clusterW - halfW, h: 2, assets: ['BTC'], primaryAsset: 'BTC', secondaryAsset: 'BTC', baseCurrency: 'USD', showChart: true, isGlass: true, bg: '#ffffff' },
+            { id: 'w-mk-sess', type: 'sessions', x: startX, y: 3, w: 2, h: 2, showOverlap: true, isGlass: true, bg: '#ffffff' },
+            { id: 'w-mk-news', type: 'news', x: startX + 2, y: 3, w: clusterW - 3, h: 2, region: 'World', query: 'دلار طلا بیتکوین ارز', lang: 'fa', isGlass: true, bg: '#ffffff' },
+            { id: 'w-mk-folder', type: 'folder', x: startX + clusterW - 1, y: 3, w: 1, h: 2, title: 'Trading', isGlass: true, bg: '#ffffff', children: tradingFolderChildren }
         ];
     }
 
-    // Centered block for cols >= 6 (Tablets, Laptops & Desktop monitors)
-    const clusterW = Math.min(6, cols);
-    const startX = Math.max(0, Math.floor((cols - clusterW) / 2));
-    const halfW = 3; // 3 columns for tasks, 3 columns for finance (satisfies finance minW >= 3)
+    if (presetKey === 'focus') {
+        const focusFolderChildren = [
+            { id: 'fc-gpt', type: 'shortcut', title: 'ChatGPT', url: 'https://chatgpt.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'fc-gem', type: 'shortcut', title: 'Gemini', url: 'https://gemini.google.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'fc-cld', type: 'shortcut', title: 'Claude', url: 'https://claude.ai', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'fc-gh', type: 'shortcut', title: 'GitHub', url: 'https://github.com', icon: '', shape: '20px', iconBg: 'transparent' },
+            { id: 'fc-not', type: 'shortcut', title: 'Notion', url: 'https://www.notion.so', icon: '', shape: '20px', iconBg: 'transparent' }
+        ];
+
+        if (isNarrow) {
+            return [
+                { id: 'w-fc-search', type: 'search', x: 0, y: 0, w: Math.min(4, cols), h: 1, engine: 'google', placeholder: 'Search docs, code or web...', searchShape: 'pill', isGlass: true, bg: '#ffffff' },
+                { id: 'w-fc-pomo', type: 'pomodoro', x: 0, y: 1, w: 2, h: 2, duration: 25, isGlass: true, bg: '#ffffff' },
+                { id: 'w-fc-clock', type: 'clock', x: 2, y: 1, w: 2, h: 2, format24: true, showDate: true, calendarType: 'persian', isGlass: true, bg: '#ffffff' },
+                { id: 'w-fc-tasks', type: 'checklist', x: 0, y: 3, w: 2, h: 2, isGlass: true, bg: '#ffffff', tasks: [{ id: 1, text: 'Deep work sprint', done: false }, { id: 2, text: 'Ship milestone', done: false }] },
+                { id: 'w-fc-notes', type: 'notes', x: 2, y: 3, w: 2, h: 2, text: 'Focus priorities for today...', isGlass: true, bg: '#ffffff' },
+                { id: 'w-fc-quote', type: 'quote', x: 0, y: 5, w: Math.min(3, cols - 1), h: 1, category: 'science', lang: 'en', isGlass: true, bg: '#ffffff' },
+                { id: 'w-fc-folder', type: 'folder', x: Math.min(3, cols - 1), y: 5, w: 1, h: 1, title: 'Focus & AI', isGlass: true, bg: '#ffffff', children: focusFolderChildren }
+            ];
+        }
+
+        return [
+            { id: 'w-fc-search', type: 'search', x: startX, y: 0, w: clusterW, h: 1, engine: 'google', placeholder: 'Search docs, code or web...', searchShape: 'pill', isGlass: true, bg: '#ffffff' },
+            { id: 'w-fc-pomo', type: 'pomodoro', x: startX, y: 1, w: 2, h: 2, duration: 25, isGlass: true, bg: '#ffffff' },
+            { id: 'w-fc-clock', type: 'clock', x: startX + 2, y: 1, w: 2, h: 2, format24: true, showDate: true, calendarType: 'persian', isGlass: true, bg: '#ffffff' },
+            { id: 'w-fc-tasks', type: 'checklist', x: startX + 4, y: 1, w: clusterW - 4, h: 2, isGlass: true, bg: '#ffffff', tasks: [{ id: 1, text: 'Deep work sprint', done: false }, { id: 2, text: 'Ship milestone', done: false }] },
+            { id: 'w-fc-notes', type: 'notes', x: startX, y: 3, w: 3, h: 2, text: 'Focus priorities for today...', isGlass: true, bg: '#ffffff' },
+            { id: 'w-fc-quote', type: 'quote', x: startX + 3, y: 3, w: clusterW - 4, h: 2, category: 'science', lang: 'en', isGlass: true, bg: '#ffffff' },
+            { id: 'w-fc-folder', type: 'folder', x: startX + clusterW - 1, y: 3, w: 1, h: 2, title: 'Focus & AI', isGlass: true, bg: '#ffffff', children: focusFolderChildren }
+        ];
+    }
+
+    // Default / Essential Skin (adaptable seamlessly to mobile 3-4 cols, tablet 5-6 cols, desktop 8+ cols)
+    const googleAppsChildren = [
+        { id: 'gg-drv', type: 'shortcut', title: 'Drive', url: 'https://drive.google.com', icon: '', shape: '20px', iconBg: 'transparent' },
+        { id: 'gg-yt', type: 'shortcut', title: 'YouTube', url: 'https://www.youtube.com', icon: '', shape: '20px', iconBg: 'transparent' },
+        { id: 'gg-map', type: 'shortcut', title: 'Maps', url: 'https://maps.google.com', icon: '', shape: '20px', iconBg: 'transparent' },
+        { id: 'gg-pho', type: 'shortcut', title: 'Photos', url: 'https://photos.google.com', icon: '', shape: '20px', iconBg: 'transparent' },
+        { id: 'gg-gem', type: 'shortcut', title: 'Gemini', url: 'https://gemini.google.com', icon: '', shape: '20px', iconBg: 'transparent' }
+    ];
+
+    if (isNarrow) {
+        return [
+            { id: 'w-clock-default', type: 'clock', x: 0, y: 0, w: 2, h: 2, format24: true, showDate: true, calendarType: 'persian', isGlass: true, bg: '#ffffff' },
+            { id: 'w-es-weather', type: 'weather', x: 2, y: 0, w: Math.max(1, cols - 2), h: 2, unit: 'C', isGlass: true, bg: '#ffffff' },
+            { id: 'w-search-default', type: 'search', x: 0, y: 2, w: cols, h: 1, engine: 'google', placeholder: 'Search web, apps & bookmarks...', searchShape: 'pill', isGlass: true, bg: '#ffffff' },
+            { id: 'w-es-cal', type: 'calendar', x: 0, y: 3, w: 2, h: 2, calendarType: 'persian', isGlass: true, bg: '#ffffff' },
+            { id: 'w-tasks-default', type: 'checklist', x: 2, y: 3, w: Math.max(1, cols - 2), h: 2, isGlass: true, bg: '#ffffff', tasks: [{ id: 1, text: 'Plan today', done: false }, { id: 2, text: 'Check updates', done: false }] },
+            { id: 'w-es-tr', type: 'shortcut', x: 0, y: 5, w: 1, h: 1, title: 'Translate', url: 'https://translate.google.com', icon: '', shape: '20px', iconBg: 'transparent', isGlass: true, bg: '#ffffff' },
+            { id: 'w-es-gpt', type: 'shortcut', x: 1, y: 5, w: 1, h: 1, title: 'ChatGPT', url: 'https://chatgpt.com', icon: '', shape: '20px', iconBg: 'transparent', isGlass: true, bg: '#ffffff' },
+            { id: 'w-es-gml', type: 'shortcut', x: 2, y: 5, w: 1, h: 1, title: 'Gmail', url: 'https://mail.google.com', icon: '', shape: '20px', iconBg: 'transparent', isGlass: true, bg: '#ffffff' },
+            { id: 'w-es-folder', type: 'folder', x: Math.min(3, cols - 1), y: 5, w: 1, h: 1, title: 'Google Apps', isGlass: true, bg: '#ffffff', children: googleAppsChildren }
+        ];
+    }
 
     return [
-        { id: "w-clock-default", type: "clock", x: startX, y: 0, w: clusterW, h: 1, format24: true, showDate: true, calendarType: "gregorian", isGlass: true, bg: "#ffffff", idealLayout: { x: startX, y: 0, w: clusterW, h: 1, baseCols: cols }, isHidden: false },
-        { id: "w-search-default", type: "search", x: startX, y: 1, w: clusterW, h: 1, engine: "google", placeholder: "Search web, apps & bookmarks...", searchShape: "pill", isGlass: true, bg: "#ffffff", idealLayout: { x: startX, y: 1, w: clusterW, h: 1, baseCols: cols }, isHidden: false },
-        { id: "w-tasks-default", type: "checklist", x: startX, y: 2, w: halfW, h: 2, isGlass: true, bg: "#ffffff", tasks: [{ id: 1, text: "Focus block", done: false }, { id: 2, text: "Daily review", done: false }], idealLayout: { x: startX, y: 2, w: halfW, h: 2, baseCols: cols }, isHidden: false },
-        { id: "w-finance-default", type: "finance", x: startX + halfW, y: 2, w: clusterW - halfW, h: 2, assets: ["USDIRR", "GOLD_18K"], primaryAsset: "USDIRR", secondaryAsset: "GOLD_18K", baseCurrency: "IRT", showChart: true, isGlass: true, bg: "#ffffff", idealLayout: { x: startX + halfW, y: 2, w: clusterW - halfW, h: 2, baseCols: cols }, isHidden: false }
+        { id: 'w-clock-default', type: 'clock', x: startX, y: 0, w: 2, h: 2, format24: true, showDate: true, calendarType: 'persian', isGlass: true, bg: '#ffffff' },
+        { id: 'w-es-weather', type: 'weather', x: startX + 2, y: 0, w: 2, h: 2, unit: 'C', isGlass: true, bg: '#ffffff' },
+        { id: 'w-es-cal', type: 'calendar', x: startX + 4, y: 0, w: 2, h: 2, calendarType: 'persian', isGlass: true, bg: '#ffffff' },
+        { id: 'w-search-default', type: 'search', x: startX, y: 2, w: 4, h: 1, engine: 'google', placeholder: 'Search web, apps & bookmarks...', searchShape: 'pill', isGlass: true, bg: '#ffffff' },
+        { id: 'w-tasks-default', type: 'checklist', x: startX + 4, y: 2, w: 2, h: 2, isGlass: true, bg: '#ffffff', tasks: [{ id: 1, text: 'Plan today', done: false }, { id: 2, text: 'Check updates', done: false }] },
+        { id: 'w-es-tr', type: 'shortcut', x: startX, y: 3, w: 1, h: 1, title: 'Translate', url: 'https://translate.google.com', icon: '', shape: '20px', iconBg: 'transparent', isGlass: true, bg: '#ffffff' },
+        { id: 'w-es-gpt', type: 'shortcut', x: startX + 1, y: 3, w: 1, h: 1, title: 'ChatGPT', url: 'https://chatgpt.com', icon: '', shape: '20px', iconBg: 'transparent', isGlass: true, bg: '#ffffff' },
+        { id: 'w-es-gml', type: 'shortcut', x: startX + 2, y: 3, w: 1, h: 1, title: 'Gmail', url: 'https://mail.google.com', icon: '', shape: '20px', iconBg: 'transparent', isGlass: true, bg: '#ffffff' },
+        { id: 'w-es-folder', type: 'folder', x: startX + 3, y: 3, w: 1, h: 1, title: 'Google Apps', isGlass: true, bg: '#ffffff', children: googleAppsChildren }
     ];
+}
+
+function getCenteredDefaultWidgets(cols = 4) {
+    return buildPresetSkinWidgets('essential', cols).map(w => ({
+        ...w,
+        idealLayout: { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: cols },
+        isHidden: false
+    }));
 }
 
 function recenterDefaultLayout(widgets, cols) {
@@ -183,7 +275,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.14';
+        const runningVer = '0.7.15';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -235,7 +327,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.14') {
+            if (targetClean === '0.7.15') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -2211,7 +2303,8 @@ function getWidgetIconSvg(type) {
         calculator: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="14.01"></line><line x1="12" y1="14" x2="12" y2="14.01"></line><line x1="8" y1="14" x2="8" y2="14.01"></line><line x1="16" y1="18" x2="16" y2="18.01"></line><line x1="12" y1="18" x2="12" y2="18.01"></line><line x1="8" y1="18" x2="8" y2="18.01"></line></svg>`,
         quote: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"></path><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"></path></svg>`,
         pomodoro: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`,
-        finance: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`
+        finance: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`,
+        sessions: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`
     };
     return svgMap[type] || `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>`;
 }
@@ -2940,49 +3033,109 @@ function setupGradientStudio() {
 }
 
 /* ==========================================================================
-   Workspaces & Skins Engine (Curated Presets + Custom Slots 1-3)
+   Workspaces & Skins Engine (3 Rich Starter Skins + Unlimited Custom Skins)
    ========================================================================== */
-const WORKSPACE_PRESETS = {
-    default: {
-        id: 'default',
-        name: 'Default Workspace',
-        get widgets() {
-            return getCenteredDefaultWidgets(grid ? grid.columns : 4);
+const SKINS_COLLECTION_KEY = 'prospace_skins_collection_v2';
+
+function createDefaultStarterSkins() {
+    return [
+        {
+            id: 'skin-essential',
+            name: 'Essential',
+            presetKey: 'essential',
+            accent: '#3b82f6',
+            subtitle: 'Clock, Weather, Search, Calendar & Google Apps',
+            isUserSaved: false,
+            date: 'Starter'
+        },
+        {
+            id: 'skin-markets',
+            name: 'Markets',
+            presetKey: 'markets',
+            accent: '#10b981',
+            subtitle: 'USD & Gold, Bitcoin, Forex Sessions, News & Trading',
+            isUserSaved: false,
+            date: 'Trading'
+        },
+        {
+            id: 'skin-focus',
+            name: 'Focus',
+            presetKey: 'focus',
+            accent: '#8b5cf6',
+            subtitle: 'Pomodoro, Clock, Tasks, Notes, Quote & AI Tools',
+            isUserSaved: false,
+            date: 'Deep Work'
         }
-    }
-};
+    ];
+}
 
 function loadCustomWorkspaces() {
     try {
-        const raw = localStorage.getItem('progrid_user_workspaces');
-        return raw ? JSON.parse(raw) : { slot1: null, slot2: null, slot3: null };
+        const rawV2 = localStorage.getItem(SKINS_COLLECTION_KEY);
+        if (rawV2) {
+            const parsed = JSON.parse(rawV2);
+            if (Array.isArray(parsed)) return parsed;
+        }
+        // Seamless one-time migration from legacy slot1..slot3 + seed 3 rich starter skins
+        const starter = createDefaultStarterSkins();
+        const rawLegacy = localStorage.getItem('progrid_user_workspaces');
+        if (rawLegacy) {
+            const legacy = JSON.parse(rawLegacy);
+            ['slot1', 'slot2', 'slot3'].forEach(k => {
+                if (legacy && legacy[k] && Array.isArray(legacy[k].widgets)) {
+                    starter.push({
+                        id: `skin-${k}-${Date.now()}`,
+                        name: legacy[k].name || `Custom ${k}`,
+                        presetKey: null,
+                        accent: '#f59e0b',
+                        isUserSaved: true,
+                        date: legacy[k].date || 'Saved',
+                        count: legacy[k].count || legacy[k].widgets.length,
+                        widgets: legacy[k].widgets
+                    });
+                }
+            });
+        }
+        saveCustomWorkspaces(starter);
+        return starter;
     } catch {
-        return { slot1: null, slot2: null, slot3: null };
+        return createDefaultStarterSkins();
     }
 }
 
-function saveCustomWorkspaces(data) {
+function saveCustomWorkspaces(list) {
     try {
-        localStorage.setItem('progrid_user_workspaces', JSON.stringify(data));
+        localStorage.setItem(SKINS_COLLECTION_KEY, JSON.stringify(Array.isArray(list) ? list : []));
     } catch {}
 }
 
-function applyWorkspacePreset(presetId) {
+function getSkinWidgetsForCurrentScreen(skinObj) {
+    const cols = grid ? grid.columns : 4;
+    if (!skinObj) return buildPresetSkinWidgets('essential', cols);
+    if (skinObj.isUserSaved && Array.isArray(skinObj.widgets)) {
+        return JSON.parse(JSON.stringify(skinObj.widgets));
+    }
+    if (skinObj.presetKey) {
+        return JSON.parse(JSON.stringify(buildPresetSkinWidgets(skinObj.presetKey, cols)));
+    }
+    return Array.isArray(skinObj.widgets) ? JSON.parse(JSON.stringify(skinObj.widgets)) : [];
+}
+
+function applyWorkspacePreset(skinId) {
     let targetWidgets = null;
     let name = '';
 
-    if (presetId === 'default') {
-        grid.updateMetrics();
-        targetWidgets = getCenteredDefaultWidgets(grid.columns);
-        name = 'Default Workspace';
-    } else if (WORKSPACE_PRESETS[presetId]) {
-        targetWidgets = JSON.parse(JSON.stringify(WORKSPACE_PRESETS[presetId].widgets));
-        name = WORKSPACE_PRESETS[presetId].name;
+    grid.updateMetrics(state.gridDensity);
+
+    if (skinId === 'default' || skinId === 'essential') {
+        targetWidgets = buildPresetSkinWidgets('essential', grid.columns);
+        name = 'Essential';
     } else {
-        const customSlots = loadCustomWorkspaces();
-        if (customSlots[presetId] && customSlots[presetId].widgets) {
-            targetWidgets = JSON.parse(JSON.stringify(customSlots[presetId].widgets));
-            name = customSlots[presetId].name || 'Custom Skin';
+        const skins = loadCustomWorkspaces();
+        const found = skins.find(s => s.id === skinId);
+        if (found) {
+            targetWidgets = getSkinWidgetsForCurrentScreen(found);
+            name = found.name || 'Custom Skin';
         }
     }
 
@@ -2998,59 +3151,101 @@ function applyWorkspacePreset(presetId) {
     });
     widgetHub.saveInstalledIds();
 
-    grid.updateMetrics();
     state.widgets = targetWidgets;
     state.widgets.forEach(w => {
+        w.isHidden = false;
+        delete w._preShrinkLayout;
+        delete w._autoHiddenByViewport;
         w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
     });
     grid.resolveAllFinalOverlaps(state.widgets);
     StorageEngine.save(state);
     renderGrid();
     renderInstalledDrawerList();
+    if (activeDrawerSubtab === 'marketplace') renderMarketplaceDrawerList();
 
-    if (window.showToast) window.showToast(`Applied '${name}' layout`);
+    if (window.showToast) window.showToast(`Applied '${name}' skin`);
     if (navigator.vibrate) navigator.vibrate(40);
 }
 
-function saveCurrentLayoutToSlot(slotKey) {
-    const customSlots = loadCustomWorkspaces();
+function saveCurrentLayoutToSlot(skinId) {
+    const skins = loadCustomWorkspaces();
+    const idx = skins.findIndex(s => s.id === skinId);
     const count = (state.widgets || []).filter(w => !w.isHidden).length;
-    const slotNum = slotKey.replace('slot', '');
     const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const snapshot = JSON.parse(JSON.stringify(state.widgets || []));
 
-    customSlots[slotKey] = {
-        name: `Custom Skin ${slotNum}`,
-        date: dateStr,
-        count: count,
-        widgets: JSON.parse(JSON.stringify(state.widgets))
-    };
-
-    saveCustomWorkspaces(customSlots);
-    renderCustomWorkspacesUI();
-    if (window.showToast) window.showToast(`Saved layout as Custom Skin ${slotNum}`);
+    if (idx >= 0) {
+        skins[idx] = {
+            ...skins[idx],
+            isUserSaved: true,
+            date: dateStr,
+            count,
+            widgets: snapshot
+        };
+        saveCustomWorkspaces(skins);
+        renderCustomWorkspacesUI();
+        if (window.showToast) window.showToast(`Updated '${skins[idx].name}' with current layout`);
+    } else {
+        const newSkin = {
+            id: `skin-custom-${Date.now()}`,
+            name: `Skin ${skins.length + 1}`,
+            presetKey: null,
+            accent: '#3b82f6',
+            isUserSaved: true,
+            date: dateStr,
+            count,
+            widgets: snapshot
+        };
+        skins.push(newSkin);
+        saveCustomWorkspaces(skins);
+        renderCustomWorkspacesUI();
+        if (window.showToast) window.showToast(`Saved '${newSkin.name}'`);
+    }
     if (navigator.vibrate) navigator.vibrate(35);
 }
 
-function clearCustomWorkspaceSlot(slotKey) {
-    const customSlots = loadCustomWorkspaces();
-    customSlots[slotKey] = null;
-    saveCustomWorkspaces(customSlots);
+function createBlankSkinSlot() {
+    const skins = loadCustomWorkspaces();
+    const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const blankSkin = {
+        id: `skin-blank-${Date.now()}`,
+        name: `Blank ${skins.length + 1}`,
+        presetKey: null,
+        accent: '#64748b',
+        isUserSaved: true,
+        date: dateStr,
+        count: 0,
+        widgets: []
+    };
+    skins.push(blankSkin);
+    saveCustomWorkspaces(skins);
+    applyWorkspacePreset(blankSkin.id);
     renderCustomWorkspacesUI();
-    if (window.showToast) window.showToast('Skin slot reset');
+    if (window.showToast) window.showToast(`Created '${blankSkin.name}' — ready to add widgets`);
 }
 
-function renameCustomWorkspaceSlot(slotKey) {
-    const customSlots = loadCustomWorkspaces();
-    const currentName = customSlots[slotKey] ? (customSlots[slotKey].name || 'My Skin') : 'My Skin';
-    const newName = prompt('Enter new skin name:', currentName);
+function clearCustomWorkspaceSlot(skinId) {
+    let skins = loadCustomWorkspaces();
+    const target = skins.find(s => s.id === skinId);
+    if (!target) return;
+    skins = skins.filter(s => s.id !== skinId);
+    saveCustomWorkspaces(skins);
+    renderCustomWorkspacesUI();
+    if (window.showToast) window.showToast(`Deleted '${target.name}'`);
+}
+
+function renameCustomWorkspaceSlot(skinId) {
+    const skins = loadCustomWorkspaces();
+    const target = skins.find(s => s.id === skinId);
+    if (!target) return;
+    const newName = prompt('Enter new skin name:', target.name || 'My Skin');
     if (newName !== null && newName.trim().length > 0) {
-        if (customSlots[slotKey]) {
-            customSlots[slotKey].name = newName.trim().slice(0, 24);
-            saveCustomWorkspaces(customSlots);
-            renderCustomWorkspacesUI();
-            if (window.showToast) window.showToast(`Renamed to '${customSlots[slotKey].name}'`);
-            if (navigator.vibrate) navigator.vibrate(25);
-        }
+        target.name = newName.trim().slice(0, 24);
+        saveCustomWorkspaces(skins);
+        renderCustomWorkspacesUI();
+        if (window.showToast) window.showToast(`Renamed to '${target.name}'`);
+        if (navigator.vibrate) navigator.vibrate(25);
     }
 }
 
@@ -3058,110 +3253,81 @@ function renderCustomWorkspacesUI() {
     const container = document.getElementById('unified-workspaces-grid');
     if (!container) return;
 
-    const customSlots = loadCustomWorkspaces();
-    const defaultSetupCount = (getCenteredDefaultWidgets(grid.columns) || []).length;
-    let html = `
-        <div class="custom-workspace-slot" data-preset="default">
-            <div class="custom-slot-active-top">
-                <div class="custom-slot-name-group">
-                    <span class="custom-slot-name" title="Starter Preset">Starter Preset</span>
-                </div>
-                <span class="custom-slot-meta" style="font-size: 9px; color: #34d399; font-weight: 700;">Built-in</span>
-            </div>
-            <div style="font-size: 9px; color: var(--text-secondary); margin: 2px 0;">Clean ${defaultSetupCount}-widget default setup</div>
-            <div class="custom-slot-actions">
-                <button type="button" class="custom-slot-apply-btn workspace-apply-btn" data-preset="default" style="width: 100%;">Apply</button>
-            </div>
-        </div>
-    `;
+    const skins = loadCustomWorkspaces();
+    let html = '';
 
-    ['slot1', 'slot2', 'slot3'].forEach((slotKey, idx) => {
-        const slotData = customSlots[slotKey];
-        const num = idx + 1;
-        if (!slotData) {
-            html += `
-                <div class="custom-workspace-slot empty quick-save-slot" data-slot="${slotKey}">
-                    <div class="custom-slot-save-icon">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    skins.forEach((skin) => {
+        const previewWidgets = skin.isUserSaved
+            ? (skin.widgets || [])
+            : buildPresetSkinWidgets(skin.presetKey, grid ? grid.columns : 4);
+        const wCount = typeof skin.count === 'number' && skin.isUserSaved
+            ? skin.count
+            : previewWidgets.filter(w => !w.isHidden).length;
+        const summary = skin.subtitle && !skin.isUserSaved
+            ? skin.subtitle
+            : (wCount === 0
+                ? 'Empty blank canvas'
+                : `${wCount} widget${wCount === 1 ? '' : 's'} · Saved ${skin.date || 'Custom'}`);
+        const badgeTag = !skin.isUserSaved && skin.presetKey
+            ? skin.date
+            : `${wCount}w`;
+
+        html += `
+            <div class="custom-workspace-slot" data-slot="${skin.id}">
+                <div class="custom-slot-active-top">
+                    <div class="custom-slot-name-group">
+                        <span class="custom-slot-accent-dot" style="background: ${skin.accent || '#3b82f6'};"></span>
+                        <span class="custom-slot-name" id="custom-slot-name-${skin.id}" title="${skin.name}">${skin.name}</span>
+                        <button type="button" class="custom-slot-rename-btn" data-slot="${skin.id}" title="Rename Skin">
+                            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <button type="button" class="custom-slot-backup-btn" data-slot="${skin.id}" title="Backup &amp; Restore .json">
+                        <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>${badgeTag}</span>
+                    </button>
+                </div>
+                <div class="custom-slot-tags" title="${summary}">${summary}</div>
+                <div class="custom-slot-actions">
+                    <button type="button" class="custom-slot-apply-btn" data-slot="${skin.id}">Apply</button>
+                    <button type="button" class="custom-slot-overwrite-btn" data-slot="${skin.id}" title="Overwrite with current layout">
+                        <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
                             <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                            <polyline points="7 3 7 8 15 8"></polyline>
                         </svg>
-                    </div>
-                    <span class="custom-slot-empty-title">Save Current · Slot ${num}</span>
-                    <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.72;">1-tap snapshot</span>
+                        <span>Save</span>
+                    </button>
+                    <button type="button" class="custom-slot-clear-btn" data-slot="${skin.id}" title="Delete skin">
+                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                        </svg>
+                    </button>
                 </div>
-            `;
-        } else {
-            html += `
-                <div class="custom-workspace-slot" data-slot="${slotKey}">
-                    <div class="custom-slot-active-top">
-                        <div class="custom-slot-name-group">
-                            <span class="custom-slot-name" id="custom-slot-name-${slotKey}" title="${slotData.name || `Skin ${num}`}">${slotData.name || `Skin ${num}`}</span>
-                            <button type="button" class="custom-slot-rename-btn" data-slot="${slotKey}" title="Rename Skin">
-                                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                </svg>
-                            </button>
-                        </div>
-                        <button type="button" class="custom-slot-backup-btn" data-slot="${slotKey}" title="Backup &amp; Restore Skin">
-                            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="7 10 12 15 17 10"></polyline>
-                                <line x1="12" y1="15" x2="12" y2="3"></line>
-                            </svg>
-                            <span>Backup</span>
-                        </button>
-                    </div>
-                    <div style="font-size: 9px; color: var(--text-secondary); margin: 2px 0;">${slotData.date || 'Saved'} • ${slotData.count || (slotData.widgets ? slotData.widgets.length : 0)} widgets</div>
-                    <div class="custom-slot-actions">
-                        <button type="button" class="custom-slot-apply-btn" data-slot="${slotKey}">Apply</button>
-                        <button type="button" class="custom-slot-overwrite-btn" data-slot="${slotKey}" title="Overwrite with current layout">
-                            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
-                            </svg>
-                            <span>Save</span>
-                        </button>
-                        <button type="button" class="custom-slot-clear-btn" data-slot="${slotKey}" title="Clear slot">
-                            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
+            </div>
+        `;
     });
 
     html += `
-        <div class="custom-workspace-slot empty" id="unified-skin-plus-btn" title="Add, save or import skin">
+        <div class="custom-workspace-slot empty" id="unified-skin-plus-btn" title="New blank skin, import or store">
             <div class="custom-slot-save-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
             </div>
-            <span class="custom-slot-empty-title">Add / Import Skin</span>
-            <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.72;">Preset, Save or .json</span>
+            <span class="custom-slot-empty-title">New / Import Skin</span>
+            <span style="font-size: 8.5px; color: var(--text-secondary); opacity: 0.72;">Blank, Save, File or Store</span>
         </div>
     `;
 
     container.innerHTML = html;
-
-    container.querySelectorAll('.workspace-apply-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const presetId = btn.getAttribute('data-preset');
-            applyWorkspacePreset(presetId);
-        });
-    });
-
-    container.querySelectorAll('.quick-save-slot').forEach(emptySlot => {
-        emptySlot.addEventListener('click', () => {
-            const slotKey = emptySlot.getAttribute('data-slot');
-            saveCurrentLayoutToSlot(slotKey);
-        });
-    });
 
     const plusCard = document.getElementById('unified-skin-plus-btn');
     if (plusCard) {
@@ -3171,62 +3337,42 @@ function renderCustomWorkspacesUI() {
     container.querySelectorAll('.custom-slot-rename-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const slotKey = btn.getAttribute('data-slot');
-            renameCustomWorkspaceSlot(slotKey);
+            renameCustomWorkspaceSlot(btn.getAttribute('data-slot'));
         });
     });
 
     container.querySelectorAll('.custom-slot-backup-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const slotKey = btn.getAttribute('data-slot');
-            openSkinBackupModal(slotKey);
+            openSkinBackupModal(btn.getAttribute('data-slot'));
         });
     });
 
     container.querySelectorAll('.custom-slot-apply-btn[data-slot]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const slotKey = btn.getAttribute('data-slot');
-            applyWorkspacePreset(slotKey);
+            applyWorkspacePreset(btn.getAttribute('data-slot'));
         });
     });
 
     container.querySelectorAll('.custom-slot-overwrite-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const slotKey = btn.getAttribute('data-slot');
-            saveCurrentLayoutToSlot(slotKey);
+            saveCurrentLayoutToSlot(btn.getAttribute('data-slot'));
         });
     });
 
     container.querySelectorAll('.custom-slot-clear-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const slotKey = btn.getAttribute('data-slot');
-            clearCustomWorkspaceSlot(slotKey);
+            clearCustomWorkspaceSlot(btn.getAttribute('data-slot'));
         });
     });
-}
-
-function getNextAvailableSkinSlot() {
-    const slots = loadCustomWorkspaces();
-    return ['slot1', 'slot2', 'slot3'].find(k => !slots[k]) || 'slot1';
 }
 
 function openSkinPlusModal() {
     const modal = document.getElementById('skin-plus-modal');
     if (!modal) return;
-    const targetSlot = getNextAvailableSkinSlot();
-    const saveSub = document.getElementById('skin-plus-save-sub');
-    if (saveSub) {
-        const slots = loadCustomWorkspaces();
-        const isFree = !slots[targetSlot];
-        const num = targetSlot.replace('slot', '');
-        saveSub.textContent = isFree
-            ? `Save active widgets into empty Slot ${num}`
-            : `All 3 slots used — updates Slot ${num}`;
-    }
     modal.style.display = 'flex';
 }
 
@@ -3294,10 +3440,7 @@ function setupWorkspacesUI() {
     const densitySelector = document.getElementById('ws-density-selector');
     if (densitySelector) {
         densitySelector.querySelectorAll('.ws-density-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const mode = btn.getAttribute('data-density');
-                applyGridDensity(mode);
-            });
+            btn.addEventListener('click', () => applyGridDensity(btn.getAttribute('data-density')));
         });
     }
 
@@ -3333,16 +3476,15 @@ function setupWorkspacesUI() {
 
     const resetDefaultBtn = document.getElementById('ws-reset-default-btn');
     if (resetDefaultBtn) {
-        resetDefaultBtn.addEventListener('click', () => {
-            applyWorkspacePreset('default');
-        });
+        resetDefaultBtn.addEventListener('click', () => applyWorkspacePreset('essential'));
     }
 
     const plusModal = document.getElementById('skin-plus-modal');
     const plusCloseBtn = document.getElementById('skin-plus-close-btn');
+    const plusBlankBtn = document.getElementById('skin-plus-new-blank-btn');
     const plusSaveBtn = document.getElementById('skin-plus-save-current-btn');
-    const plusPresetBtn = document.getElementById('skin-plus-preset-btn');
     const plusImportBtn = document.getElementById('skin-plus-import-json-btn');
+    const plusStoreSoonBtn = document.getElementById('skin-plus-store-soon-btn');
     const backupFileInput = document.getElementById('skin-backup-file-input');
 
     if (plusCloseBtn) plusCloseBtn.addEventListener('click', closeSkinPlusModal);
@@ -3351,25 +3493,29 @@ function setupWorkspacesUI() {
             if (e.target === plusModal) closeSkinPlusModal();
         });
     }
-    if (plusSaveBtn) {
-        plusSaveBtn.addEventListener('click', () => {
-            const targetSlot = getNextAvailableSkinSlot();
+    if (plusBlankBtn) {
+        plusBlankBtn.addEventListener('click', () => {
             closeSkinPlusModal();
-            saveCurrentLayoutToSlot(targetSlot);
+            createBlankSkinSlot();
         });
     }
-    if (plusPresetBtn) {
-        plusPresetBtn.addEventListener('click', () => {
+    if (plusSaveBtn) {
+        plusSaveBtn.addEventListener('click', () => {
             closeSkinPlusModal();
-            applyWorkspacePreset('default');
+            saveCurrentLayoutToSlot(null);
         });
     }
     if (plusImportBtn && backupFileInput) {
         plusImportBtn.addEventListener('click', () => {
-            activeBackupSlotKey = getNextAvailableSkinSlot();
+            activeBackupSlotKey = '__new_import__';
             closeSkinPlusModal();
             backupFileInput.value = '';
             backupFileInput.click();
+        });
+    }
+    if (plusStoreSoonBtn) {
+        plusStoreSoonBtn.addEventListener('click', () => {
+            if (window.showToast) window.showToast('Skin Store is coming soon in future updates');
         });
     }
 
@@ -3380,10 +3526,10 @@ function setupWorkspacesUI() {
 
 let activeBackupSlotKey = null;
 
-function openSkinBackupModal(slotKey) {
-    activeBackupSlotKey = slotKey;
-    const customSlots = loadCustomWorkspaces();
-    const slotData = customSlots[slotKey];
+function openSkinBackupModal(skinId) {
+    activeBackupSlotKey = skinId;
+    const skins = loadCustomWorkspaces();
+    const slotData = skins.find(s => s.id === skinId);
     if (!slotData) return;
 
     const modal = document.getElementById('skin-backup-modal');
@@ -3391,9 +3537,9 @@ function openSkinBackupModal(slotKey) {
     const subEl = document.getElementById('skin-modal-slot-sub');
     if (!modal) return;
 
+    const resolvedWidgets = getSkinWidgetsForCurrentScreen(slotData);
     if (titleEl) titleEl.textContent = slotData.name || 'Custom Skin';
-    const widgetCount = slotData.count || (slotData.widgets ? slotData.widgets.length : 0);
-    if (subEl) subEl.textContent = `${widgetCount} widgets • Saved ${slotData.date || 'Recently'}`;
+    if (subEl) subEl.textContent = `${resolvedWidgets.length} widgets • ${slotData.date || 'Custom'}`;
 
     modal.style.display = 'flex';
 }
@@ -3421,20 +3567,21 @@ function setupSkinBackupModal() {
     if (exportBtn) {
         exportBtn.onclick = () => {
             if (!activeBackupSlotKey) return;
-            const customSlots = loadCustomWorkspaces();
-            const slotData = customSlots[activeBackupSlotKey];
-            if (!slotData || !slotData.widgets) {
+            const skins = loadCustomWorkspaces();
+            const slotData = skins.find(s => s.id === activeBackupSlotKey);
+            const exportWidgets = slotData ? getSkinWidgetsForCurrentScreen(slotData) : null;
+            if (!slotData || !exportWidgets) {
                 if (window.showToast) window.showToast('No widgets in this skin to backup');
                 return;
             }
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.14",
-                progridVersion: "0.7.14",
+                prospaceVersion: "0.7.15",
+                progridVersion: "0.7.15",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
-                widgets: slotData.widgets
+                widgets: exportWidgets
             };
 
             const safeFilename = (slotData.name || activeBackupSlotKey)
@@ -3480,21 +3627,36 @@ function setupSkinBackupModal() {
                         importedName = parsed.skinName || null;
                     }
 
-                    if (importedWidgets && importedWidgets.length > 0) {
-                        const customSlots = loadCustomWorkspaces();
-                        const currentName = importedName || (customSlots[activeBackupSlotKey] ? customSlots[activeBackupSlotKey].name : 'Restored Skin');
+                    if (importedWidgets && Array.isArray(importedWidgets)) {
+                        const skins = loadCustomWorkspaces();
                         const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                        const existingIdx = skins.findIndex(s => s.id === activeBackupSlotKey);
 
-                        customSlots[activeBackupSlotKey] = {
-                            name: currentName,
-                            date: dateStr,
-                            count: importedWidgets.length,
-                            widgets: importedWidgets
-                        };
+                        if (existingIdx >= 0) {
+                            skins[existingIdx] = {
+                                ...skins[existingIdx],
+                                name: importedName || skins[existingIdx].name,
+                                isUserSaved: true,
+                                date: dateStr,
+                                count: importedWidgets.length,
+                                widgets: importedWidgets
+                            };
+                        } else {
+                            skins.push({
+                                id: `skin-import-${Date.now()}`,
+                                name: importedName || file.name.replace(/\.json$/i, '').slice(0, 22) || `Imported ${skins.length + 1}`,
+                                presetKey: null,
+                                accent: '#06b6d4',
+                                isUserSaved: true,
+                                date: dateStr,
+                                count: importedWidgets.length,
+                                widgets: importedWidgets
+                            });
+                        }
 
-                        saveCustomWorkspaces(customSlots);
+                        saveCustomWorkspaces(skins);
                         renderCustomWorkspacesUI();
-                        if (window.showToast) window.showToast(`Skin restored successfully (${importedWidgets.length} widgets)`);
+                        if (window.showToast) window.showToast(`Skin imported (${importedWidgets.length} widgets)`);
                         if (navigator.vibrate) navigator.vibrate(40);
                         closeSkinBackupModal();
                     } else {
@@ -3825,9 +3987,14 @@ window.openFolderPopup = function(folderId) {
             let shape = ch.shape || '20px';
 
             if (!iconHtml) {
-                const favUrl = `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(ch.url || '')}&size=128`;
-                const fallbackSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
-                iconHtml = `<img src="${favUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" onerror="this.outerHTML='${fallbackSvg.replace(/"/g, '&quot;')}'" draggable="false" />`;
+                const vecSvg = detectServiceIcon(ch.url, ch.title);
+                if (vecSvg) {
+                    iconHtml = vecSvg;
+                } else {
+                    const favUrl = `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(ch.url || '')}&size=128`;
+                    const fallbackSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
+                    iconHtml = `<img src="${favUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" onerror="this.outerHTML='${fallbackSvg.replace(/"/g, '&quot;')}'" draggable="false" />`;
+                }
             }
             
             item.innerHTML = `
@@ -4841,7 +5008,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.14') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.15') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4936,10 +5103,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.14';
+            if (verBadge) verBadge.textContent = 'v0.7.15';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.14')) {
-                subTitle.textContent = 'Running official v0.7.14 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.15')) {
+                subTitle.textContent = 'Running official v0.7.15 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4962,7 +5129,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.14';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.15';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4979,7 +5146,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.14 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.15 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4987,7 +5154,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.14';
+                const currentVersion = '0.7.15';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5031,7 +5198,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.14.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.15.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5057,7 +5224,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.14 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.15 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
