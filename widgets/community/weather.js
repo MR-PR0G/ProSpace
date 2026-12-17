@@ -66,6 +66,21 @@ const WEATHER_STYLES_CSS = `
     .wtr-box.wtr-size-1x1 { padding: 7px 8px; gap: 2px; }
     .wtr-box.wtr-size-row { padding: 7px 11px; gap: 4px; }
     .wtr-box.wtr-size-col { padding: 9px 8px; gap: 6px; }
+    .wtr-box.wtr-size-2x2 { padding: 7px 9px; gap: 3px; }
+    .wtr-box.wtr-size-2x2 .wtr-top-bar { min-height: 18px; }
+    .wtr-box.wtr-size-2x2 .wtr-icon-btn { width: 20px; height: 20px; }
+    .wtr-box.wtr-size-2x2 .wtr-temp-hero { font-size: clamp(20px, 14cqi, 26px); }
+    .wtr-box.wtr-size-2x2 .wtr-desc-text { font-size: 10px; }
+    .wtr-box.wtr-size-2x2 .wtr-hl-text { font-size: 9px; }
+    .wtr-box.wtr-size-2x2 .wtr-hero-icon-wrap { width: 34px; height: 34px; border-radius: 10px; }
+    .wtr-box.wtr-size-2x2 .wtr-hero-icon-wrap svg { width: 22px; height: 22px; }
+    .wtr-box.wtr-size-2x2 .wtr-metric-pill { padding: 3px 4px; font-size: 9px; border-radius: 7px; }
+    .wtr-box.wtr-size-2x2 .wtr-forecast-strip { gap: 3px; }
+    .wtr-box.wtr-size-2x2 .wtr-forecast-day { padding: 2.5px 2px; gap: 1px; border-radius: 7px; }
+    .wtr-box.wtr-size-2x2 .wtr-forecast-day svg { width: 13px !important; height: 13px !important; }
+    .wtr-box.wtr-size-2x2 .wtr-day-label { font-size: 8px; }
+    .wtr-box.wtr-size-2x2 .wtr-day-temp { font-size: 9.5px; }
+    .wtr-box.wtr-size-2x2 .wtr-day-low { font-size: 7.5px; }
 
     .wtr-top-bar {
         display: flex; align-items: center; justify-content: space-between;
@@ -570,7 +585,7 @@ export default class WeatherWidget extends BaseWidget {
             maxH: 4,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '2.1.0',
+            version: '2.1.1',
             downloads: '42',
             description: 'Minimal Open-Meteo & Air Quality dashboard adaptive across every 1x1 to 4x4 grid size with full telemetry popup.',
             defaultConfig: {
@@ -1025,8 +1040,9 @@ export default class WeatherWidget extends BaseWidget {
         }
 
         // 5. Standard 2x2 / 2x3 / 2x4 Card
+        const sizeCls = (w === 2 && h === 2) ? 'wtr-size-2x2' : '';
         return `
-            <div class="wtr-box ${toneClass}" id="wtr-box-${id}">
+            <div class="wtr-box ${toneClass} ${sizeCls}" id="wtr-box-${id}">
                 <div class="wtr-top-bar">
                     <div class="wtr-loc-group">
                         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
@@ -1381,47 +1397,43 @@ export default class WeatherWidget extends BaseWidget {
         const modal = document.createElement('div');
         modal.id = 'wtr-detail-modal';
 
-        const renderAndBind = () => {
-            modal.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
+        const closeModal = () => {
+            modal.style.opacity = '0';
+            modal.style.transition = 'opacity 0.15s ease';
+            setTimeout(() => modal.remove(), 150);
+            document.removeEventListener('keydown', handleKey);
+        };
+        const handleKey = (e) => {
+            if (e.key === 'Escape') closeModal();
+            if (e.key === 'ArrowLeft' && selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
+            if (e.key === 'ArrowRight' && selectedDayIdx < 6) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
+        };
+        document.addEventListener('keydown', handleKey);
 
-            const closeModal = () => {
-                modal.style.opacity = '0';
-                modal.style.transition = 'opacity 0.15s ease';
-                setTimeout(() => modal.remove(), 150);
-                document.removeEventListener('keydown', handleKey);
-            };
-            const handleKey = (e) => {
-                if (e.key === 'Escape') closeModal();
-                if (e.key === 'ArrowLeft' && selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
-                if (e.key === 'ArrowRight' && selectedDayIdx < 6) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
-            };
-
-            modal.querySelector('.wtr-modal-close')?.addEventListener('click', closeModal);
-            modal.querySelector('.wtr-modal-done')?.addEventListener('click', closeModal);
-            modal.querySelector('.wtr-modal-overlay')?.addEventListener('click', (e) => {
-                if (e.target === e.currentTarget) closeModal();
-            });
-            modal.querySelector('#wtr-day-prev')?.addEventListener('click', () => {
+        const bindSheetEvents = (root) => {
+            root.querySelector('.wtr-modal-close')?.addEventListener('click', closeModal);
+            root.querySelector('.wtr-modal-done')?.addEventListener('click', closeModal);
+            root.querySelector('#wtr-day-prev')?.addEventListener('click', () => {
                 if (selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
             });
-            modal.querySelector('#wtr-day-next')?.addEventListener('click', () => {
+            root.querySelector('#wtr-day-next')?.addEventListener('click', () => {
                 const maxD = Math.min(6, (this.cachedData?.daily?.time?.length || 7) - 1);
                 if (selectedDayIdx < maxD) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
             });
-            modal.querySelectorAll('.wtr-modal-daily-row[data-day-idx]').forEach(row => {
+            root.querySelectorAll('.wtr-modal-daily-row[data-day-idx]').forEach(row => {
                 row.addEventListener('click', () => {
                     selectedDayIdx = parseInt(row.getAttribute('data-day-idx'), 10) || 0;
                     selectedHourIdx = null;
                     renderAndBind();
                 });
             });
-            modal.querySelectorAll('.wtr-modal-hour-pill[data-hour-idx]').forEach(btn => {
+            root.querySelectorAll('.wtr-modal-hour-pill[data-hour-idx]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     selectedHourIdx = parseInt(btn.getAttribute('data-hour-idx'), 10);
                     renderAndBind();
                 });
             });
-            modal.querySelector('#wtr-modal-sync-btn')?.addEventListener('click', async (e) => {
+            root.querySelector('#wtr-modal-sync-btn')?.addEventListener('click', async (e) => {
                 const btn = e.currentTarget;
                 btn.textContent = 'Syncing...';
                 btn.disabled = true;
@@ -1429,8 +1441,33 @@ export default class WeatherWidget extends BaseWidget {
                 if (window.renderGrid) window.renderGrid();
                 renderAndBind();
             });
-            document.removeEventListener('keydown', handleKey);
-            document.addEventListener('keydown', handleKey);
+        };
+
+        const renderAndBind = () => {
+            const existingOverlay = modal.querySelector('.wtr-modal-overlay');
+            const existingSheet = modal.querySelector('.wtr-modal-sheet');
+            if (!existingOverlay || !existingSheet) {
+                modal.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
+                modal.querySelector('.wtr-modal-overlay')?.addEventListener('click', (e) => {
+                    if (e.target === e.currentTarget) closeModal();
+                });
+                bindSheetEvents(modal);
+            } else {
+                const prevSheetScroll = existingSheet.scrollTop;
+                const prevTrack = existingSheet.querySelector('.wtr-modal-track');
+                const prevTrackScroll = prevTrack ? prevTrack.scrollLeft : 0;
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
+                const nextSheet = tmp.querySelector('.wtr-modal-sheet');
+                if (nextSheet) {
+                    existingSheet.innerHTML = nextSheet.innerHTML;
+                    existingSheet.scrollTop = prevSheetScroll;
+                    const newTrack = existingSheet.querySelector('.wtr-modal-track');
+                    if (newTrack) newTrack.scrollLeft = prevTrackScroll;
+                    bindSheetEvents(existingSheet);
+                }
+            }
         };
 
         renderAndBind();
