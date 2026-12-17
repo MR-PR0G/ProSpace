@@ -324,20 +324,21 @@ const CALENDAR_STYLES_CSS = `
     /* Pro Calendar Modal App */
     .cal-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
-        background: rgba(5, 10, 20, 0.68);
-        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        background: rgba(5, 10, 20, 0.78);
         display: flex; align-items: center; justify-content: center;
-        padding: 14px; animation: calModalFade 0.18s ease-out;
+        padding: 14px; animation: calModalFade 0.1s ease-out;
+        will-change: opacity;
     }
     @keyframes calModalFade { from { opacity: 0; } to { opacity: 1; } }
     .cal-modal-card {
         width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto;
         scrollbar-width: none;
-        background: rgba(17, 22, 36, 0.97);
+        background: rgba(17, 22, 36, 0.98);
         border: 1px solid rgba(255, 255, 255, 0.13);
         border-radius: 24px; padding: 18px;
-        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
         color: #f8fafc; display: flex; flex-direction: column; gap: 12px;
+        contain: layout style;
     }
     .cal-modal-card::-webkit-scrollbar { display: none; }
     body.light-mode .cal-modal-card {
@@ -616,7 +617,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.5',
+            version: '2.2.6',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -973,7 +974,7 @@ export default class CalendarWidget extends BaseWidget {
             <div class="cal-w-box ${h >= 3 ? 'cal-tall' : ''}" id="cal-box-${id}">
                 <div class="cal-exp-head">
                     <span class="cal-exp-title" dir="${info.isJalali ? 'rtl' : 'ltr'}">${info.monthLong}</span>
-                    <span class="cal-event-pill" style="margin:0;">${upcoming.length > 0 ? (info.isJalali ? `${upcoming.length} رویداد` : `${upcoming.length} upcoming`) : info.secondaryShort}</span>
+                    <span class="cal-subdate">${info.secondaryShort}</span>
                 </div>
                 <div class="cal-mini-grid" style="--cal-weeks:${weekCount};" ${info.isJalali ? 'dir="rtl"' : ''}>${cellsHtml}</div>
                 ${showFooterList ? `
@@ -1083,6 +1084,29 @@ export default class CalendarWidget extends BaseWidget {
 
         const modal = document.createElement('div');
         modal.className = 'cal-modal-overlay';
+
+        const addHandler = () => {
+            const titleInput = modal.querySelector('#cal-ev-title');
+            const title = titleInput?.value.trim();
+            const time = modal.querySelector('#cal-ev-time')?.value || '';
+            const remindBefore = parseInt(modal.querySelector('#cal-ev-remind')?.value || '0', 10);
+            const repeat = modal.querySelector('#cal-ev-repeat')?.value || 'none';
+            if (!title) return;
+            events.push({
+                id: Date.now(),
+                title,
+                date: selectedIso,
+                time,
+                remindBefore,
+                category: selectedCategory,
+                repeat
+            });
+            this.config.events = [...events];
+            this.updateConfig({ events: this.config.events }, true);
+            this.checkDueReminders();
+            activeTab = 'day';
+            renderModalContent();
+        };
 
         const renderModalContent = () => {
             const isJalali = this.config.calendarType === 'jalali';
@@ -1250,18 +1274,31 @@ export default class CalendarWidget extends BaseWidget {
                 </div>
             `;
 
-            modal.querySelector('.cal-modal-close')?.addEventListener('click', () => modal.remove());
+        };
 
-            modal.querySelector('#cal-jump-today')?.addEventListener('click', () => {
+        modal.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && e.target?.id === 'cal-ev-title') {
+                e.preventDefault();
+                addHandler();
+            }
+        });
+
+        modal.addEventListener('click', async e => {
+            if (e.target === modal || e.target.closest('.cal-modal-close')) {
+                modal.remove();
+                return;
+            }
+            const t = e.target;
+            if (t.closest('#cal-jump-today')) {
                 info = this.getTodayInfo();
                 viewYear = info.year;
                 viewMonth = info.month;
                 selectedIso = info.todayIso;
                 showMonthPicker = false;
                 renderModalContent();
-            });
-
-            modal.querySelector('#cal-toggle-type')?.addEventListener('click', () => {
+                return;
+            }
+            if (t.closest('#cal-toggle-type')) {
                 const nextType = this.config.calendarType === 'jalali' ? 'gregorian' : 'jalali';
                 this.config.calendarType = nextType;
                 this.updateConfig({ calendarType: nextType }, true);
@@ -1277,9 +1314,10 @@ export default class CalendarWidget extends BaseWidget {
                 }
                 showMonthPicker = false;
                 renderModalContent();
-            });
-
-            modal.querySelector('#cal-enable-notif')?.addEventListener('click', async () => {
+                return;
+            }
+            if (t.closest('#cal-enable-notif')) {
+                const isJalali = this.config.calendarType === 'jalali';
                 this.config.remindersEnabled = true;
                 this.updateConfig({ remindersEnabled: true }, true);
                 if (typeof Notification !== 'undefined') {
@@ -1297,100 +1335,68 @@ export default class CalendarWidget extends BaseWidget {
                     }
                 }
                 renderModalContent();
-            });
-
-            modal.querySelector('#cal-toggle-month-picker')?.addEventListener('click', () => {
+                return;
+            }
+            if (t.closest('#cal-toggle-month-picker')) {
                 showMonthPicker = !showMonthPicker;
                 renderModalContent();
-            });
-
-            modal.querySelectorAll('.cal-mp-item').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    viewMonth = parseInt(btn.getAttribute('data-month'), 10);
-                    showMonthPicker = false;
-                    renderModalContent();
-                });
-            });
-
-            modal.querySelector('#cal-prev-year')?.addEventListener('click', () => { viewYear -= 1; renderModalContent(); });
-            modal.querySelector('#cal-next-year')?.addEventListener('click', () => { viewYear += 1; renderModalContent(); });
-            modal.querySelector('#cal-prev-month')?.addEventListener('click', () => {
+                return;
+            }
+            const mpBtn = t.closest('.cal-mp-item');
+            if (mpBtn) {
+                viewMonth = parseInt(mpBtn.getAttribute('data-month'), 10);
+                showMonthPicker = false;
+                renderModalContent();
+                return;
+            }
+            if (t.closest('#cal-prev-year')) { viewYear -= 1; renderModalContent(); return; }
+            if (t.closest('#cal-next-year')) { viewYear += 1; renderModalContent(); return; }
+            if (t.closest('#cal-prev-month')) {
                 viewMonth -= 1;
                 if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; }
                 renderModalContent();
-            });
-            modal.querySelector('#cal-next-month')?.addEventListener('click', () => {
+                return;
+            }
+            if (t.closest('#cal-next-month')) {
                 viewMonth += 1;
                 if (viewMonth > 12) { viewMonth = 1; viewYear += 1; }
                 renderModalContent();
-            });
-
-            modal.querySelectorAll('.cal-full-cell').forEach(cellBtn => {
-                cellBtn.addEventListener('click', () => {
-                    selectedIso = cellBtn.getAttribute('data-iso');
-                    activeTab = 'day';
-                    renderModalContent();
-                });
-            });
-
-            modal.querySelectorAll('.cal-cat-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    selectedCategory = btn.getAttribute('data-cat') || 'general';
-                    modal.querySelectorAll('.cal-cat-btn').forEach(b => b.classList.toggle('active', b === btn));
-                });
-            });
-
-            modal.querySelectorAll('.cal-tab-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    activeTab = btn.getAttribute('data-tab') || 'day';
-                    renderModalContent();
-                });
-            });
-
-            const addHandler = () => {
-                const titleInput = modal.querySelector('#cal-ev-title');
-                const title = titleInput?.value.trim();
-                const time = modal.querySelector('#cal-ev-time')?.value || '';
-                const remindBefore = parseInt(modal.querySelector('#cal-ev-remind')?.value || '0', 10);
-                const repeat = modal.querySelector('#cal-ev-repeat')?.value || 'none';
-                if (!title) return;
-                events.push({
-                    id: Date.now(),
-                    title,
-                    date: selectedIso,
-                    time,
-                    remindBefore,
-                    category: selectedCategory,
-                    repeat
-                });
-                this.config.events = [...events];
-                this.updateConfig({ events: this.config.events }, true);
-                this.checkDueReminders();
+                return;
+            }
+            const cellBtn = t.closest('.cal-full-cell');
+            if (cellBtn) {
+                selectedIso = cellBtn.getAttribute('data-iso');
                 activeTab = 'day';
                 renderModalContent();
-            };
+                return;
+            }
+            const catBtn = t.closest('.cal-cat-btn');
+            if (catBtn) {
+                selectedCategory = catBtn.getAttribute('data-cat') || 'general';
+                modal.querySelectorAll('.cal-cat-btn').forEach(b => b.classList.toggle('active', b === catBtn));
+                return;
+            }
+            const tabBtn = t.closest('.cal-tab-btn');
+            if (tabBtn) {
+                activeTab = tabBtn.getAttribute('data-tab') || 'day';
+                renderModalContent();
+                return;
+            }
+            if (t.closest('#cal-ev-add')) {
+                addHandler();
+                return;
+            }
+            const delBtn = t.closest('.cal-ev-del');
+            if (delBtn) {
+                const targetId = parseInt(delBtn.getAttribute('data-id'), 10);
+                const idx = events.findIndex(ev => ev.id === targetId);
+                if (idx !== -1) events.splice(idx, 1);
+                this.config.events = [...events];
+                this.updateConfig({ events: this.config.events }, true);
+                renderModalContent();
+            }
+        });
 
-            modal.querySelector('#cal-ev-add')?.addEventListener('click', addHandler);
-            modal.querySelector('#cal-ev-title')?.addEventListener('keydown', e => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addHandler();
-                }
-            });
-
-            modal.querySelectorAll('.cal-ev-del').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const targetId = parseInt(btn.getAttribute('data-id'), 10);
-                    const idx = events.findIndex(e => e.id === targetId);
-                    if (idx !== -1) events.splice(idx, 1);
-                    this.config.events = [...events];
-                    this.updateConfig({ events: this.config.events }, true);
-                    renderModalContent();
-                });
-            });
-        };
-
-        modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
         renderModalContent();
         document.body.appendChild(modal);
     }
