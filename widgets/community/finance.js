@@ -560,22 +560,17 @@ const FINANCE_STYLES_CSS = `
     .fin-controls-right {
         display: flex; align-items: center; gap: 4px; flex-shrink: 0;
     }
-    /* Connection Indicator Dot: Green=Live, Orange=Syncing/Weak, Red=Offline */
+    /* Connection Indicator Dot: Solid Green=Live, Steady Amber=Syncing (15s tick), Solid Red=Offline */
     .fin-diag-dot {
         width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-        background: #10b981; box-shadow: 0 0 7px rgba(16, 185, 129, 0.85);
-        transition: background 0.2s, box-shadow 0.2s;
+        background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+        transition: background 0.25s ease, box-shadow 0.25s ease;
     }
     .fin-diag-dot.syncing {
         background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, 0.9);
-        animation: finPulseOrange 1s infinite alternate;
     }
     .fin-diag-dot.offline {
-        background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.85);
-    }
-    @keyframes finPulseOrange {
-        0% { opacity: 0.45; transform: scale(0.85); }
-        100% { opacity: 1; transform: scale(1.18); }
+        background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
     }
     .fin-icon-btn {
         width: 22px; height: 22px; border-radius: 50%;
@@ -813,7 +808,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.5.0',
+            version: '3.5.1',
             downloads: '11.2k',
             description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
             defaultConfig: {
@@ -1628,12 +1623,15 @@ export default class FinanceWidget extends BaseWidget {
             } catch (_) {}
         })();
 
-        await Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask]);
+        await Promise.race([
+            Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask]),
+            new Promise(r => setTimeout(r, 3400))
+        ]);
 
-        // Keep at least a brief ~900ms visual sync indicator on 15s tick, then settle cleanly to Green (or Red if offline)
+        // Brief ~950ms steady amber indicator on 15s sync tick, then settle cleanly to solid Green (or Red if offline)
         const elapsedMs = performance.now() - startTime;
-        if (elapsedMs < 900 && typeof window !== 'undefined') {
-            await new Promise(r => setTimeout(r, 900 - elapsedMs));
+        if (elapsedMs < 950 && typeof window !== 'undefined') {
+            await new Promise(r => setTimeout(r, 950 - elapsedMs));
         }
 
         this.assets.forEach(a => {
