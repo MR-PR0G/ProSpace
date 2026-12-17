@@ -16,13 +16,13 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.16" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.16">
+    <link rel="preload" href="css/style.css?v=0.7.17" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.17">
     <link rel="modulepreload" href="js/grid.js">
     <link rel="modulepreload" href="js/storage.js">
     <link rel="modulepreload" href="js/hub.js">
     <link rel="modulepreload" href="js/wallpapers.js">
-    <link rel="stylesheet" href="css/style.css?v=0.7.16">
+    <link rel="stylesheet" href="css/style.css?v=0.7.17">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -39,71 +39,6 @@
             inset: 0;
             background: radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%);
             z-index: 0;
-        }
-        #prospace-boot-splash {
-            position: fixed;
-            inset: 0;
-            z-index: 12000;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 14px;
-            background: var(--pre-boot-bg, radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%));
-            transition: opacity 0.22s ease, transform 0.22s ease;
-            pointer-events: none;
-        }
-        #prospace-boot-splash.is-hidden {
-            opacity: 0;
-            transform: scale(1.03);
-        }
-        .boot-logo-shell {
-            width: 68px;
-            height: 68px;
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-        }
-        .boot-brand-name {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            font-size: 15px;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-            color: rgba(255, 255, 255, 0.92);
-        }
-        .boot-loader-track {
-            width: 72px;
-            height: 3px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.14);
-            overflow: hidden;
-        }
-        .boot-loader-fill {
-            width: 45%;
-            height: 100%;
-            border-radius: 999px;
-            background: linear-gradient(90deg, #3b82f6, #60a5fa);
-            animation: bootSlide 0.9s ease-in-out infinite alternate;
-        }
-        @keyframes bootSlide {
-            from { transform: translateX(-20%); }
-            to { transform: translateX(135%); }
-        }
-        html[data-pre-theme="light"] #prospace-boot-splash .boot-logo-shell {
-            background: rgba(255, 255, 255, 0.72);
-            border-color: rgba(0, 0, 0, 0.08);
-        }
-        html[data-pre-theme="light"] #prospace-boot-splash .boot-brand-name {
-            color: #1e293b;
-        }
-        html[data-pre-theme="light"] #prospace-boot-splash .boot-loader-track {
-            background: rgba(0, 0, 0, 0.12);
         }
     </style>
     <script>
@@ -148,7 +83,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.16').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.17').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -169,29 +104,6 @@
     </script>
     <div id="dynamic-bg-layer" class="bg-layer" style="background: var(--pre-boot-bg, radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%));"></div>
     <div id="blur-overlay"></div>
-
-    <!-- Instant 0ms PWA Splash Overlay (auto-dismissed right when widgets paint) -->
-    <div id="prospace-boot-splash" aria-hidden="true">
-        <div class="boot-logo-shell">
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7.5" height="7.5" rx="2.2" fill="rgba(96,165,250,0.22)"></rect>
-                <rect x="13.5" y="3" width="7.5" height="7.5" rx="2.2"></rect>
-                <rect x="3" y="13.5" width="7.5" height="7.5" rx="2.2"></rect>
-                <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2.2" fill="rgba(96,165,250,0.22)"></rect>
-            </svg>
-        </div>
-        <span class="boot-brand-name">ProSpace</span>
-        <div class="boot-loader-track"><div class="boot-loader-fill"></div></div>
-    </div>
-    <script>
-        setTimeout(function() {
-            var sp = document.getElementById('prospace-boot-splash');
-            if (sp && !sp.classList.contains('is-hidden')) {
-                sp.classList.add('is-hidden');
-                setTimeout(function() { if (sp && sp.parentNode) sp.remove(); }, 240);
-            }
-        }, 2800);
-    </script>
     
     <div id="app-container">
         <div id="grid-scale-wrapper">
@@ -939,6 +851,39 @@
                     </div>
                 </div>
 
+                <!-- World Market Sessions Options -->
+                <div class="cfg-section-card id-sessions-only" style="display: none;">
+                    <span class="cfg-section-heading">Market Sessions Settings</span>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Tracked Markets</label>
+                        <div id="edit-sessions-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+                            <label class="cfg-toggle-row" style="padding:7px 10px;border-radius:10px;border:1px solid var(--panel-border);background:rgba(255,255,255,0.04);cursor:pointer;">
+                                <span style="font-size:12px;font-weight:600;">🇦🇺 Sydney</span>
+                                <input type="checkbox" data-session-id="sydney" checked>
+                            </label>
+                            <label class="cfg-toggle-row" style="padding:7px 10px;border-radius:10px;border:1px solid var(--panel-border);background:rgba(255,255,255,0.04);cursor:pointer;">
+                                <span style="font-size:12px;font-weight:600;">🇯🇵 Tokyo</span>
+                                <input type="checkbox" data-session-id="tokyo" checked>
+                            </label>
+                            <label class="cfg-toggle-row" style="padding:7px 10px;border-radius:10px;border:1px solid var(--panel-border);background:rgba(255,255,255,0.04);cursor:pointer;">
+                                <span style="font-size:12px;font-weight:600;">🇬🇧 London</span>
+                                <input type="checkbox" data-session-id="london" checked>
+                            </label>
+                            <label class="cfg-toggle-row" style="padding:7px 10px;border-radius:10px;border:1px solid var(--panel-border);background:rgba(255,255,255,0.04);cursor:pointer;">
+                                <span style="font-size:12px;font-weight:600;">🇺🇸 New York</span>
+                                <input type="checkbox" data-session-id="newyork" checked>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-field cfg-toggle-row">
+                        <label class="cfg-field-label">Highlight Session Overlap</label>
+                        <label class="glass-toggle-switch">
+                            <input type="checkbox" id="edit-sessions-overlap" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Card & Icon Color Appearance -->
                 <div class="cfg-section-card">
                     <span class="cfg-section-heading">Card Appearance</span>
@@ -1056,7 +1001,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.16</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.17</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -1090,7 +1035,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.16 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.17 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1355,7 +1300,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.16</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.17</span>
         </div>
     </div>
 
@@ -1364,7 +1309,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.16 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.17 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1388,6 +1333,6 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.16"></script>
+    <script type="module" src="js/app.js?v=0.7.17"></script>
 </body>
 </html>

@@ -80,7 +80,7 @@ function buildPresetSkinWidgets(presetKey = 'essential', cols = 4) {
                 { id: 'w-mk-fin-ir', type: 'finance', x: 0, y: 1, w: Math.min(4, cols), h: 2, assets: ['USDIRR', 'GOLD_18K'], primaryAsset: 'USDIRR', secondaryAsset: 'GOLD_18K', baseCurrency: 'IRT', showChart: true, isGlass: true, bg: '#ffffff' },
                 { id: 'w-mk-fin-btc', type: 'finance', x: 0, y: 3, w: 2, h: 2, assets: ['BTC'], primaryAsset: 'BTC', secondaryAsset: 'BTC', baseCurrency: 'USD', showChart: true, isGlass: true, bg: '#ffffff' },
                 { id: 'w-mk-sess', type: 'sessions', x: 2, y: 3, w: 2, h: 2, showOverlap: true, isGlass: true, bg: '#ffffff' },
-                { id: 'w-mk-news', type: 'news', x: 0, y: 5, w: Math.min(3, cols - 1), h: 1, region: 'World', query: 'دلار طلا بیتکوین ارز', lang: 'fa', isGlass: true, bg: '#ffffff' },
+                { id: 'w-mk-news', type: 'news', x: 0, y: 5, w: Math.min(3, cols - 1), h: 1, region: 'World', query: 'Forex OR Bitcoin OR Gold OR Crypto', lang: 'en', isGlass: true, bg: '#ffffff' },
                 { id: 'w-mk-folder', type: 'folder', x: Math.min(3, cols - 1), y: 5, w: 1, h: 1, title: 'Trading', isGlass: true, bg: '#ffffff', children: tradingFolderChildren }
             ];
         }
@@ -91,7 +91,7 @@ function buildPresetSkinWidgets(presetKey = 'essential', cols = 4) {
             { id: 'w-mk-fin-ir', type: 'finance', x: startX, y: 1, w: halfW, h: 2, assets: ['USDIRR', 'GOLD_18K'], primaryAsset: 'USDIRR', secondaryAsset: 'GOLD_18K', baseCurrency: 'IRT', showChart: true, isGlass: true, bg: '#ffffff' },
             { id: 'w-mk-fin-btc', type: 'finance', x: startX + halfW, y: 1, w: clusterW - halfW, h: 2, assets: ['BTC'], primaryAsset: 'BTC', secondaryAsset: 'BTC', baseCurrency: 'USD', showChart: true, isGlass: true, bg: '#ffffff' },
             { id: 'w-mk-sess', type: 'sessions', x: startX, y: 3, w: 2, h: 2, showOverlap: true, isGlass: true, bg: '#ffffff' },
-            { id: 'w-mk-news', type: 'news', x: startX + 2, y: 3, w: clusterW - 3, h: 2, region: 'World', query: 'دلار طلا بیتکوین ارز', lang: 'fa', isGlass: true, bg: '#ffffff' },
+            { id: 'w-mk-news', type: 'news', x: startX + 2, y: 3, w: clusterW - 3, h: 2, region: 'World', query: 'Forex OR Bitcoin OR Gold OR Crypto', lang: 'en', isGlass: true, bg: '#ffffff' },
             { id: 'w-mk-folder', type: 'folder', x: startX + clusterW - 1, y: 3, w: 1, h: 2, title: 'Trading', isGlass: true, bg: '#ffffff', children: tradingFolderChildren }
         ];
     }
@@ -255,15 +255,6 @@ async function init() {
     grid.resolveAllFinalOverlaps(state.widgets);
     renderGrid();
 
-    // Dismiss 0ms boot splash cleanly right after first widget paint
-    const bootSplash = document.getElementById('prospace-boot-splash');
-    if (bootSplash) {
-        requestAnimationFrame(() => {
-            bootSplash.classList.add('is-hidden');
-            setTimeout(() => { if (bootSplash.parentNode) bootSplash.remove(); }, 240);
-        });
-    }
-
     setupGlobalEvents();
     setupGlobalLongPressSensor();
 
@@ -285,7 +276,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.16';
+        const runningVer = '0.7.17';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -337,7 +328,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.16') {
+            if (targetClean === '0.7.17') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -709,13 +700,60 @@ function attachInteractionEngine(el, w, instance) {
         }
     });
 
+    const prepareInteractionContext = (pointerId) => {
+        grid.updateMetrics();
+        cachedScale = getWrapperScale() || 1;
+        cachedContainerBounds = container.getBoundingClientRect();
+        cachedDeleteZoneRect = deleteZone ? deleteZone.getBoundingClientRect() : null;
+        initialWidgetsState = state.widgets.map(item => ({
+            id: item.id, type: item.type, isHidden: !!item.isHidden,
+            x: item.x, y: item.y, w: item.w, h: item.h
+        }));
+        lastComputedDragLayout = null;
+        lastTargetCol = -1;
+        lastTargetRow = -1;
+        lastGridW = -1;
+        lastGridH = -1;
+
+        startLeft = parseFloat(el.style.left) || 0;
+        startTop = parseFloat(el.style.top) || 0;
+
+        cachedSiblingDOMs.clear();
+        cachedMergeTargets = [];
+        document.querySelectorAll('.widget-wrapper').forEach(otherEl => {
+            if (otherEl !== el) {
+                cachedSiblingDOMs.set(otherEl.id, otherEl);
+                if (w.type === 'shortcut') {
+                    const targetWidget = state.widgets.find(item => item.id === otherEl.id);
+                    if (targetWidget && (targetWidget.type === 'shortcut' || targetWidget.type === 'folder')) {
+                        cachedMergeTargets.push({ id: targetWidget.id, el: otherEl, rect: otherEl.getBoundingClientRect() });
+                    }
+                }
+            }
+        });
+
+        if (isPointerDownOnHandle) {
+            startW = el.offsetWidth;
+            startH = el.offsetHeight;
+        } else {
+            const rect = el.getBoundingClientRect();
+            dragOffsetX = (initialPointerX - rect.left) / cachedScale;
+            dragOffsetY = (initialPointerY - rect.top) / cachedScale;
+        }
+
+        if (el.setPointerCapture && pointerId !== undefined) {
+            try { el.setPointerCapture(pointerId); } catch (_) {}
+        }
+    };
+
     const onGlobalPointerMove = (e) => {
         if (!state.editMode) return;
 
         const moveDist = Math.hypot(e.clientX - initialPointerX, e.clientY - initialPointerY);
         if (!isDragging && !isResizing) {
-            if (moveDist > 5) {
+            if (moveDist > 12) {
                 hasMovedPastThreshold = true;
+                prepareInteractionContext(e.pointerId);
                 document.body.classList.add('is-interacting');
                 if (isPointerDownOnHandle) {
                     isResizing = true;
@@ -925,13 +963,22 @@ function attachInteractionEngine(el, w, instance) {
         window.removeEventListener('pointercancel', onGlobalPointerUp);
         window.removeEventListener('blur', onGlobalPointerUp);
 
+        if (e && e.pointerId !== undefined && el.releasePointerCapture) {
+            try {
+                if (!el.hasPointerCapture || el.hasPointerCapture(e.pointerId)) {
+                    el.releasePointerCapture(e.pointerId);
+                }
+            } catch (_) {}
+        }
+
         document.body.classList.remove('is-interacting');
         if (widgetLongPressTimer) clearTimeout(widgetLongPressTimer);
+        const tappedResizeHandle = isPointerDownOnHandle;
         isPointerDownOnHandle = false;
         if (!state.editMode) return;
 
         const duration = Date.now() - pointerDownTime;
-        const wasTap = e.type !== 'pointercancel' && !hasMovedPastThreshold && !isDragging && !isResizing && duration < 280;
+        const wasTap = e.type !== 'pointercancel' && !hasMovedPastThreshold && !isDragging && !isResizing && !tappedResizeHandle && duration < 450;
 
         el.classList.remove('dragging', 'resizing', 'burn-effect', 'max-limit-reached');
         if (ghost) ghost.classList.remove('active', 'max-limit-reached');
@@ -946,7 +993,7 @@ function attachInteractionEngine(el, w, instance) {
         cachedMergeTargets = [];
 
         if (wasTap) {
-            if (Date.now() - (window.__lastDragEndTime || 0) > 350) {
+            if (Date.now() - (window.__lastDragEndTime || 0) > 120) {
                 openModal(w);
             }
             return;
@@ -1091,6 +1138,7 @@ function attachInteractionEngine(el, w, instance) {
     };
 
     el.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
         initialPointerX = e.clientX;
         initialPointerY = e.clientY;
         hasMovedPastThreshold = false;
@@ -1103,56 +1151,12 @@ function attachInteractionEngine(el, w, instance) {
             return;
         }
 
-        grid.updateMetrics();
-        cachedScale = getWrapperScale() || 1;
-        cachedContainerBounds = container.getBoundingClientRect();
-        cachedDeleteZoneRect = deleteZone ? deleteZone.getBoundingClientRect() : null;
-        initialWidgetsState = state.widgets.map(item => ({
-            id: item.id, type: item.type, isHidden: !!item.isHidden,
-            x: item.x, y: item.y, w: item.w, h: item.h
-        }));
-        lastComputedDragLayout = null;
-        lastTargetCol = -1;
-        lastTargetRow = -1;
-        lastGridW = -1;
-        lastGridH = -1;
-
-        startLeft = parseFloat(el.style.left) || 0;
-        startTop = parseFloat(el.style.top) || 0;
-
-        // Cache sibling DOM elements & merge targets once to prevent layout thrashing during drag
-        cachedSiblingDOMs.clear();
-        cachedMergeTargets = [];
-        document.querySelectorAll('.widget-wrapper').forEach(otherEl => {
-            if (otherEl !== el) {
-                cachedSiblingDOMs.set(otherEl.id, otherEl);
-                if (w.type === 'shortcut') {
-                    const targetWidget = state.widgets.find(item => item.id === otherEl.id);
-                    if (targetWidget && (targetWidget.type === 'shortcut' || targetWidget.type === 'folder')) {
-                        cachedMergeTargets.push({ id: targetWidget.id, el: otherEl, rect: otherEl.getBoundingClientRect() });
-                    }
-                }
-            }
-        });
-
         isPointerDownOnHandle = !!(e.target && e.target.classList.contains('resize-handle'));
-        if (isPointerDownOnHandle) {
-            startW = el.offsetWidth;
-            startH = el.offsetHeight;
-        } else {
-            const rect = el.getBoundingClientRect();
-            dragOffsetX = (e.clientX - rect.left) / cachedScale;
-            dragOffsetY = (e.clientY - rect.top) / cachedScale;
-        }
 
         window.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
         window.addEventListener('pointerup', onGlobalPointerUp);
         window.addEventListener('pointercancel', onGlobalPointerUp);
         window.addEventListener('blur', onGlobalPointerUp);
-
-        if (el.setPointerCapture && e.pointerId !== undefined) {
-            try { el.setPointerCapture(e.pointerId); } catch (_) {}
-        }
 
         e.stopPropagation();
     });
@@ -3084,28 +3088,21 @@ function loadCustomWorkspaces() {
         const rawV2 = localStorage.getItem(SKINS_COLLECTION_KEY);
         if (rawV2) {
             const parsed = JSON.parse(rawV2);
-            if (Array.isArray(parsed)) return parsed;
-        }
-        // Seamless one-time migration from legacy slot1..slot3 + seed 3 rich starter skins
-        const starter = createDefaultStarterSkins();
-        const rawLegacy = localStorage.getItem('progrid_user_workspaces');
-        if (rawLegacy) {
-            const legacy = JSON.parse(rawLegacy);
-            ['slot1', 'slot2', 'slot3'].forEach(k => {
-                if (legacy && legacy[k] && Array.isArray(legacy[k].widgets)) {
-                    starter.push({
-                        id: `skin-${k}-${Date.now()}`,
-                        name: legacy[k].name || `Custom ${k}`,
-                        presetKey: null,
-                        accent: '#f59e0b',
-                        isUserSaved: true,
-                        date: legacy[k].date || 'Saved',
-                        count: legacy[k].count || legacy[k].widgets.length,
-                        widgets: legacy[k].widgets
-                    });
+            if (Array.isArray(parsed)) {
+                // Remove legacy auto-migrated Custom Skin 1/2/3 slot placeholders while keeping user-created skins
+                const cleaned = parsed.filter(s => {
+                    if (!s || typeof s !== 'object') return false;
+                    const isLegacySlot = typeof s.id === 'string' && /^skin-slot[123]-/.test(s.id);
+                    const isDefaultLegacyName = /^(Custom\s*(Skin|slot)?\s*[123]|Slot\s*[123])$/i.test((s.name || '').trim());
+                    return !(isLegacySlot && isDefaultLegacyName);
+                });
+                if (cleaned.length !== parsed.length) {
+                    saveCustomWorkspaces(cleaned);
                 }
-            });
+                return cleaned;
+            }
         }
+        const starter = createDefaultStarterSkins();
         saveCustomWorkspaces(starter);
         return starter;
     } catch {
@@ -3278,9 +3275,6 @@ function renderCustomWorkspacesUI() {
             : (wCount === 0
                 ? 'Empty blank canvas'
                 : `${wCount} widget${wCount === 1 ? '' : 's'} · Saved ${skin.date || 'Custom'}`);
-        const badgeTag = !skin.isUserSaved && skin.presetKey
-            ? skin.date
-            : `${wCount}w`;
 
         html += `
             <div class="custom-workspace-slot" data-slot="${skin.id}">
@@ -3295,13 +3289,12 @@ function renderCustomWorkspacesUI() {
                             </svg>
                         </button>
                     </div>
-                    <button type="button" class="custom-slot-backup-btn" data-slot="${skin.id}" title="Backup &amp; Restore .json">
-                        <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <button type="button" class="custom-slot-backup-btn" data-slot="${skin.id}" title="Backup &amp; Restore ${skin.name}">
+                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
                         </svg>
-                        <span>${badgeTag}</span>
                     </button>
                 </div>
                 <div class="custom-slot-tags" title="${summary}">${summary}</div>
@@ -3609,8 +3602,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.16",
-                progridVersion: "0.7.16",
+                prospaceVersion: "0.7.17",
+                progridVersion: "0.7.17",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -4463,7 +4456,8 @@ function openModal(w, isPreAdd = false) {
         '.id-shortcut-only', '.id-search-only', '.id-folder-only',
         '.id-clock-only', '.id-finance-only', '.id-quote-only',
         '.id-weather-only', '.id-news-only', '.id-calendar-only',
-        '.id-checklist-only', '.id-notes-only', '.id-pomodoro-only'
+        '.id-checklist-only', '.id-notes-only', '.id-pomodoro-only',
+        '.id-sessions-only'
     ];
     allSectionClasses.forEach(cls => {
         document.querySelectorAll(cls).forEach(el => { el.style.display = 'none'; });
@@ -4673,6 +4667,16 @@ function openModal(w, isPreAdd = false) {
         if (minIn) {
             minIn.oninput = () => syncPomoChips(parseInt(minIn.value, 10));
         }
+    } else if (w.type === 'sessions') {
+        document.querySelectorAll('.id-sessions-only').forEach(el => el.style.display = 'flex');
+        const activeIds = Array.isArray(w.selectedSessions) && w.selectedSessions.length > 0
+            ? w.selectedSessions
+            : ['sydney', 'tokyo', 'london', 'newyork'];
+        document.querySelectorAll('#edit-sessions-grid input[type="checkbox"]').forEach(cb => {
+            cb.checked = activeIds.includes(cb.getAttribute('data-session-id'));
+        });
+        const overlapCheck = document.getElementById('edit-sessions-overlap');
+        if (overlapCheck) overlapCheck.checked = w.showOverlap !== false;
     }
     
     currentWidgetBgSelection = w.bg || '#ffffff';
@@ -4777,6 +4781,14 @@ function applyModalFieldsToWidget(targetWidget, type) {
             targetWidget.isRunning = false;
         }
         targetWidget.soundEnabled = soundCheck ? soundCheck.checked : true;
+    } else if (type === 'sessions') {
+        const picked = Array.from(document.querySelectorAll('#edit-sessions-grid input[type="checkbox"]'))
+            .filter(cb => cb.checked)
+            .map(cb => cb.getAttribute('data-session-id'))
+            .filter(Boolean);
+        targetWidget.selectedSessions = picked.length > 0 ? picked : ['london', 'newyork'];
+        const overlapCheck = document.getElementById('edit-sessions-overlap');
+        targetWidget.showOverlap = overlapCheck ? overlapCheck.checked : true;
     }
 }
 
@@ -5040,7 +5052,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.16') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.17') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5135,10 +5147,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.16';
+            if (verBadge) verBadge.textContent = 'v0.7.17';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.16')) {
-                subTitle.textContent = 'Running official v0.7.16 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.17')) {
+                subTitle.textContent = 'Running official v0.7.17 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5161,7 +5173,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.16';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.17';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5178,7 +5190,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.16 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.17 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5186,7 +5198,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.16';
+                const currentVersion = '0.7.17';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5230,7 +5242,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.16.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.17.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5256,7 +5268,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.16 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.17 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

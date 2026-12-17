@@ -433,13 +433,24 @@ export function parseRssXml(xmlText, fallbackSource = 'News') {
     return extractItemsRegex();
 }
 
+export function formatRssTopicQuery(query = '') {
+    const clean = String(query || '').trim();
+    if (!clean) return '';
+    if (/\bOR\b/i.test(clean)) return clean;
+    if (/[,،|]/.test(clean)) {
+        return clean.split(/[,،|]+/).map(s => s.trim()).filter(Boolean).join(' OR ');
+    }
+    const words = clean.split(/\s+/).filter(Boolean);
+    return words.length > 1 ? words.join(' OR ') : clean;
+}
+
 export function filterArticlesByQuery(articles, query = '') {
     const clean = String(query || '').trim().toLowerCase();
     if (!clean) return articles;
     const tokens = clean
-        .split(/[\s,،+]+/)
+        .split(/[\s,،+|]+/)
         .map(t => t.trim())
-        .filter(t => t.length >= 2);
+        .filter(t => t.length >= 2 && t !== 'or' && t !== 'and');
 
     if (tokens.length === 0) return articles;
 
@@ -500,7 +511,7 @@ export default class NewsWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 3,
             category: 'lifestyle',
             author: 'MR Prog',
-            version: '1.5.1',
+            version: '1.5.2',
             downloads: '1.0k',
             description: 'Live Persian & Global headlines with country, category, and custom topic search.',
             defaultConfig: {
@@ -686,7 +697,7 @@ export default class NewsWidget extends BaseWidget {
         let rawPool = [];
 
         if (lang === 'fa') {
-            const topicQuery = query || PERSIAN_TOPIC_QUERIES[region] || PERSIAN_TOPIC_QUERIES.World;
+            const topicQuery = query ? formatRssTopicQuery(query) : (PERSIAN_TOPIC_QUERIES[region] || PERSIAN_TOPIC_QUERIES.World);
             const gNewsFaUrl = query || region !== 'World'
                 ? `https://news.google.com/rss/search?q=${encodeURIComponent(topicQuery)}&hl=fa&gl=IR&ceid=IR:fa`
                 : `https://news.google.com/rss?hl=fa&gl=IR&ceid=IR:fa`;
@@ -723,10 +734,12 @@ export default class NewsWidget extends BaseWidget {
         } else {
             const enPromises = [];
             if (query) {
-                const gNewsEnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+                const rssEnQuery = formatRssTopicQuery(query);
+                const gNewsEnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(rssEnQuery)}&hl=en-US&gl=US&ceid=US:en`;
                 enPromises.push(this.fetchSingleRssJson(gNewsEnUrl, 'Google News', true));
+                const hnQuery = query.split(/[,،|\s]+/).filter(t => t && !/^(or|and)$/i.test(t))[0] || query;
                 enPromises.push(
-                    this.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=12`, 5000)
+                    this.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(hnQuery)}&tags=story&hitsPerPage=12`, 5000)
                         .then(hn => (hn?.hits || []).filter(h => h.title && (h.url || h.objectID)).map(h => ({
                             title: h.title,
                             link: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,

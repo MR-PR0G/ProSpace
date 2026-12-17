@@ -270,15 +270,23 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
             type: 'sessions',
             label: 'World Market Sessions',
             author: 'MR Prog',
-            version: '1.0.0',
+            version: '1.1.0',
             category: 'finance',
             downloads: '1.2k',
-            description: 'Live DST-aware Forex trading sessions (Sydney, Tokyo, London, New York) with peak liquidity overlap alerts.',
+            description: 'Live DST-aware Forex trading sessions (Sydney, Tokyo, London, New York) with customizable market selection and overlap alerts.',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`,
             defaultW: 2, defaultH: 2,
             minW: 2, minH: 1, maxW: 4, maxH: 3,
-            defaultConfig: { showOverlap: true, bg: '#ffffff' }
+            defaultConfig: { selectedSessions: ['sydney', 'tokyo', 'london', 'newyork'], showOverlap: true, bg: '#ffffff' }
         };
+    }
+
+    getSelectedSessions(allSessions) {
+        const chosen = Array.isArray(this.config.selectedSessions) && this.config.selectedSessions.length > 0
+            ? this.config.selectedSessions
+            : ['sydney', 'tokyo', 'london', 'newyork'];
+        const filtered = allSessions.filter(s => chosen.includes(s.id));
+        return filtered.length > 0 ? filtered : allSessions;
     }
 
     render() {
@@ -288,6 +296,7 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
         const h = this.config.h || 2;
         const isCompact = h === 1;
         const status = computeMarketSessionsStatus(new Date());
+        const shownSessions = this.getSelectedSessions(status.sessions);
 
         const badgeClass = status.isForexWeekend ? 'closed' : (status.overlapHot ? 'hot' : '');
         const badgeHtml = this.config.showOverlap !== false
@@ -296,7 +305,8 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
 
         let cardsHtml = '';
         if (isCompact) {
-            cardsHtml = status.sessions.map(s => `
+            const compactCols = Math.max(1, shownSessions.length);
+            cardsHtml = shownSessions.map(s => `
                 <div class="wms-card ${s.isOpen ? 'open' : ''}">
                     <div class="wms-city">
                         <span class="wms-dot"></span>
@@ -305,39 +315,41 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
                     <div class="wms-time">${s.timeStr}</div>
                 </div>
             `).join('');
-        } else {
-            const denseGrid = w >= 4 && h === 2 ? 'compact-row' : '';
-            cardsHtml = status.sessions.map(s => `
-                <div class="wms-card ${s.isOpen ? 'open' : ''}">
-                    <div class="wms-card-top">
-                        <span class="wms-city"><span>${s.flag}</span><span>${w >= 3 ? s.name : s.code}</span></span>
-                        <span class="wms-dot"></span>
-                    </div>
-                    <div class="wms-time">${s.timeStr}</div>
-                    <div class="wms-sub">${s.isOpen ? 'OPEN · ' + s.subLabel.replace('Closes in ', '') : s.subLabel}</div>
-                    ${s.isOpen ? `<div class="wms-bar"><div class="wms-bar-fill" style="width:${s.progress}%"></div></div>` : ''}
-                </div>
-            `).join('');
             return `
-                <div class="wms-wrap" id="wms-wrap-${id}">
+                <div class="wms-wrap is-compact" id="wms-wrap-${id}">
                     <div class="wms-head">
-                        <div class="wms-title-group">
-                            <span class="wms-title">Market Sessions</span>
-                        </div>
+                        <span class="wms-title">Forex Sessions</span>
                         ${badgeHtml}
                     </div>
-                    <div class="wms-grid ${denseGrid}">${cardsHtml}</div>
+                    <div class="wms-grid compact-row" style="grid-template-columns: repeat(${compactCols}, minmax(0, 1fr));">${cardsHtml}</div>
                 </div>
             `;
         }
 
+        const denseGrid = w >= 4 && h === 2 && shownSessions.length >= 3 ? 'compact-row' : '';
+        const customCols = denseGrid
+            ? `grid-template-columns: repeat(${shownSessions.length}, minmax(0, 1fr));`
+            : (shownSessions.length === 1 ? 'grid-template-columns: 1fr;' : (shownSessions.length === 2 ? 'grid-template-columns: repeat(2, minmax(0, 1fr));' : ''));
+        cardsHtml = shownSessions.map(s => `
+            <div class="wms-card ${s.isOpen ? 'open' : ''}">
+                <div class="wms-card-top">
+                    <span class="wms-city"><span>${s.flag}</span><span>${w >= 3 || shownSessions.length <= 2 ? s.name : s.code}</span></span>
+                    <span class="wms-dot"></span>
+                </div>
+                <div class="wms-time">${s.timeStr}</div>
+                <div class="wms-sub">${s.isOpen ? 'OPEN · ' + s.subLabel.replace('Closes in ', '') : s.subLabel}</div>
+                ${s.isOpen ? `<div class="wms-bar"><div class="wms-bar-fill" style="width:${s.progress}%"></div></div>` : ''}
+            </div>
+        `).join('');
         return `
-            <div class="wms-wrap is-compact" id="wms-wrap-${id}">
+            <div class="wms-wrap" id="wms-wrap-${id}">
                 <div class="wms-head">
-                    <span class="wms-title">Forex Sessions</span>
+                    <div class="wms-title-group">
+                        <span class="wms-title">Market Sessions</span>
+                    </div>
                     ${badgeHtml}
                 </div>
-                <div class="wms-grid compact-row">${cardsHtml}</div>
+                <div class="wms-grid ${denseGrid}" style="${customCols}">${cardsHtml}</div>
             </div>
         `;
     }
@@ -348,6 +360,7 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
 
         const now = new Date();
         const status = computeMarketSessionsStatus(now);
+        const shownSessions = this.getSelectedSessions(status.sessions);
         const utcStr = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} UTC`;
 
         const modal = document.createElement('div');
@@ -363,7 +376,7 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
                     <button type="button" id="wms-modal-close" style="background:rgba(255,255,255,0.08); border:1px solid var(--panel-border); color:var(--text-primary); border-radius:10px; padding:6px 11px; font-size:12px; font-weight:600; cursor:pointer;">Close</button>
                 </div>
                 <div style="display:flex; flex-direction:column; gap:8px;">
-                    ${status.sessions.map(s => `
+                    ${shownSessions.map(s => `
                         <div class="wms-modal-row ${s.isOpen ? 'open' : ''}">
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:20px;">${s.flag}</span>

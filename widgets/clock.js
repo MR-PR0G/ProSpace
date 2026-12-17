@@ -58,25 +58,6 @@ const CLOCK_STYLES_CSS = `
         padding: 1px 5px;
         margin-left: 5px;
     }
-    .clock-day-progress-wrap {
-        width: 82%; max-width: 180px; margin-top: 8px;
-        display: flex; flex-direction: column; gap: 3px;
-    }
-    .clock-day-progress-track {
-        width: 100%; height: 4px; border-radius: 999px;
-        background: rgba(255, 255, 255, 0.1); overflow: hidden;
-    }
-    body.light-mode .clock-day-progress-track {
-        background: rgba(0, 0, 0, 0.08);
-    }
-    .clock-day-progress-fill {
-        height: 100%; border-radius: 999px;
-        background: linear-gradient(90deg, #3b82f6, #60a5fa);
-        transition: width 0.5s ease;
-    }
-    .clock-day-progress-label {
-        font-size: 9px; font-weight: 600; opacity: 0.65;
-    }
 `;
 
 function ensureClockStyles() {
@@ -93,7 +74,7 @@ export default class ClockWidget extends BaseWidget {
             type: 'clock',
             label: 'Clock & Date',
             author: 'ProSpace',
-            version: '1.5.0',
+            version: '1.5.1',
             description: 'Precision digital clock with 12/24h format, worldwide timezones, and Gregorian, Jalali & Hijri calendars.',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`,
             defaultW: 2,
@@ -129,7 +110,6 @@ export default class ClockWidget extends BaseWidget {
         const tzShort = hasTz ? (tzLabelMap[this.config.timezone] || this.config.timezone.split('/').pop().toUpperCase()) : '';
 
         ensureClockStyles();
-        const isTall = (this.config.h || 1) >= 2;
 
         return `
             <div class="clock-w-container" id="clock-container-${id}" title="Tap to copy time & date">
@@ -140,14 +120,6 @@ export default class ClockWidget extends BaseWidget {
                     ${tzShort ? `<span class="clock-w-tz-pill">${tzShort}</span>` : ''}
                 </div>
                 ${showDate ? `<div class="clock-w-date" id="clock-date-${id}">---</div>` : ''}
-                ${isTall ? `
-                    <div class="clock-day-progress-wrap">
-                        <div class="clock-day-progress-track">
-                            <div class="clock-day-progress-fill" id="clock-day-fill-${id}" style="width:0%"></div>
-                        </div>
-                        <span class="clock-day-progress-label" id="clock-day-label-${id}">Day 0%</span>
-                    </div>
-                ` : ''}
             </div>
         `;
     }
@@ -224,14 +196,6 @@ export default class ClockWidget extends BaseWidget {
                 } catch {
                     dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
                 }
-            }
-            const dayFillEl = el.querySelector(`#clock-day-fill-${id}`);
-            const dayLabelEl = el.querySelector(`#clock-day-label-${id}`);
-            if (dayFillEl && dayLabelEl) {
-                const rawH = tz ? parseInt(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: tz }).format(now), 10) : now.getHours();
-                const pct = Math.min(100, Math.max(0, Math.round(((rawH * 60 + parseInt(minutes, 10)) / 1440) * 100)));
-                dayFillEl.style.width = `${pct}%`;
-                dayLabelEl.textContent = `Day ${pct}% elapsed`;
             }
         };
 

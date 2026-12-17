@@ -808,7 +808,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.5.1',
+            version: '3.5.2',
             downloads: '11.2k',
             description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
             defaultConfig: {
@@ -1998,9 +1998,56 @@ export default class FinanceWidget extends BaseWidget {
                 const asset = trackedAssets[0];
                 const isUp = (asset.change || 0) >= 0;
                 const inlineTf = this.getInlineChartTimeframe(asset);
+                let chartSectionHtml = '';
+
+                if (showChart) {
+                    if (isNarrow2x2) {
+                        const stroke = isUp ? '#10b981' : '#ef4444';
+                        const fillId = `fg-${id}-${asset.id}-2x2`;
+                        const chartStyle = this.config.chartStyle || 'candles';
+                        const tfSpec = CHART_TIMEFRAMES[inlineTf] || CHART_TIMEFRAMES['1D'];
+                        const tfSvgBars = tfSpec.inlineVisible || 34;
+                        const ohlcBars = this.getOhlcSeries(asset, inlineTf);
+                        const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 180, 68, tfSvgBars) : '';
+                        let innerSvg = candleSvg;
+                        if (ohlcBars.length === 0) {
+                            innerSvg = `<line x1="8" y1="34" x2="172" y2="34" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+                        } else if (!innerSvg) {
+                            const pts = ohlcBars.slice(-tfSvgBars).map(b => b[4]);
+                            const { lineD, areaD } = this.buildSmoothSvgPath(pts, 180, 68);
+                            innerSvg = areaD
+                                ? `<defs>
+                                        <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="${stroke}" stop-opacity="0.34"/>
+                                            <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="${areaD}" fill="url(#${fillId})"/>
+                                    <path d="${lineD}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+                                : '';
+                        }
+                        chartSectionHtml = `
+                            <div class="fin-dual-card" style="flex:1 1 auto;padding:5px 6px;cursor:pointer;" data-tv-asset="${asset.id}" title="Tap to open Pro Terminal">
+                                <svg class="fin-mini-sparkline" viewBox="0 0 180 68" preserveAspectRatio="none">
+                                    ${innerSvg}
+                                </svg>
+                            </div>
+                        `;
+                    } else {
+                        chartSectionHtml = `
+                            <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Drag horizontally to scroll history • Tap to open Pro Terminal">
+                                <canvas class="fin-inline-canvas" id="fin-inline-canvas-${id}"></canvas>
+                                <div class="fin-inline-hud">
+                                    <span id="fin-inline-hud-text-${id}">${inlineTf} • Tap for full timeframes</span>
+                                    <button type="button" class="fin-jump-live-btn" id="fin-jump-live-${id}">Live &rsaquo;|</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
 
                 bodyHtml = `
-                    <div class="fin-hero-inline">
+                    <div class="fin-hero-inline"${isNarrow2x2 ? ` data-tv-asset="${asset.id}" style="cursor:pointer;"` : ''}>
                         <div class="fin-hero-price-row">
                             <span class="fin-price-large" id="fin-hero-price-${id}">${this.formatPrice(asset.price, asset)}</span>
                             <span class="fin-change-chip ${isUp ? 'up' : 'down'}" id="fin-hero-chg-${id}">
@@ -2008,15 +2055,7 @@ export default class FinanceWidget extends BaseWidget {
                             </span>
                         </div>
                     </div>
-                    ${showChart ? `
-                        <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Drag horizontally to scroll history • Tap to open Pro Terminal">
-                            <canvas class="fin-inline-canvas" id="fin-inline-canvas-${id}"></canvas>
-                            <div class="fin-inline-hud">
-                                <span id="fin-inline-hud-text-${id}">${inlineTf} • Tap for full timeframes</span>
-                                <button type="button" class="fin-jump-live-btn" id="fin-jump-live-${id}">Live &rsaquo;|</button>
-                            </div>
-                        </div>
-                    ` : ''}
+                    ${chartSectionHtml}
                 `;
             } else if (isNarrow2x2) {
                 const rowsHtml = trackedAssets.map(asset => {

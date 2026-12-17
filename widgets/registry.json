@@ -3,7 +3,7 @@
     "id": "shortcut",
     "name": "Shortcut",
     "isCore": true,
-    "version": "1.5.0",
+    "version": "1.5.1",
     "scriptUrl": "./widgets/shortcut.js"
   },
   {
@@ -17,7 +17,7 @@
     "id": "clock",
     "name": "Clock & Date",
     "isCore": true,
-    "version": "1.5.0",
+    "version": "1.5.1",
     "scriptUrl": "./widgets/clock.js"
   },
   {
@@ -76,7 +76,7 @@
     "id": "finance",
     "name": "Markets & Crypto",
     "author": "MR Prog",
-    "version": "3.5.1",
+    "version": "3.5.2",
     "downloads": "64",
     "category": "finance",
     "defaultW": 3,
@@ -93,7 +93,7 @@
     "id": "sessions",
     "name": "World Market Sessions",
     "author": "MR Prog",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "downloads": "41",
     "category": "finance",
     "defaultW": 2,
@@ -140,7 +140,7 @@
     "id": "news",
     "name": "Live News",
     "author": "MR Prog",
-    "version": "1.5.1",
+    "version": "1.5.2",
     "downloads": "18",
     "category": "lifestyle",
     "defaultW": 3,
