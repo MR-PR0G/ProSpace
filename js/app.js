@@ -172,7 +172,7 @@ async function init() {
 
     // Auto-detect silent/browser version upgrade and show minimal update splash
     try {
-        const runningVer = '0.7.10';
+        const runningVer = '0.7.11';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -224,7 +224,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.10') {
+            if (targetClean === '0.7.11') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -691,23 +691,36 @@ function attachInteractionEngine(el, w, instance) {
                     const layoutRes = grid.computeLiveDragLayout(w.id, targetCol, targetRow, effW, effH, initialWidgetsState);
                     updateGhost({ id: w.id, x: targetCol, y: targetRow, w: effW, h: effH });
 
-                    // Smoothly animate sibling widgets via GPU transform (zero layout thrashing)
-                    layoutRes.widgets.forEach(lw => {
-                        if (lw.id !== w.id && !lw.isHidden) {
-                            const entry = cachedSiblingDOMs.get(lw.id);
-                            if (entry) {
-                                const orig = initialWidgetsState.find(item => item.id === lw.id);
-                                if (orig) {
-                                    const shiftX = (lw.x - orig.x) * step;
-                                    const shiftY = (lw.y - orig.y) * step;
-                                    entry.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)';
-                                    entry.style.transform = `translate3d(${shiftX}px, ${shiftY}px, 0)`;
+                    if (layoutRes.valid) {
+                        el.classList.remove('max-limit-reached');
+                        if (ghost) ghost.classList.remove('max-limit-reached');
+                        layoutRes.widgets.forEach(lw => {
+                            if (lw.id !== w.id && !lw.isHidden) {
+                                const entry = cachedSiblingDOMs.get(lw.id);
+                                if (entry) {
+                                    const orig = initialWidgetsState.find(item => item.id === lw.id);
+                                    if (orig) {
+                                        const shiftX = (lw.x - orig.x) * step;
+                                        const shiftY = (lw.y - orig.y) * step;
+                                        entry.style.transition = 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                                        entry.style.transform = `translate3d(${shiftX}px, ${shiftY}px, 0)`;
+                                    }
                                 }
                             }
-                        }
-                    });
+                        });
+                    } else {
+                        // Insufficient space -> red warning frame & keep siblings anchored in place
+                        el.classList.add('max-limit-reached');
+                        if (ghost) ghost.classList.add('max-limit-reached');
+                        cachedSiblingDOMs.forEach((otherDOM) => {
+                            otherDOM.style.transition = 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                            otherDOM.style.transform = 'translate3d(0, 0, 0)';
+                        });
+                    }
                     lastComputedDragLayout = layoutRes;
                 } else {
+                    el.classList.remove('max-limit-reached');
+                    if (ghost) ghost.classList.remove('max-limit-reached');
                     updateGhost({ id: w.id, x: targetCol, y: targetRow, w: effW, h: effH });
                 }
             } else if (isResizing) {
@@ -752,20 +765,33 @@ function attachInteractionEngine(el, w, instance) {
 
                 if (initialWidgetsState) {
                     const layoutRes = grid.computeLiveDragLayout(w.id, w.x, w.y, gridW, gridH, initialWidgetsState);
-                    layoutRes.widgets.forEach(lw => {
-                        if (lw.id !== w.id && !lw.isHidden) {
-                            const entry = cachedSiblingDOMs.get(lw.id);
-                            if (entry) {
-                                const orig = initialWidgetsState.find(item => item.id === lw.id);
-                                if (orig) {
-                                    const shiftX = (lw.x - orig.x) * step;
-                                    const shiftY = (lw.y - orig.y) * step;
-                                    entry.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)';
-                                    entry.style.transform = `translate3d(${shiftX}px, ${shiftY}px, 0)`;
+                    if (!layoutRes.valid) {
+                        el.classList.add('max-limit-reached');
+                        if (ghost) ghost.classList.add('max-limit-reached');
+                        cachedSiblingDOMs.forEach((otherDOM) => {
+                            otherDOM.style.transition = 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                            otherDOM.style.transform = 'translate3d(0, 0, 0)';
+                        });
+                    } else {
+                        if (!isAtLimit) {
+                            el.classList.remove('max-limit-reached');
+                            if (ghost) ghost.classList.remove('max-limit-reached');
+                        }
+                        layoutRes.widgets.forEach(lw => {
+                            if (lw.id !== w.id && !lw.isHidden) {
+                                const entry = cachedSiblingDOMs.get(lw.id);
+                                if (entry) {
+                                    const orig = initialWidgetsState.find(item => item.id === lw.id);
+                                    if (orig) {
+                                        const shiftX = (lw.x - orig.x) * step;
+                                        const shiftY = (lw.y - orig.y) * step;
+                                        entry.style.transition = 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                                        entry.style.transform = `translate3d(${shiftX}px, ${shiftY}px, 0)`;
+                                    }
                                 }
                             }
-                        }
-                    });
+                        });
+                    }
                     lastComputedDragLayout = layoutRes;
                 }
             }
@@ -842,9 +868,12 @@ function attachInteractionEngine(el, w, instance) {
         }
 
         const step = grid.cellSize + grid.gap;
+        let rejectedMove = false;
         if (isDragging) {
             isDragging = false;
-            if (lastComputedDragLayout && lastComputedDragLayout.widgets) {
+            if (lastComputedDragLayout && lastComputedDragLayout.valid === false) {
+                rejectedMove = true;
+            } else if (lastComputedDragLayout && lastComputedDragLayout.widgets) {
                 lastComputedDragLayout.widgets.forEach(lw => {
                     const target = state.widgets.find(item => item.id === lw.id);
                     if (target) {
@@ -859,9 +888,17 @@ function attachInteractionEngine(el, w, instance) {
             } else if (ghost) {
                 const finalCol = Math.round(parseInt(ghost.style.left) / step);
                 const finalRow = Math.round(parseInt(ghost.style.top) / step);
-                w.x = Math.max(0, Math.min(finalCol, grid.columns - w.w));
-                w.y = Math.max(0, Math.min(finalRow, Math.max(0, grid.minRows - w.h)));
-                grid.omniMagnetPush(w, state.widgets);
+                const candX = Math.max(0, Math.min(finalCol, grid.columns - w.w));
+                const candY = Math.max(0, Math.min(finalRow, Math.max(0, grid.minRows - w.h)));
+                const res = grid.computeLiveDragLayout(w.id, candX, candY, w.w, w.h, state.widgets);
+                if (res.valid) {
+                    res.widgets.forEach(lw => {
+                        const target = state.widgets.find(item => item.id === lw.id);
+                        if (target) { target.x = lw.x; target.y = lw.y; target.w = lw.w; target.h = lw.h; }
+                    });
+                } else {
+                    rejectedMove = true;
+                }
             }
             lastComputedDragLayout = null;
             lastTargetCol = -1;
@@ -870,7 +907,9 @@ function attachInteractionEngine(el, w, instance) {
             isResizing = false;
             el.classList.remove('max-limit-reached');
             if (ghost) ghost.classList.remove('max-limit-reached');
-            if (lastComputedDragLayout && lastComputedDragLayout.widgets) {
+            if (lastComputedDragLayout && lastComputedDragLayout.valid === false) {
+                rejectedMove = true;
+            } else if (lastComputedDragLayout && lastComputedDragLayout.widgets) {
                 lastComputedDragLayout.widgets.forEach(lw => {
                     const target = state.widgets.find(item => item.id === lw.id);
                     if (target) {
@@ -887,16 +926,40 @@ function attachInteractionEngine(el, w, instance) {
                 const finalH = Math.round((parseInt(ghost.style.height) + grid.gap) / step);
                 let maxAllowedW = w.type === 'search' ? (grid.columns - w.x) : Math.min(meta.maxW || 4, grid.columns - w.x);
                 let maxAllowedH = Math.min(meta.maxH || 4, Math.max(minH, grid.minRows - w.y));
-                w.w = Math.max(minW, Math.min(maxAllowedW, finalW));
-                w.h = Math.max(minH, Math.min(maxAllowedH, finalH));
-                grid.omniMagnetPush(w, state.widgets);
+                const nextW = Math.max(minW, Math.min(maxAllowedW, finalW));
+                const nextH = Math.max(minH, Math.min(maxAllowedH, finalH));
+                const res = grid.computeLiveDragLayout(w.id, w.x, w.y, nextW, nextH, state.widgets);
+                if (res.valid) {
+                    res.widgets.forEach(lw => {
+                        const target = state.widgets.find(item => item.id === lw.id);
+                        if (target) { target.x = lw.x; target.y = lw.y; target.w = lw.w; target.h = lw.h; }
+                    });
+                } else {
+                    rejectedMove = true;
+                }
             }
-            if (instance && instance.onResize) {
+            if (!rejectedMove && instance && instance.onResize) {
                 try { instance.onResize(w.w, w.h, el); } catch (err) { console.error(err); }
             }
             lastComputedDragLayout = null;
             lastGridW = -1;
             lastGridH = -1;
+        }
+
+        if (rejectedMove && initialWidgetsState) {
+            initialWidgetsState.forEach(orig => {
+                const target = state.widgets.find(item => item.id === orig.id);
+                if (target) { target.x = orig.x; target.y = orig.y; target.w = orig.w; target.h = orig.h; }
+            });
+            if (window.showToast) window.showToast('Not enough space here — layout kept intact');
+            if (navigator.vibrate) try { navigator.vibrate([25, 40, 25]); } catch (_) {}
+            renderGrid();
+            const restoredEl = document.getElementById(w.id);
+            if (restoredEl) {
+                restoredEl.classList.add('shake-locked');
+                setTimeout(() => restoredEl.classList.remove('shake-locked'), 280);
+            }
+            return;
         }
 
         w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
@@ -922,7 +985,10 @@ function attachInteractionEngine(el, w, instance) {
         cachedScale = getWrapperScale() || 1;
         cachedContainerBounds = container.getBoundingClientRect();
         cachedDeleteZoneRect = deleteZone ? deleteZone.getBoundingClientRect() : null;
-        initialWidgetsState = JSON.parse(JSON.stringify(state.widgets));
+        initialWidgetsState = state.widgets.map(item => ({
+            id: item.id, type: item.type, isHidden: !!item.isHidden,
+            x: item.x, y: item.y, w: item.w, h: item.h
+        }));
         lastComputedDragLayout = null;
         lastTargetCol = -1;
         lastTargetRow = -1;
@@ -2997,8 +3063,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.10",
-                progridVersion: "0.7.10",
+                prospaceVersion: "0.7.11",
+                progridVersion: "0.7.11",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: slotData.widgets
@@ -4408,7 +4474,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.10') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.11') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -4503,10 +4569,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.10';
+            if (verBadge) verBadge.textContent = 'v0.7.11';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.10')) {
-                subTitle.textContent = 'Running official v0.7.10 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.11')) {
+                subTitle.textContent = 'Running official v0.7.11 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -4529,7 +4595,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.10';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.11';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -4546,7 +4612,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.10 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.11 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4554,7 +4620,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.10';
+                const currentVersion = '0.7.11';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -4598,7 +4664,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.10.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.11.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -4624,7 +4690,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.10 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.11 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

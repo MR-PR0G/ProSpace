@@ -489,7 +489,17 @@ const SEARCH_INTERNAL_CSS = `
         display: flex;
         flex-direction: column;
         gap: 2px;
-        animation: searchDropFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: searchDropFade 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .search-dropdown-menu.open-upward {
+        top: auto;
+        bottom: calc(100% + 6px);
+        box-shadow: 0 -18px 42px rgba(0, 0, 0, 0.62), 0 -2px 8px rgba(0, 0, 0, 0.28);
+        animation: searchDropFadeUp 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes searchDropFadeUp {
+        from { opacity: 0; transform: translateY(6px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .search-dropdown-menu::-webkit-scrollbar {
         width: 5px;
@@ -623,11 +633,23 @@ const SEARCH_INTERNAL_CSS = `
 `;
 
 function ensureSearchStyles() {
-    if (document.getElementById('search-internal-w-css')) return;
-    const styleEl = document.createElement('style');
-    styleEl.id = 'search-internal-w-css';
-    styleEl.textContent = SEARCH_INTERNAL_CSS;
-    document.head.appendChild(styleEl);
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('search-internal-w-css')) {
+        const styleEl = document.createElement('style');
+        styleEl.id = 'search-internal-w-css';
+        styleEl.textContent = SEARCH_INTERNAL_CSS;
+        document.head.appendChild(styleEl);
+    }
+}
+
+export function computeDropdownPlacement({ rectTop = 0, rectBottom = 60, vpTop = 0, vpHeight = 800 } = {}) {
+    const vpBottom = vpTop + vpHeight;
+    const spaceAbove = Math.max(0, rectTop - vpTop - 10);
+    const spaceBelow = Math.max(0, vpBottom - rectBottom - 10);
+    const openUpward = spaceBelow < 165 && spaceAbove > spaceBelow;
+    const availableSpace = openUpward ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(108, Math.min(280, Math.floor(availableSpace - 6)));
+    return { openUpward, maxHeight };
 }
 
 export default class SearchWidget extends BaseWidget {
@@ -636,7 +658,7 @@ export default class SearchWidget extends BaseWidget {
             type: 'search',
             label: 'Search Bar',
             author: 'ProSpace',
-            version: '1.6.0',
+            version: '1.7.0',
             description: 'Multi-engine web search with live Google autocomplete, search history, RTL support, and 4 aesthetic layouts (Pill, Cyber, Minimal, Liquid).',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
             defaultW: 3, defaultH: 1,
@@ -716,10 +738,25 @@ export default class SearchWidget extends BaseWidget {
             form.submit();
         };
 
+        const repositionDropdown = () => {
+            if (typeof window === 'undefined' || dropdown.style.display === 'none') return;
+            const rect = form.getBoundingClientRect();
+            const vv = window.visualViewport;
+            const { openUpward, maxHeight } = computeDropdownPlacement({
+                rectTop: rect.top,
+                rectBottom: rect.bottom,
+                vpTop: vv ? vv.offsetTop : 0,
+                vpHeight: vv ? vv.height : window.innerHeight
+            });
+            dropdown.classList.toggle('open-upward', openUpward);
+            dropdown.style.maxHeight = `${maxHeight}px`;
+        };
+
         const renderDropdown = (items, isHistory = false) => {
             activeIndex = -1;
             if (!items || items.length === 0) {
                 dropdown.style.display = 'none';
+                dropdown.classList.remove('open-upward');
                 wrapper.classList.remove('search-focused');
                 return;
             }
@@ -757,6 +794,7 @@ export default class SearchWidget extends BaseWidget {
             dropdown.innerHTML = html;
             dropdown.style.display = 'flex';
             wrapper.classList.add('search-focused');
+            repositionDropdown();
 
             // Item clicks (click preserves smooth touch scrolling without accidental triggers)
             dropdown.querySelectorAll('.search-suggest-item').forEach(el => {
@@ -849,6 +887,7 @@ export default class SearchWidget extends BaseWidget {
         input.addEventListener('focus', () => {
             if (clearBtn) clearBtn.style.display = input.value.length > 0 ? 'flex' : 'none';
             showRelevantDropdown();
+            setTimeout(repositionDropdown, 120);
         });
 
         if (clearBtn) {
@@ -908,10 +947,18 @@ export default class SearchWidget extends BaseWidget {
         };
         document.addEventListener('mousedown', clickOutsideHandler);
         document.addEventListener('touchstart', clickOutsideHandler, { passive: true });
+        if (typeof window !== 'undefined' && window.visualViewport) {
+            window.visualViewport.addEventListener('resize', repositionDropdown);
+            window.visualViewport.addEventListener('scroll', repositionDropdown);
+        }
 
         this._cleanupFn = () => {
             document.removeEventListener('mousedown', clickOutsideHandler);
             document.removeEventListener('touchstart', clickOutsideHandler);
+            if (typeof window !== 'undefined' && window.visualViewport) {
+                window.visualViewport.removeEventListener('resize', repositionDropdown);
+                window.visualViewport.removeEventListener('scroll', repositionDropdown);
+            }
             if (debounceTimer) clearTimeout(debounceTimer);
         };
     }
@@ -924,4 +971,6 @@ export default class SearchWidget extends BaseWidget {
     }
 }
 
-window.WidgetGlobals.register(SearchWidget);
+if (typeof window !== 'undefined' && window.WidgetGlobals) {
+    window.WidgetGlobals.register(SearchWidget);
+}

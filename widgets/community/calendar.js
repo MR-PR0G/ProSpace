@@ -445,34 +445,42 @@ const CALENDAR_STYLES_CSS = `
     .cal-cell-dot { width: 4px; height: 4px; border-radius: 50%; }
 
     .cal-composer-box {
-        padding: 11px; border-radius: 15px;
+        padding: 9px 10px; border-radius: 14px;
         background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
-        display: flex; flex-direction: column; gap: 8px;
+        display: flex; flex-direction: column; gap: 6px;
     }
     body.light-mode .cal-composer-box {
         background: rgba(15, 23, 42, 0.035); border-color: rgba(15, 23, 42, 0.08);
     }
-    .cal-form-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .cal-form-row { display: flex; gap: 5px; flex-wrap: nowrap; align-items: center; min-width: 0; }
     .cal-input {
-        flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px;
+        flex: 1; min-width: 0; padding: 6px 9px; border-radius: 9px;
         background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
-        color: inherit; font-size: 12px; outline: none;
+        color: inherit; font-size: 11.5px; outline: none; box-sizing: border-box;
     }
     body.light-mode .cal-input {
         background: rgba(255, 255, 255, 0.9); border-color: rgba(15, 23, 42, 0.14);
     }
     .cal-input:focus { border-color: #38bdf8; }
-    .cal-cat-dots { display: inline-flex; align-items: center; gap: 5px; }
+    .cal-cat-dots { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .cal-cat-btn {
-        width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent;
-        cursor: pointer; transition: transform 0.12s;
+        width: 15px; height: 15px; border-radius: 50%; border: 2px solid transparent;
+        cursor: pointer; transition: transform 0.12s; padding: 0; flex-shrink: 0;
     }
     .cal-cat-btn.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
     .cal-add-btn {
-        padding: 8px 14px; border-radius: 10px; background: #3b82f6; color: #fff;
-        border: none; font-size: 12px; font-weight: 700; cursor: pointer;
+        padding: 6px 11px; border-radius: 9px; background: #3b82f6; color: #fff;
+        border: none; font-size: 11px; font-weight: 700; cursor: pointer;
+        white-space: nowrap; flex-shrink: 0;
     }
     .cal-add-btn:hover { background: #2563eb; }
+    @media (max-width: 440px) {
+        .cal-composer-box { padding: 8px; gap: 5px; }
+        .cal-input { padding: 5px 7px; font-size: 11px !important; }
+        .cal-cat-btn { width: 13px; height: 13px; }
+        .cal-cat-dots { gap: 3px; }
+        .cal-add-btn { padding: 5px 9px; font-size: 10.5px; }
+    }
     .cal-tabs-row {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
@@ -617,7 +625,7 @@ export default class CalendarWidget extends BaseWidget {
             minW: 1, minH: 1, maxW: 4, maxH: 4,
             category: 'productivity',
             author: 'MR Prog',
-            version: '2.2.6',
+            version: '2.2.7',
             downloads: '1.2k',
             description: 'Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.',
             defaultConfig: {
@@ -974,7 +982,7 @@ export default class CalendarWidget extends BaseWidget {
             <div class="cal-w-box ${h >= 3 ? 'cal-tall' : ''}" id="cal-box-${id}">
                 <div class="cal-exp-head">
                     <span class="cal-exp-title" dir="${info.isJalali ? 'rtl' : 'ltr'}">${info.monthLong}</span>
-                    <span class="cal-subdate">${info.secondaryShort}</span>
+                    <span class="cal-subdate">${info.year}</span>
                 </div>
                 <div class="cal-mini-grid" style="--cal-weeks:${weekCount};" ${info.isJalali ? 'dir="rtl"' : ''}>${cellsHtml}</div>
                 ${showFooterList ? `
@@ -1200,18 +1208,18 @@ export default class CalendarWidget extends BaseWidget {
 
                     <div class="cal-composer-box">
                         <div class="cal-form-row">
-                            <input type="text" class="cal-input" id="cal-ev-title" dir="auto" placeholder="${isJalali ? `افزودن یادآور برای ${selJ.jd} ${JALALI_MONTHS_FA[selJ.jm - 1]}...` : `Add event on ${selectedIso}...`}" style="min-width:150px;">
-                            <input type="time" class="cal-input" id="cal-ev-time" value="09:00" style="max-width:96px; flex:0 0 auto;">
+                            <input type="text" class="cal-input" id="cal-ev-title" dir="auto" placeholder="${isJalali ? `افزودن یادآور برای ${selJ.jd} ${JALALI_MONTHS_FA[selJ.jm - 1]}...` : `Add event on ${selectedIso}...`}">
+                            <input type="time" class="cal-input" id="cal-ev-time" value="09:00" style="width:76px; flex:0 0 76px; padding-left:4px; padding-right:4px;">
                         </div>
                         <div class="cal-form-row" style="justify-content:space-between;">
-                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                <select class="cal-input" id="cal-ev-remind" style="padding:5px 8px; font-size:11px; flex:0 0 auto;">
-                                    <option value="0">${isJalali ? 'اعلان سر ساعت' : 'At time (0m)'}</option>
-                                    <option value="10">${isJalali ? '۱۰ دقیقه قبل' : '10m before'}</option>
-                                    <option value="30">${isJalali ? '۳۰ دقیقه قبل' : '30m before'}</option>
-                                    <option value="60">${isJalali ? '۱ ساعت قبل' : '1h before'}</option>
+                            <div style="display:flex; align-items:center; gap:4px; flex:1; min-width:0; overflow:hidden;">
+                                <select class="cal-input" id="cal-ev-remind" style="padding:4px 5px; font-size:10.5px; flex:0 1 auto; max-width:96px;">
+                                    <option value="0">${isJalali ? 'سر ساعت' : 'At time'}</option>
+                                    <option value="10">${isJalali ? '۱۰د قبل' : '10m before'}</option>
+                                    <option value="30">${isJalali ? '۳۰د قبل' : '30m before'}</option>
+                                    <option value="60">${isJalali ? '۱س قبل' : '1h before'}</option>
                                 </select>
-                                <select class="cal-input" id="cal-ev-repeat" style="padding:5px 8px; font-size:11px; flex:0 0 auto;">
+                                <select class="cal-input" id="cal-ev-repeat" style="padding:4px 5px; font-size:10.5px; flex:0 0 auto;">
                                     <option value="none">${isJalali ? 'یک‌بار' : 'Once'}</option>
                                     <option value="weekly">${isJalali ? 'هفتگی' : 'Weekly'}</option>
                                     <option value="monthly">${isJalali ? 'ماهانه' : 'Monthly'}</option>
@@ -1223,7 +1231,7 @@ export default class CalendarWidget extends BaseWidget {
                                     `).join('')}
                                 </div>
                             </div>
-                            <button type="button" class="cal-add-btn" id="cal-ev-add">${isJalali ? '+ ثبت رویداد' : '+ Add Event'}</button>
+                            <button type="button" class="cal-add-btn" id="cal-ev-add">${isJalali ? '+ ثبت' : '+ Add'}</button>
                         </div>
                     </div>
 
