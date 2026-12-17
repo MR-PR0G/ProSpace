@@ -1,20 +1,20 @@
-const CACHE_NAME = 'prospace-cache-v0.9.25';
+const CACHE_NAME = 'prospace-cache-v0.9.26';
 const urlsToCache = [
   './',
   './index.html',
   'index.html',
   './css/style.css',
-  './css/style.css?v=0.7.18',
+  './css/style.css?v=0.7.19',
   './js/app.js',
-  './js/app.js?v=0.7.18',
+  './js/app.js?v=0.7.19',
   './js/grid.js',
   './js/storage.js',
   './js/hub.js',
-  './js/wallpapers.js',
+  './js/wallpapers.js?v=0.7.19',
   './widgets/base.js',
-  './widgets/shortcut.js',
+  './widgets/shortcut.js?v=0.7.19',
   './widgets/search.js',
-  './widgets/folder.js',
+  './widgets/folder.js?v=0.7.19',
   './widgets/checklist.js',
   './widgets/clock.js',
   './widgets/notes.js',
@@ -38,8 +38,13 @@ const urlsToCache = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async cache => {
-      // Safely cache core assets, handling potential single failures
-      await Promise.allSettled(urlsToCache.map(url => cache.add(url)));
+      // Bypass browser HTTP disk cache so widget/module updates are never stuck on stale files
+      await Promise.allSettled(urlsToCache.map(async url => {
+        try {
+          const res = await fetch(new Request(url, { cache: 'reload' }));
+          if (res && res.ok) await cache.put(url, res);
+        } catch (_) {}
+      }));
     }).then(() => self.skipWaiting())
   );
 });

@@ -1,5 +1,5 @@
 import { BaseWidget } from './base.js';
-import { detectServiceIcon } from './shortcut.js';
+import { buildShortcutIconHtml } from './shortcut.js?v=0.7.19';
 
 const FOLDER_STYLES_CSS = `
     .fw-container {
@@ -95,7 +95,7 @@ export default class FolderWidget extends BaseWidget {
             type: 'folder',
             label: 'Smart Folder',
             author: 'ProSpace',
-            version: '1.5.0',
+            version: '1.5.1',
             description: 'Group, organize, and manage multiple web shortcuts in an expandable frosted glass popup.',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`,
             defaultW: 2, defaultH: 2,
@@ -113,16 +113,7 @@ export default class FolderWidget extends BaseWidget {
         
         ensureFolderStyles();
 
-        const getIconHtml = (ch) => {
-            let uIcon = (ch.icon !== undefined ? ch.icon : '').trim();
-            if (uIcon === '🔗' || uIcon === '🌐') uIcon = '';
-            if (uIcon) return uIcon;
-            const serviceSvg = detectServiceIcon(ch.url, ch.title);
-            if (serviceSvg) return serviceSvg;
-            const favUrl = `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(ch.url || '')}&size=128`;
-            const globeSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
-            return `<img src="${favUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" onerror="this.outerHTML='${globeSvg.replace(/"/g, '&quot;')}'" draggable="false" />`;
-        };
+        const getIconHtml = (ch) => buildShortcutIconHtml(ch, { fallbackFontSize: '13px' });
 
         let gridTemplate = `grid-template-columns: repeat(${w}, 1fr); grid-template-rows: repeat(${h}, 1fr);`;
         let contentHtml = '';

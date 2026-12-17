@@ -102,36 +102,118 @@ export const KNOWN_SERVICES = {
         svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><rect width="24" height="24" rx="4" fill="#000000"/><path fill="#E50914" d="M5.5 3.5h3.2v17H5.5zm9.8 0h3.2v17h-3.2z"/><path fill="#B81D24" d="M5.5 3.5l9.8 17h3.2l-9.8-17z"/></svg>`
     },
     google: {
-        matches: ['www.google.com', 'google.com', 'google'],
+        matches: [],
         svg: `<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>`
     }
 };
 
+export function parseUrlMeta(url) {
+    if (!url || url === '#') return { hostname: 'google.com', origin: 'https://google.com', fullUrl: 'https://google.com', pathname: '/' };
+    try {
+        let clean = url.trim();
+        if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+            clean = `https://${clean}`;
+        }
+        const parsed = new URL(clean);
+        return {
+            hostname: parsed.hostname.toLowerCase(),
+            origin: parsed.origin,
+            fullUrl: parsed.href,
+            pathname: (parsed.pathname || '/').toLowerCase()
+        };
+    } catch {
+        const host = url.replace(/^https?:\/\//, '').split('/')[0].toLowerCase() || 'google.com';
+        return { hostname: host, origin: `https://${host}`, fullUrl: `https://${host}`, pathname: '/' };
+    }
+}
+
+export function extractDomain(url) {
+    return parseUrlMeta(url).hostname;
+}
+
 export function detectServiceIcon(url, title = '') {
     const rawUrl = (url || '').toLowerCase().trim();
     const rawTitle = (title || '').toLowerCase().trim();
+    const { hostname, pathname } = parseUrlMeta(url);
 
+    // 1. Specific services first (exact host/URL/title match — never matches generic Google root)
     for (const [key, svc] of Object.entries(KNOWN_SERVICES)) {
+        if (key === 'google') continue;
         for (const m of svc.matches) {
             if (rawUrl.includes(m) || rawTitle === m || (rawTitle.length > 2 && rawTitle.includes(m))) {
                 return svc.svg;
             }
         }
     }
+
+    // 2. Generic Google "G" ONLY when targeting Google Search homepage (never steal subdomains like docs/calendar/keep.google.com!)
+    if ((hostname === 'google.com' || hostname === 'www.google.com') && (pathname === '/' || pathname.startsWith('/search'))) {
+        return KNOWN_SERVICES.google.svg;
+    }
+    if (!rawUrl && (rawTitle === 'google' || rawTitle === 'google search')) {
+        return KNOWN_SERVICES.google.svg;
+    }
     return null;
 }
 
-export function extractDomain(url) {
-    if (!url) return 'google.com';
-    try {
-        let clean = url.trim();
-        if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-            clean = `https://${clean}`;
+function escapeAttr(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+if (typeof window !== 'undefined') {
+    window.__advanceShortcutFavicon = function(imgEl, isLoadEvent = false) {
+        if (!imgEl || !imgEl.dataset) return;
+        const step = Number(imgEl.dataset.step || 0);
+        if (isLoadEvent) {
+            const w = imgEl.naturalWidth || 0;
+            // Upgrade blurry/generic 16px icons on primary tiers when higher-res fallbacks exist
+            if (w > 16 || step >= 2) return;
         }
-        return new URL(clean).hostname;
-    } catch {
-        return url.replace(/^https?:\/\//, '').split('/')[0] || 'google.com';
+        const nextStep = step + 1;
+        imgEl.dataset.step = String(nextStep);
+        const nextUrl = imgEl.dataset[`fav${nextStep}`];
+        if (nextUrl) {
+            imgEl.src = nextUrl;
+        } else {
+            const span = document.createElement('span');
+            span.style.cssText = `font-weight:700;font-size:${imgEl.dataset.fsize || '20px'};color:var(--text-primary);line-height:1;`;
+            span.textContent = imgEl.dataset.letter || '•';
+            imgEl.replaceWith(span);
+        }
+    };
+}
+
+export function buildShortcutIconHtml(config = {}, { fallbackFontSize = '22px' } = {}) {
+    const title = config.title || 'Link';
+    const url = config.url || '#';
+    const firstLetter = title.trim().charAt(0).toUpperCase() || '•';
+
+    const customIconUrl = (config.iconUrl || '').trim();
+    let userIcon = (config.icon !== undefined ? config.icon : '').trim();
+    if (userIcon === '🔗' || userIcon === '🌐') userIcon = '';
+
+    if (customIconUrl) {
+        return `<img src="${escapeAttr(customIconUrl)}" alt="${escapeAttr(title)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" data-step="9" data-letter="${escapeAttr(firstLetter)}" data-fsize="${escapeAttr(fallbackFontSize)}" onerror="if(window.__advanceShortcutFavicon)window.__advanceShortcutFavicon(this,false)" draggable="false" />`;
     }
+    if (userIcon) {
+        return `<span style="font-size:20px;font-weight:600;color:var(--text-primary);line-height:1;">${escapeAttr(userIcon)}</span>`;
+    }
+
+    const serviceSvg = detectServiceIcon(url, title);
+    if (serviceSvg) return serviceSvg;
+
+    const { hostname, origin, fullUrl } = parseUrlMeta(url);
+    const fav0 = `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(fullUrl)}&size=128`;
+    const fav1 = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128`;
+    const fav2 = `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`;
+    const fav3 = `${origin}/favicon.ico`;
+
+    return `<img src="${escapeAttr(fav0)}" alt="${escapeAttr(title)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" data-step="0" data-fav1="${escapeAttr(fav1)}" data-fav2="${escapeAttr(fav2)}" data-fav3="${escapeAttr(fav3)}" data-letter="${escapeAttr(firstLetter)}" data-fsize="${escapeAttr(fallbackFontSize)}" onload="if(window.__advanceShortcutFavicon)window.__advanceShortcutFavicon(this,true)" onerror="if(window.__advanceShortcutFavicon)window.__advanceShortcutFavicon(this,false)" draggable="false" />`;
 }
 
 export default class ShortcutWidget extends BaseWidget {
@@ -140,7 +222,7 @@ export default class ShortcutWidget extends BaseWidget {
             type: 'shortcut',
             label: 'Web Shortcut',
             author: 'ProSpace',
-            version: '1.5.1',
+            version: '1.5.2',
             description: 'One-tap fluid bookmark with intelligent vector logo detection, multi-source favicon engine, and shape controls.',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>`,
             defaultW: 1, defaultH: 1,
@@ -154,43 +236,7 @@ export default class ShortcutWidget extends BaseWidget {
         const url = this.config.url || '#';
         const shape = this.config.shape || '20px';
         const iconBg = this.config.iconBg || 'transparent';
-        
-        let customIconUrl = (this.config.iconUrl || '').trim();
-        let userIcon = (this.config.icon !== undefined ? this.config.icon : '').trim();
-        if (userIcon === '🔗' || userIcon === '🌐') userIcon = '';
-        
-        let iconContent = '';
-        const firstLetter = title.charAt(0).toUpperCase() || '•';
-
-        // 1. User specified direct custom image URL
-        if (customIconUrl) {
-            iconContent = `<img src="${customIconUrl}" alt="${title}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" onerror="this.onerror=null; this.outerHTML='<span style=\\'font-weight:700;font-size:22px;color:var(--text-primary);\\'>${firstLetter}</span>'" draggable="false" />`;
-        } 
-        // 2. User specified explicit text/symbol/emoji
-        else if (userIcon) {
-            iconContent = `<span style="font-size: 20px; font-weight: 600; color: var(--text-primary);">${userIcon}</span>`;
-        } 
-        // 3. Smart Detection: Built-in verified SVG for popular services (Gmail, Translate, ChatGPT, etc.)
-        else {
-            const serviceSvg = detectServiceIcon(url, title);
-            if (serviceSvg) {
-                iconContent = serviceSvg;
-            } else {
-                // 4. Multi-tier High-Res Favicon Fallback (Google faviconV2 primary for accurate icons)
-                const domain = extractDomain(url);
-                const fullUrl = url && url.startsWith('http') ? url : `https://${domain}`;
-                const primaryFav = `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(fullUrl)}&size=128`;
-                const secondaryFav = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
-                const tertiaryFav = `https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`;
-
-                iconContent = `
-                    <img src="${primaryFav}" alt="${title}" 
-                        style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" 
-                        onerror="if (!this.dataset.step) { this.dataset.step='1'; this.src='${secondaryFav}'; } else if (this.dataset.step === '1') { this.dataset.step='2'; this.src='${tertiaryFav}'; } else { this.onerror=null; this.outerHTML='<span style=\\'font-weight:700;font-size:22px;color:var(--text-primary);\\'>${firstLetter}</span>'; }" 
-                        draggable="false" />
-                `;
-            }
-        }
+        const iconContent = buildShortcutIconHtml(this.config, { fallbackFontSize: '22px' });
 
         const isHorizontal = (this.config.w || 1) >= 2 && (this.config.h || 1) === 1;
         const iconSize = isHorizontal ? '38px' : '42px';

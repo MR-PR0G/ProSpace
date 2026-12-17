@@ -1,14 +1,14 @@
 import { GridEngine } from './grid.js';
 import { StorageEngine } from './storage.js';
 import { widgetHub } from './hub.js';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.19';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon } from '../widgets/shortcut.js';
-import '../widgets/shortcut.js';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.19';
+import '../widgets/shortcut.js?v=0.7.19';
 import '../widgets/search.js';
 import '../widgets/checklist.js';
-import '../widgets/folder.js';
+import '../widgets/folder.js?v=0.7.19';
 import '../widgets/clock.js';
 import '../widgets/notes.js';
 import '../widgets/community/finance.js';
@@ -278,7 +278,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.18';
+        const runningVer = '0.7.19';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -330,7 +330,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.18') {
+            if (targetClean === '0.7.19') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -3799,8 +3799,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.18",
-                progridVersion: "0.7.18",
+                prospaceVersion: "0.7.19",
+                progridVersion: "0.7.19",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -4202,22 +4202,9 @@ window.openFolderPopup = function(folderId) {
             item.className = "folder-expanded-item";
             item.style.cursor = "pointer";
             
-            let uIcon = (ch.icon !== undefined ? ch.icon : '').trim();
-            if (uIcon === '🔗' || uIcon === '🌐') uIcon = '';
-            let iconHtml = uIcon;
-            let iconBg = ch.iconBg || 'transparent';
-            let shape = ch.shape || '20px';
-
-            if (!iconHtml) {
-                const vecSvg = detectServiceIcon(ch.url, ch.title);
-                if (vecSvg) {
-                    iconHtml = vecSvg;
-                } else {
-                    const favUrl = `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(ch.url || '')}&size=128`;
-                    const fallbackSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
-                    iconHtml = `<img src="${favUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" onerror="this.outerHTML='${fallbackSvg.replace(/"/g, '&quot;')}'" draggable="false" />`;
-                }
-            }
+            const iconBg = ch.iconBg || 'transparent';
+            const shape = ch.shape || '20px';
+            const iconHtml = buildShortcutIconHtml(ch, { fallbackFontSize: '18px' });
             
             item.innerHTML = `
                 <div class="folder-expanded-icon-box" style="border-radius:${shape}; background:${iconBg};">${iconHtml}</div>
@@ -5249,7 +5236,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.18') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.19') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5344,10 +5331,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.18';
+            if (verBadge) verBadge.textContent = 'v0.7.19';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.18')) {
-                subTitle.textContent = 'Running official v0.7.18 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.19')) {
+                subTitle.textContent = 'Running official v0.7.19 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5370,7 +5357,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.18';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.19';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5387,7 +5374,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.18 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.19 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5395,7 +5382,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.18';
+                const currentVersion = '0.7.19';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5439,7 +5426,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.18.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.19.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5465,7 +5452,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.18 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.19 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');
