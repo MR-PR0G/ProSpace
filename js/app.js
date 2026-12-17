@@ -297,7 +297,13 @@ function applyGlobalStyles() {
     if (blurValLabel) blurValLabel.textContent = `${state.blurValue}px`;
 
     document.querySelectorAll('.bg-thumb').forEach(t => t.style.borderColor = 'transparent');
-    const activeThumb = document.querySelector(`.bg-thumb[data-preset="${state.presetBg}"]`);
+    let activeThumb = null;
+    if (state.presetBg === 'custom' && state.customBg) {
+        activeThumb = Array.from(document.querySelectorAll('.bg-thumb.custom-grad-thumb'))
+            .find(t => t.getAttribute('data-custom-grad') === state.customBg) || null;
+    } else {
+        activeThumb = document.querySelector(`.bg-thumb[data-preset="${state.presetBg}"]:not(.custom-grad-thumb)`);
+    }
     if (activeThumb) activeThumb.style.borderColor = 'var(--text-primary)';
 
     if (state.presetBg === 'custom') {
@@ -2497,14 +2503,66 @@ function setupWallpaperGallery() {
         resetBgBtn.addEventListener('click', () => {
             galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
             localStorage.removeItem('progrid_offline_wallpaper');
+            localStorage.removeItem('progrid_custom_gradients');
+            renderCustomGradientThumbs();
             state.presetBg = '1';
             state.customBg = null;
             applyGlobalStyles();
             StorageEngine.save(state);
             if (navigator.vibrate) navigator.vibrate(25);
-            if (window.showToast) window.showToast('Background reset to default');
+            if (window.showToast) window.showToast('Background & custom colors reset to default');
         });
     }
+}
+
+const CUSTOM_GRADIENTS_KEY = 'progrid_custom_gradients';
+
+function loadCustomGradients() {
+    try {
+        const raw = localStorage.getItem(CUSTOM_GRADIENTS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveCustomGradients(list) {
+    try {
+        localStorage.setItem(CUSTOM_GRADIENTS_KEY, JSON.stringify((list || []).slice(-6)));
+    } catch (_) {}
+}
+
+function renderCustomGradientThumbs() {
+    const presetsList = document.getElementById('bg-presets-list');
+    const addBtn = document.getElementById('custom-bg-btn');
+    if (!presetsList || !addBtn) return;
+
+    presetsList.querySelectorAll('.bg-thumb.custom-grad-thumb').forEach(el => el.remove());
+
+    const list = loadCustomGradients();
+    list.forEach(item => {
+        if (!item || !item.gradient) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bg-thumb custom-grad-thumb';
+        btn.setAttribute('data-preset', 'custom');
+        btn.setAttribute('data-custom-grad', item.gradient);
+        btn.title = 'Custom Dual Gradient';
+        btn.style.background = item.gradient;
+        btn.addEventListener('click', () => {
+            state.presetBg = 'custom';
+            state.customBg = item.gradient;
+            localStorage.removeItem('progrid_offline_wallpaper');
+            const galleryContainer = document.getElementById('wallpaper-gallery-container');
+            if (galleryContainer) {
+                galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
+            }
+            applyGlobalStyles();
+            StorageEngine.save(state);
+        });
+        presetsList.insertBefore(btn, addBtn);
+    });
 }
 
 function setupGradientStudio() {
@@ -2524,6 +2582,8 @@ function setupGradientStudio() {
     const duoButtons = document.querySelectorAll('.gradient-duo-btn');
 
     if (!modal || !openBtn) return;
+
+    renderCustomGradientThumbs();
 
     let currentDir = '135deg';
 
@@ -2598,6 +2658,11 @@ function setupGradientStudio() {
             if (galleryContainer) {
                 galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
             }
+
+            const existingGrads = loadCustomGradients().filter(g => g && g.gradient !== grad);
+            existingGrads.push({ id: `cg_${Date.now()}`, gradient: grad });
+            saveCustomGradients(existingGrads);
+            renderCustomGradientThumbs();
 
             applyGlobalStyles();
             StorageEngine.save(state);

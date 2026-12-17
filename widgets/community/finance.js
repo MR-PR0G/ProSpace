@@ -775,11 +775,17 @@ const FINANCE_STYLES_CSS = `
         padding: 2px; border-radius: 9px; flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
     }
     .fin-modal-tf-bar::-webkit-scrollbar { display: none; }
+    .fin-diag-card {
+        width: 100%; max-width: 380px; height: auto; max-height: 88dvh;
+        overflow-y: auto; border-radius: 18px; padding: 16px 18px;
+        box-sizing: border-box;
+    }
     @media (max-width: 540px) {
         #fin-tv-modal { padding: 6px !important; }
         .fin-modal-card { height: min(94dvh, 660px); border-radius: 16px; padding: 10px; gap: 6px; }
         .fin-modal-actions button { padding: 4px 7px !important; font-size: 10px !important; border-radius: 8px !important; }
         #fin-tv-close { width: 26px !important; height: 26px !important; padding: 0 !important; font-size: 15px !important; }
+        #fin-modal-diag-btn { width: 24px !important; height: 24px !important; padding: 0 !important; border-radius: 50% !important; }
         #fin-tv-feed-status { display: none; }
         .fin-modal-search-wrap { flex: 1 1 92px; min-width: 84px; }
         #fin-tv-search { padding: 5px 7px !important; font-size: 11px !important; }
@@ -807,7 +813,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.4.1',
+            version: '3.5.0',
             downloads: '11.2k',
             description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
             defaultConfig: {
@@ -1024,12 +1030,22 @@ export default class FinanceWidget extends BaseWidget {
         return 297500;
     }
 
+    isIranianMarketAsset(asset) {
+        if (!asset) return false;
+        return asset.id === 'USDIRR' || asset.id === 'USDT' || asset.id === 'GOLD_18K' || asset.id === 'COIN';
+    }
+
+    getInlineChartTimeframe(asset) {
+        return this.supportsIntradayOhlc(asset) ? '1H' : '1D';
+    }
+
     getAssetCurrency(asset) {
-        if (!asset) return this.config.baseCurrency || 'IRT';
+        if (!asset) return 'USD';
+        if (!this.isIranianMarketAsset(asset)) return 'USD';
         if (asset.id === 'USDIRR') return 'IRT';
         const map = this.config.assetCurrencies || {};
         if (map[asset.id] === 'USD' || map[asset.id] === 'IRT') return map[asset.id];
-        return this.config.baseCurrency || 'IRT';
+        return 'IRT';
     }
 
     generateSynthetic24h(asset) {
@@ -1078,15 +1094,15 @@ export default class FinanceWidget extends BaseWidget {
         const effKey = this.resolveValidRange(asset, tfKey, true);
         const key = `${asset.id}_${effKey}`;
         const cached = this.ohlcCache && this.ohlcCache[key];
-        if (Array.isArray(cached) && cached.length >= 12) {
+        if (Array.isArray(cached) && cached.length >= 6) {
             return cached.map(b => b.length >= 6 ? b : [Date.now(), b[0], b[1], b[2], b[3], 0]);
         }
         const dailyKey = `${asset.id}_1D`;
         const tf = CHART_TIMEFRAMES[effKey];
-        if (tf?.agg && Array.isArray(this.ohlcCache?.[dailyKey]) && this.ohlcCache[dailyKey].length >= 12) {
+        if (tf?.agg && Array.isArray(this.ohlcCache?.[dailyKey]) && this.ohlcCache[dailyKey].length >= 6) {
             return aggregateOhlcBars(this.ohlcCache[dailyKey], tf.agg);
         }
-        return this.generateOhlcSeries(asset, effKey);
+        return [];
     }
 
     async fetchKlinesForTimeframe(assetId, tfKey = '1D', force = false) {
@@ -1246,22 +1262,20 @@ export default class FinanceWidget extends BaseWidget {
                 } catch (_) {}
             }
 
-            // Preserve existing cached historical data instead of overwriting with synthetic waves if network fails
+            // Preserve existing cached historical data instead of fabricating synthetic waves
             const existingCached = this.ohlcCache?.[key];
-            if (Array.isArray(existingCached) && existingCached.length >= 12) {
+            if (Array.isArray(existingCached) && existingCached.length >= 6) {
                 this.ohlcMeta[key] = { source: 'Offline Cached History', isReal: true };
                 return existingCached;
             }
-            if (tf.agg && Array.isArray(this.ohlcCache?.[`${assetId}_1D`]) && this.ohlcCache[`${assetId}_1D`].length >= 12) {
+            if (tf.agg && Array.isArray(this.ohlcCache?.[`${assetId}_1D`]) && this.ohlcCache[`${assetId}_1D`].length >= 6) {
                 const aggBars = aggregateOhlcBars(this.ohlcCache[`${assetId}_1D`], tf.agg);
                 this.ohlcMeta[key] = { source: 'Offline Cached History', isReal: true };
                 return aggBars;
             }
 
-            const derived = this.generateOhlcSeries(asset, effKey);
-            this.ohlcCache[key] = derived;
-            this.ohlcMeta[key] = { source: 'Offline Estimated Baseline', isReal: false };
-            return derived;
+            this.ohlcMeta[key] = { source: 'Waiting for Live Market Data', isReal: false };
+            return [];
         })();
 
         this._pendingKlines.set(key, task);
@@ -1347,14 +1361,20 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     updateConnectionDotDom(boxEl = null) {
-        const root = boxEl || (typeof document !== 'undefined' ? document.getElementById(`fin-w-${this.config.id}`) : null);
-        if (!root) return;
-        const dot = root.querySelector(`#fin-diag-dot-${this.config.id}`);
-        const btn = root.querySelector(`#fin-diag-${this.config.id}`);
-        if (!dot) return;
         const st = this.getUiConnectionStatus();
-        dot.className = `fin-diag-dot ${st.dotClass}`;
-        if (btn) btn.title = `${st.label} — Tap for Feed Diagnostics`;
+        const root = boxEl || (typeof document !== 'undefined' ? document.getElementById(`fin-w-${this.config.id}`) : null);
+        if (root) {
+            const dot = root.querySelector(`#fin-diag-dot-${this.config.id}`);
+            const btn = root.querySelector(`#fin-diag-${this.config.id}`);
+            if (dot) dot.className = `fin-diag-dot ${st.dotClass}`;
+            if (btn) btn.title = `${st.label} — Tap for Feed Diagnostics`;
+        }
+        if (typeof document !== 'undefined') {
+            const modalDot = document.getElementById('fin-modal-diag-dot');
+            const modalBtn = document.getElementById('fin-modal-diag-btn');
+            if (modalDot) modalDot.className = `fin-diag-dot ${st.dotClass}`;
+            if (modalBtn) modalBtn.title = `${st.label} — Tap for Feed Diagnostics`;
+        }
     }
 
     async fetchLiveRates(activeBox = null) {
@@ -1450,18 +1470,21 @@ export default class FinanceWidget extends BaseWidget {
             } catch {}
         })();
 
-        // Fetch historical OHLC on initial load, cache miss, or every 3 minutes + ensure _1D base offline cache is populated
+        // Fetch historical OHLC on initial load, cache miss, or every 3 minutes + ensure _1D & inline timeframe cache are populated
         const needFullKlines = !this._lastKlinesSyncTs
             || (Date.now() - this._lastKlinesSyncTs > 180000)
             || trackedIds.some(aid => {
-                const effR = this.resolveValidRange(this.getAsset(aid), activeRange, false);
-                return !Array.isArray(this.ohlcCache?.[`${aid}_${effR}`]) || this.ohlcCache[`${aid}_${effR}`].length < 12;
+                const effR = this.getInlineChartTimeframe(this.getAsset(aid));
+                return !Array.isArray(this.ohlcCache?.[`${aid}_${effR}`]) || this.ohlcCache[`${aid}_${effR}`].length < 6;
             });
-        const needBase1dIds = trackedIds.filter(aid => !Array.isArray(this.ohlcCache?.[`${aid}_1D`]) || this.ohlcCache[`${aid}_1D`].length < 12);
+        const needBase1dIds = trackedIds.filter(aid => !Array.isArray(this.ohlcCache?.[`${aid}_1D`]) || this.ohlcCache[`${aid}_1D`].length < 6);
+        const inlineTfTasks = needFullKlines
+            ? trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, this.getInlineChartTimeframe(this.getAsset(aid))))
+            : [];
         const klinesTask = needFullKlines
             ? Promise.allSettled([
-                ...trackedIds.map(aid => this.fetchKlinesForTimeframe(aid, activeRange)),
-                ...needBase1dIds.map(aid => this.fetchKlinesForTimeframe(aid, '1D'))
+                ...inlineTfTasks,
+                ...needBase1dIds.filter(aid => this.getInlineChartTimeframe(this.getAsset(aid)) !== '1D').map(aid => this.fetchKlinesForTimeframe(aid, '1D'))
             ]).then(() => { this._lastKlinesSyncTs = Date.now(); })
             : Promise.resolve();
 
@@ -1719,19 +1742,29 @@ export default class FinanceWidget extends BaseWidget {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
 
-        const tfKey = this.resolveValidRange(asset, this.config.chartRange, false);
+        const tfKey = this.getInlineChartTimeframe(asset);
         const tfSpec = CHART_TIMEFRAMES[tfKey] || CHART_TIMEFRAMES['1D'];
         if (this._inlineRangeKey !== tfKey) {
             this._inlineRangeKey = tfKey;
             this.inlineVisibleBars = tfSpec.inlineVisible || 34;
         }
         const allBars = this.getOhlcSeries(asset, tfKey);
+        const isLight = typeof document !== 'undefined' && document.body.classList.contains('light-mode');
+        if (!allBars.length) {
+            ctx.font = '600 10.5px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = isLight ? '#64748b' : '#94a3b8';
+            const offlineMsg = (typeof navigator !== 'undefined' && navigator.onLine === false)
+                ? 'Offline — Waiting for market sync'
+                : 'Loading real market candles...';
+            ctx.fillText(offlineMsg, w / 2, h / 2);
+            return;
+        }
         const effVisible = Math.max(10, Math.min(this.inlineVisibleBars, allBars.length > 18 ? allBars.length - 6 : allBars.length));
         const { slice, clampedOffset } = computeVisibleSlice(allBars, effVisible, this.inlineScrollOffset);
         this.inlineScrollOffset = clampedOffset;
         if (!slice.length) return;
-
-        const isLight = typeof document !== 'undefined' && document.body.classList.contains('light-mode');
         const rightAxisW = Math.min(62, Math.max(46, Math.round(w * 0.16)));
         const plotW = w - rightAxisW;
         const topPad = 14;
@@ -1891,10 +1924,7 @@ export default class FinanceWidget extends BaseWidget {
         const coordsH = (this.config.h !== undefined) ? this.config.h : (this.config.defaultH || 2);
         const isCompact = (coordsH === 1);
         const isNarrow2x2 = (!isCompact && coordsW <= 2);
-        const primaryForRange = trackedAssets[0];
-        const allQuick = this.getSupportedRanges(primaryForRange, false);
-        const quickRanges = isNarrow2x2 ? (this.supportsIntradayOhlc(primaryForRange) ? ['15m', '1H', '1D'] : ['1D', '1W', '1M']) : allQuick;
-        const activeRange = this.resolveValidRange(primaryForRange, this.config.chartRange, false);
+        const hasAnyIRT = trackedAssets.some(a => this.getAssetCurrency(a) === 'IRT');
         const conn = this.getUiConnectionStatus();
         ensureFinanceStyles();
 
@@ -1906,7 +1936,7 @@ export default class FinanceWidget extends BaseWidget {
                     </span>
                     <span class="fin-asset-sym">${count === 1 ? trackedAssets[0].symbol : (count === 2 ? `${trackedAssets[0].symbol} & ${trackedAssets[1].symbol}` : `Markets (${count})`)}</span>
                     ${(count === 1 && !isNarrow2x2) ? `<span class="fin-asset-fullname">${trackedAssets[0].name}</span>` : ''}
-                    <span class="fin-currency-indicator">${isIRT ? 'TMN' : 'USD'}</span>
+                    <span class="fin-currency-indicator">${hasAnyIRT ? 'TMN' : 'USD'}</span>
                 </div>
                 <div class="fin-controls-right">
                     <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="Open Full Pro Terminal & TradingView" aria-label="TradingView Chart">
@@ -1969,9 +1999,7 @@ export default class FinanceWidget extends BaseWidget {
             if (count === 1) {
                 const asset = trackedAssets[0];
                 const isUp = (asset.change || 0) >= 0;
-                const rangesHtml = quickRanges.map(rk => `
-                    <button type="button" class="fin-range-btn ${activeRange === rk ? 'active' : ''}" data-range="${rk}">${rk}</button>
-                `).join('');
+                const inlineTf = this.getInlineChartTimeframe(asset);
 
                 bodyHtml = `
                     <div class="fin-hero-inline">
@@ -1981,15 +2009,12 @@ export default class FinanceWidget extends BaseWidget {
                                 ${isUp ? '▲' : '▼'} ${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%
                             </span>
                         </div>
-                        <div class="fin-range-bar" id="fin-range-bar-${id}">
-                            ${rangesHtml}
-                        </div>
                     </div>
                     ${showChart ? `
                         <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Drag horizontally to scroll history • Tap to open Pro Terminal">
                             <canvas class="fin-inline-canvas" id="fin-inline-canvas-${id}"></canvas>
                             <div class="fin-inline-hud">
-                                <span id="fin-inline-hud-text-${id}">${activeRange} • Drag to scroll</span>
+                                <span id="fin-inline-hud-text-${id}">${inlineTf} • Tap for full timeframes</span>
                                 <button type="button" class="fin-jump-live-btn" id="fin-jump-live-${id}">Live &rsaquo;|</button>
                             </div>
                         </div>
@@ -1999,7 +2024,9 @@ export default class FinanceWidget extends BaseWidget {
                 const rowsHtml = trackedAssets.map(asset => {
                     const isUp = (asset.change || 0) >= 0;
                     const fullPriceStr = this.formatPrice(asset.price, asset);
-                    const curBtn = asset.id === 'USDIRR' ? '' : `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
+                    const curBtn = (this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR')
+                        ? `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`
+                        : '';
                     return `
                         <div class="fin-list-row" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${fullPriceStr}">
                             <div style="display:flex; align-items:center; gap:6px; min-width:0;">
@@ -2017,20 +2044,18 @@ export default class FinanceWidget extends BaseWidget {
                 bodyHtml = `<div style="flex:1; display:flex; flex-direction:column; justify-content:${count <= 2 ? 'space-evenly' : 'flex-start'}; gap:5px; min-height:0; overflow-y:auto;">${rowsHtml}</div>`;
             } else if (count === 2) {
                 const chartStyle = this.config.chartStyle || 'candles';
-                const dualRanges = trackedAssets.some(a => this.supportsIntradayOhlc(a)) ? WIDGET_QUICK_RANGES : DAILY_QUICK_RANGES;
-                const rangesHtml = dualRanges.map(rk => `
-                    <button type="button" class="fin-range-btn ${activeRange === rk ? 'active' : ''}" data-range="${rk}">${rk}</button>
-                `).join('');
-                const tfSvgBars = Math.min(44, CHART_TIMEFRAMES[activeRange]?.inlineVisible || 34);
                 const cardsHtml = trackedAssets.map(asset => {
                     const isUp = (asset.change || 0) >= 0;
-                    const aRange = this.resolveValidRange(asset, activeRange, false);
+                    const aRange = this.getInlineChartTimeframe(asset);
+                    const tfSvgBars = Math.min(44, CHART_TIMEFRAMES[aRange]?.inlineVisible || 34);
                     const ohlcBars = this.getOhlcSeries(asset, aRange);
                     const pts = ohlcBars.slice(-tfSvgBars).map(b => b[4]);
                     const chart = this.buildSmoothSvgPath(pts, 140, 56);
                     const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 140, 56, tfSvgBars) : '';
                     const fullPriceStr = this.formatPrice(asset.price, asset);
-                    const curBtn = asset.id === 'USDIRR' ? '' : `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
+                    const curBtn = (this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR')
+                        ? `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`
+                        : '';
                     return `
                         <div class="fin-dual-card" data-tv-asset="${asset.id}" style="cursor:pointer;" title="${asset.name || asset.symbol}: ${fullPriceStr} (Tap for Scrollable Pro Chart)">
                             <div class="fin-dual-top">
@@ -2045,7 +2070,7 @@ export default class FinanceWidget extends BaseWidget {
                                 <div class="fin-dual-price" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
                             </div>
                             <svg class="fin-mini-sparkline" viewBox="0 0 140 56" preserveAspectRatio="none">
-                                ${chartStyle === 'candles' ? candleSvg : `
+                                ${ohlcBars.length === 0 ? `<line x1="8" y1="28" x2="132" y2="28" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>` : (chartStyle === 'candles' ? candleSvg : `
                                     <defs>
                                         <linearGradient id="fin-dgrad-${id}-${asset.id}" x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
@@ -2054,21 +2079,19 @@ export default class FinanceWidget extends BaseWidget {
                                     </defs>
                                     <path d="${chart.areaD}" fill="url(#fin-dgrad-${id}-${asset.id})"/>
                                     <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="2" stroke-linecap="round"/>
-                                `}
+                                `)}
                             </svg>
                         </div>
                     `;
                 }).join('');
-                bodyHtml = `
-                    <div class="fin-range-bar" style="align-self:flex-end; margin-top:-2px;">${rangesHtml}</div>
-                    <div class="fin-dual-grid">${cardsHtml}</div>
-                `;
+                bodyHtml = `<div class="fin-dual-grid">${cardsHtml}</div>`;
             } else if (count === 3) {
                 const heroAsset = trackedAssets[0];
                 const heroIsUp = (heroAsset.change || 0) >= 0;
                 const subCardsHtml = trackedAssets.slice(1).map(sub => {
                     const isUp = (sub.change || 0) >= 0;
-                    const pts = this.getOhlcSeries(sub, activeRange).slice(-32).map(b => b[4]);
+                    const subTf = this.getInlineChartTimeframe(sub);
+                    const pts = this.getOhlcSeries(sub, subTf).slice(-32).map(b => b[4]);
                     const chart = this.buildSmoothSvgPath(pts, 80, 22);
                     return `
                         <div class="fin-tri-subcard" data-tv-asset="${sub.id}" style="cursor:pointer;">
@@ -2081,7 +2104,7 @@ export default class FinanceWidget extends BaseWidget {
                             </div>
                             <div class="fin-tri-subcard-price" data-live-asset-price="${sub.id}">${this.formatPrice(sub.price, sub)}</div>
                             <svg style="width:100%; height:22px;" viewBox="0 0 80 22" preserveAspectRatio="none">
-                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>
+                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line x1="4" y1="11" x2="76" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
                             </svg>
                         </div>
                     `;
@@ -2109,7 +2132,8 @@ export default class FinanceWidget extends BaseWidget {
             } else {
                 const quadHtml = trackedAssets.map(asset => {
                     const isUp = (asset.change || 0) >= 0;
-                    const pts = this.getOhlcSeries(asset, activeRange).slice(-28).map(b => b[4]);
+                    const qTf = this.getInlineChartTimeframe(asset);
+                    const pts = this.getOhlcSeries(asset, qTf).slice(-28).map(b => b[4]);
                     const chart = this.buildSmoothSvgPath(pts, 70, 22);
                     return `
                         <div class="fin-quad-card" data-tv-asset="${asset.id}" style="cursor:pointer;">
@@ -2122,7 +2146,7 @@ export default class FinanceWidget extends BaseWidget {
                             </div>
                             <div class="fin-quad-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset)}</div>
                             <svg class="fin-quad-sparkline" viewBox="0 0 70 22" preserveAspectRatio="none">
-                                <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>
+                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line x1="4" y1="11" x2="66" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
                             </svg>
                         </div>
                     `;
@@ -2541,7 +2565,18 @@ export default class FinanceWidget extends BaseWidget {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, w, h);
 
-            if (!activeBars || activeBars.length === 0) return;
+            if (!activeBars || activeBars.length === 0) {
+                ctx.font = '600 12px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = textMuted;
+                const msg = (typeof navigator !== 'undefined' && navigator.onLine === false)
+                    ? 'Offline — No cached history for this timeframe yet'
+                    : 'Loading real market candles...';
+                ctx.fillText(msg, w / 2, h / 2);
+                if (readout) readout.innerHTML = `<span>${msg}</span>`;
+                return;
+            }
 
             const maxVis = activeBars.length > 24 ? activeBars.length - 6 : activeBars.length;
             modalVisibleCount = Math.max(12, Math.min(maxVis, modalVisibleCount));
@@ -2806,6 +2841,8 @@ export default class FinanceWidget extends BaseWidget {
             const isTracked = trackedIds.includes(activeAssetId);
             const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'TON', 'BNB', 'XRP', 'GOLD']));
             const isIRT = this.getAssetCurrency(asset) === 'IRT';
+            const canToggleCur = this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR';
+            const modalConn = this.getUiConnectionStatus();
 
             const assetPillsHtml = quickSet.map(aid => {
                 const a = this.getAsset(aid);
@@ -2855,8 +2892,11 @@ export default class FinanceWidget extends BaseWidget {
                         <div class="fin-modal-actions">
                             ${!useTv ? `<button type="button" id="fin-pro-jump-live" style="display:none; padding:5px 9px; border-radius:9px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.22); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">Live &rsaquo;|</button>` : ''}
                             ${!isTracked ? `<button type="button" id="fin-tv-pin-btn" style="padding:5px 9px; border-radius:9px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.16); color:#34d399; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">+ Add</button>` : ''}
-                            ${asset.id !== 'USDIRR' ? `<button type="button" id="fin-tv-cur-btn" style="padding:5px 8px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.06); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">${isIRT ? 'TMN' : 'USD'}</button>` : ''}
+                            ${canToggleCur ? `<button type="button" id="fin-tv-cur-btn" style="padding:5px 8px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(255,255,255,0.06); color:${textMain}; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">${isIRT ? 'TMN' : 'USD'}</button>` : ''}
                             ${canUseTv ? `<button type="button" id="fin-tv-mode-btn" style="padding:5px 9px; border-radius:9px; border:1px solid ${cardBorder}; background:rgba(59,130,246,0.16); color:#60a5fa; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">${useTv ? 'OHLC' : 'TV'}</button>` : ''}
+                            <button type="button" class="fin-icon-btn" id="fin-modal-diag-btn" title="${modalConn.label} — Tap for Feed Diagnostics" aria-label="Connection Status" style="width:28px; height:28px; flex-shrink:0;">
+                                <span class="fin-diag-dot ${modalConn.dotClass}" id="fin-modal-diag-dot"></span>
+                            </button>
                             <button type="button" id="fin-tv-close" style="width:28px; height:28px; border-radius:50%; border:none; background:rgba(255,255,255,0.08); color:${textMuted}; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;">&times;</button>
                         </div>
                     </div>
@@ -2904,6 +2944,7 @@ export default class FinanceWidget extends BaseWidget {
             `;
 
             modal.querySelector('#fin-tv-close').addEventListener('click', closeTvModal);
+            modal.querySelector('#fin-modal-diag-btn')?.addEventListener('click', () => this.openDiagnosticsModal());
 
             const jumpLive = modal.querySelector('#fin-pro-jump-live');
             if (jumpLive) {
@@ -3173,7 +3214,7 @@ export default class FinanceWidget extends BaseWidget {
         modal.id = 'fin-diag-modal';
         modal.innerHTML = `
             <div class="fin-modal-overlay" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:16px;">
-                <div class="fin-modal-card" style="width:100%; max-width:380px; background:${sheetBg}; border:1px solid ${sheetBorder}; border-radius:18px; padding:18px; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:${txtMain}; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
+                <div class="fin-diag-card" style="background:${sheetBg}; border:1px solid ${sheetBorder}; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:${txtMain}; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; border-bottom:1px solid ${sheetBorder}; padding-bottom:10px;">
                         <div style="display:flex; align-items:center; gap:8px;">
                             <span style="width:9px; height:9px; border-radius:50%; background:${dotColor}; box-shadow:0 0 8px ${dotColor};"></span>
