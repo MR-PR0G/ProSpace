@@ -763,258 +763,470 @@ if (typeof window !== 'undefined') {
 
 const FINANCE_STYLES_CSS = `
     .fin-w-box {
+        --fin-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.022));
+        --fin-card-border: rgba(255, 255, 255, 0.085);
+        --fin-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+        --fin-soft-bg: rgba(255, 255, 255, 0.04);
+        --fin-soft-border: rgba(255, 255, 255, 0.07);
+        --fin-up: #10b981;
+        --fin-down: #ef4444;
         width: 100%; height: 100%; box-sizing: border-box;
-        padding: 8px 10px; display: flex; flex-direction: column;
-        justify-content: space-between; overflow: hidden; position: relative;
-        user-select: none; gap: 4px;
+        padding: 8px; display: flex; flex-direction: column;
+        gap: 6px; overflow: hidden; position: relative;
+        user-select: none; -webkit-user-select: none;
+        color: var(--text-primary);
+    }
+    body.light-mode .fin-w-box {
+        --fin-card-bg: linear-gradient(180deg, rgba(15, 23, 42, 0.055), rgba(15, 23, 42, 0.02));
+        --fin-card-border: rgba(15, 23, 42, 0.085);
+        --fin-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+        --fin-soft-bg: rgba(15, 23, 42, 0.04);
+        --fin-soft-border: rgba(15, 23, 42, 0.07);
     }
     .fin-w-box.fin-is-h1 {
-        padding: 5px 8px; flex-direction: row; align-items: center; gap: 6px;
+        padding: 5px 6px; flex-direction: row; align-items: stretch; gap: 5px;
     }
-    .fin-h1-strip {
-        flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px;
-        height: 100%; overflow: hidden;
+    .fin-is-2x2 .fin-top-bar .fin-asset-sym { font-size: 9px; }
+    .fin-is-2x2 .fin-top-bar .fin-asset-badge { gap: 4px; padding: 2px 5px; }
+    .fin-body {
+        flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px;
     }
-    .fin-h1-item {
-        flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between;
-        gap: 5px; padding: 4px 7px; border-radius: 9px;
-        background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
-        cursor: pointer; height: 100%; max-height: 46px; box-sizing: border-box; overflow: hidden;
+    .fin-surface {
+        background: var(--fin-card-bg);
+        border: 1px solid var(--fin-card-border);
+        box-shadow: var(--fin-card-shadow);
     }
-    body.light-mode .fin-h1-item {
-        background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08);
-    }
-    .fin-h1-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
-    .fin-h1-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; }
-    .fin-h1-actions { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0; }
-    .fin-w-box.fin-is-2x2 .fin-asset-fullname { display: none; }
-    .fin-w-box.fin-is-2x2 .fin-price-large { font-size: 15px; }
-    .fin-w-box.fin-is-2x2 .fin-dual-grid { grid-template-columns: 1fr; gap: 5px; }
-    .fin-list-row {
-        display: flex; align-items: center; justify-content: space-between; gap: 6px;
-        padding: 6px 8px; border-radius: 10px;
-        background: rgba(0, 0, 0, 0.16); border: 1px solid var(--panel-border);
-        cursor: pointer; min-width: 0; overflow: hidden;
-    }
-    body.light-mode .fin-list-row { background: rgba(15, 23, 42, 0.035); }
+
+    /* Top bar */
     .fin-top-bar {
         display: flex; align-items: center; justify-content: space-between;
-        min-height: 22px; width: 100%; flex-shrink: 0; gap: 4px;
+        gap: 5px; min-height: 20px; width: 100%; flex-shrink: 0;
     }
     .fin-asset-badge {
         display: inline-flex; align-items: center; gap: 5px;
-        padding: 2.5px 7px; border-radius: 8px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.09);
+        padding: 2px 6px; border-radius: 8px;
+        background: var(--fin-soft-bg);
+        border: 1px solid var(--fin-soft-border);
         min-width: 0; overflow: hidden;
-    }
-    body.light-mode .fin-asset-badge {
-        background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.1);
     }
     .fin-asset-icon {
         display: inline-flex; align-items: center; justify-content: center;
-        width: 16px; height: 16px; flex-shrink: 0;
+        width: 15px; height: 15px; flex-shrink: 0;
     }
-    .fin-asset-icon svg { width: 16px; height: 16px; display: block; }
+    .fin-asset-icon svg { width: 15px; height: 15px; display: block; border-radius: 50%; }
     .fin-asset-sym {
-        font-size: 11px; font-weight: 800; color: var(--text-primary);
+        font-size: 10.5px; font-weight: 800; letter-spacing: -0.1px; color: var(--text-primary);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .fin-asset-label { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
     .fin-asset-fullname {
-        font-size: 9.5px; color: var(--text-secondary); max-width: 82px;
+        font-size: 9px; color: var(--text-secondary); max-width: 78px;
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .fin-currency-indicator {
-        font-size: 8.5px; font-weight: 800; padding: 1px 4.5px; border-radius: 4px;
-        background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.28);
+        font-size: 7.5px; font-weight: 800; letter-spacing: 0.2px; padding: 1px 4px; border-radius: 4px;
+        background: rgba(56, 189, 248, 0.13); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.22);
         flex-shrink: 0;
     }
-    .fin-controls-right {
-        display: flex; align-items: center; gap: 4px; flex-shrink: 0;
-    }
+    .fin-controls-right { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
     /* Connection Indicator Dot: Solid Green=Live, Steady Amber=Syncing (15s tick), Solid Red=Offline */
     .fin-diag-dot {
         width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
         background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
         transition: background 0.25s ease, box-shadow 0.25s ease;
     }
-    .fin-diag-dot.syncing {
-        background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, 0.9);
-    }
-    .fin-diag-dot.offline {
-        background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
-    }
+    .fin-diag-dot.syncing { background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, 0.9); }
+    .fin-diag-dot.offline { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.85); }
     .fin-icon-btn {
-        width: 22px; height: 22px; border-radius: 50%;
+        width: 20px; height: 20px; border-radius: 50%;
         background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09);
         color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
-        cursor: pointer; transition: transform 0.2s, background 0.15s, color 0.15s; padding: 0;
+        cursor: pointer; transition: transform 0.18s ease, background 0.15s ease, color 0.15s ease;
+        padding: 0; flex-shrink: 0;
     }
     body.light-mode .fin-icon-btn {
         background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.09);
     }
-    .fin-icon-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.15); }
+    .fin-icon-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.13); }
+    body.light-mode .fin-icon-btn:hover { background: rgba(15, 23, 42, 0.08); }
+    .fin-icon-btn:active { transform: scale(0.92); }
     .fin-icon-btn.spinning svg { animation: finSpin 0.75s linear infinite; }
     @keyframes finSpin { 100% { transform: rotate(360deg); } }
 
-    .fin-compact-row {
-        display: flex; align-items: stretch; gap: 4px; width: 100%;
-        flex: 1; min-height: 0; overflow-x: auto;
+    .fin-change-chip {
+        font-size: 8.5px; font-weight: 700; line-height: 1.25; padding: 1.5px 4.5px; border-radius: 999px;
+        display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums;
+        flex-shrink: 0; white-space: nowrap;
     }
-    .fin-compact-card {
-        flex: 1; min-width: 64px; background: rgba(0, 0, 0, 0.18);
-        border: 1px solid var(--panel-border); border-radius: 8px;
-        padding: 3px 5px; display: flex; flex-direction: column;
-        justify-content: center; gap: 1px; overflow: hidden; box-sizing: border-box;
-    }
-    body.light-mode .fin-compact-card,
-    body.light-mode .fin-compact-single {
-        background: rgba(15, 23, 42, 0.04);
-    }
-    .fin-compact-head { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; width: 100%; }
-    .fin-compact-sym { font-size: 9px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fin-mini-chip { font-size: 7.5px !important; padding: 0.5px 2.5px !important; line-height: 1.1; border-radius: 4px; }
-    .fin-compact-price {
-        font-size: clamp(9.5px, 2.5vw, 11px); font-weight: 800; color: var(--text-primary);
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
-    }
+    .fin-change-chip.up { background: rgba(16, 185, 129, 0.13); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.24); }
+    .fin-change-chip.down { background: rgba(239, 68, 68, 0.13); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.24); }
+    body.light-mode .fin-change-chip.up { color: #059669; background: rgba(16, 185, 129, 0.11); }
+    body.light-mode .fin-change-chip.down { color: #dc2626; background: rgba(239, 68, 68, 0.10); }
+    .fin-mini-chip { font-size: 7.5px !important; padding: 1px 3px !important; line-height: 1.15; }
     .fin-cur-toggle {
-        font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
-        background: rgba(56, 189, 248, 0.14); color: #38bdf8;
-        border: 1px solid rgba(56, 189, 248, 0.25); cursor: pointer; flex-shrink: 0;
-    }
-    .fin-compact-single {
-        flex: 1; display: flex; align-items: center; justify-content: space-between;
-        padding: 4px 10px; background: rgba(0, 0, 0, 0.18);
-        border: 1px solid var(--panel-border); border-radius: 9px;
+        font-size: 7.5px; font-weight: 800; line-height: 1.2; padding: 1px 3.5px; border-radius: 4px;
+        background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.22);
+        cursor: pointer; flex-shrink: 0;
     }
 
-    /* Single-Asset Inline Pro Hero + Tall Interactive Chart */
+    .fin-price-large {
+        font-size: 18px; font-weight: 800; color: var(--text-primary);
+        letter-spacing: -0.5px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .fin-w-3 .fin-price-large, .fin-w-4 .fin-price-large { font-size: 21px; }
+    .fin-is-2x2 .fin-price-large { font-size: 16px; letter-spacing: -0.4px; }
+
+    .fin-sparkline {
+        width: 100%; flex: 1 1 auto; min-height: 16px; display: block; overflow: visible;
+    }
+    .fin-placeholder-line { stroke: rgba(148, 163, 184, 0.28); }
+
+    /* h=1 minimal tickers */
+    .fin-h1-strip, .fin-h1-grid, .fin-h1-stack { flex: 1; min-width: 0; min-height: 0; }
+    .fin-h1-strip { display: flex; gap: 4px; align-items: stretch; }
+    .fin-h1-grid {
+        display: grid; grid-template-columns: repeat(var(--fin-cols, 2), minmax(0, 1fr));
+        grid-auto-rows: minmax(0, 1fr); gap: 4px;
+    }
+    .fin-h1-stack { display: flex; flex-direction: column; gap: 3px; }
+    .fin-h1-row {
+        flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center;
+        justify-content: space-between; gap: 4px; padding: 1px 6px; border-radius: 8px;
+        background: var(--fin-soft-bg); border: 1px solid var(--fin-soft-border);
+        cursor: pointer; overflow: hidden;
+    }
+    .fin-h1-row-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .fin-h1-row-left .fin-asset-icon { width: 13px; height: 13px; }
+    .fin-h1-row-left .fin-asset-icon svg { width: 13px; height: 13px; }
+    .fin-h1-row-sym {
+        font-size: 9px; font-weight: 800; color: var(--text-primary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-h1-row-right { display: flex; align-items: center; gap: 3px; min-width: 0; flex-shrink: 0; }
+    .fin-h1-row-price {
+        font-size: 9.5px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .fin-h1-card {
+        flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+        justify-content: center; gap: 2px; padding: 5px 6px; border-radius: 10px;
+        background: var(--fin-card-bg); border: 1px solid var(--fin-card-border);
+        box-shadow: var(--fin-card-shadow); cursor: pointer; overflow: hidden;
+    }
+    .fin-h1-card-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0;
+    }
+    .fin-h1-card-label { display: flex; align-items: center; gap: 3px; min-width: 0; flex: 1; }
+    .fin-h1-card-label .fin-asset-icon { width: 13px; height: 13px; }
+    .fin-h1-card-label .fin-asset-icon svg { width: 13px; height: 13px; }
+    .fin-h1-card-sym {
+        font-size: 9.5px; font-weight: 800; color: var(--text-primary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-h1-card-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 2px; min-width: 0;
+    }
+    .fin-h1-card-price {
+        flex: 1; min-width: 0; font-size: 10.5px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-h1-card .fin-sparkline { min-height: 12px; flex: 1 1 auto; margin-top: 1px; }
+    .fin-h1-grid .fin-h1-card { padding: 4px 6px; gap: 1px; }
+    .fin-h1-grid .fin-h1-card-sym { font-size: 8.5px; }
+    .fin-h1-grid .fin-h1-card-price { font-size: 9.5px; }
+    .fin-h1-grid .fin-change-chip { font-size: 7px !important; padding: 1px 3px !important; }
+    .fin-w-4 .fin-h1-strip .fin-h1-card { padding: 5px 5px; }
+    .fin-w-4 .fin-h1-strip .fin-h1-card-label { gap: 2px; }
+    .fin-w-4 .fin-h1-strip .fin-h1-card-label .fin-asset-icon,
+    .fin-w-4 .fin-h1-strip .fin-h1-card-label .fin-asset-icon svg { width: 12px; height: 12px; }
+    .fin-w-4 .fin-h1-strip .fin-h1-card-sym { font-size: 9px; }
+    .fin-w-4 .fin-h1-strip .fin-h1-card-price { font-size: 9.5px; }
+    .fin-w-4 .fin-h1-strip .fin-change-chip { font-size: 6.5px !important; padding: 1px 2.5px !important; }
+
+    .fin-h1-single {
+        flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center;
+        justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 11px;
+        background: var(--fin-card-bg); border: 1px solid var(--fin-card-border);
+        box-shadow: var(--fin-card-shadow); cursor: pointer; overflow: hidden;
+    }
+    .fin-h1-single-main { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 1 1 auto; }
+    .fin-h1-single-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .fin-h1-single-sym {
+        font-size: 10px; font-weight: 800; color: var(--text-secondary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-h1-single-name {
+        font-size: 8.5px; color: var(--text-secondary); opacity: 0.85;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-h1-single-price-row { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; }
+    .fin-h1-single-price {
+        font-size: 16px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.4px;
+        line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-h1-single .fin-h1-sparkline {
+        flex: 0 1 36%; width: 36%; max-width: 150px; min-width: 40px;
+        height: 70%; min-height: 26px; align-self: center; display: block; overflow: visible;
+    }
+    .fin-w-2 .fin-h1-single { padding: 5px 7px; gap: 4px; }
+    .fin-w-2 .fin-h1-single-price { font-size: 13px; }
+    .fin-w-2 .fin-h1-single-price-row { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .fin-w-2 .fin-h1-single-name { display: none; }
+    .fin-w-2 .fin-h1-single .fin-cur-toggle { display: none; }
+    .fin-w-2 .fin-h1-single .fin-h1-sparkline { flex-basis: 32%; width: 32%; min-width: 34px; }
+
+    .fin-h1-actions {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 3px; flex-shrink: 0;
+    }
+    .fin-h1-actions .fin-icon-btn { width: 18px; height: 18px; }
+    .fin-h1-actions .fin-icon-btn svg { width: 9px; height: 9px; }
+    .fin-h1-count-badge {
+        font-size: 7.5px; font-weight: 800; line-height: 1.35; padding: 0 3px; border-radius: 5px;
+        color: var(--text-secondary); background: var(--fin-soft-bg); border: 1px solid var(--fin-soft-border);
+    }
+
+    /* Single asset */
+    .fin-single-wide { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+    .fin-single-wide.no-chart { justify-content: center; gap: 10px; }
     .fin-hero-inline {
         display: flex; align-items: center; justify-content: space-between;
-        gap: 4px 6px; flex-shrink: 0; flex-wrap: wrap;
+        gap: 6px; flex-shrink: 0; min-height: 24px; min-width: 0;
     }
     .fin-hero-price-row {
         display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden;
+        flex-wrap: wrap;
     }
-    .fin-price-large {
-        font-size: 18px; font-weight: 800; color: var(--text-primary);
-        letter-spacing: -0.5px; line-height: 1.1; font-variant-numeric: tabular-nums;
-        white-space: nowrap;
+    .fin-hero-price-row .fin-change-chip { align-self: center; }
+    .fin-single-meta { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; }
+    .fin-single-stats {
+        display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; flex-shrink: 0;
     }
-    .fin-change-chip {
-        font-size: 9px; font-weight: 700; padding: 1.5px 5px; border-radius: 5px;
-        display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; flex-shrink: 0;
+    .fin-w-box.fin-h-3 .fin-single-stats,
+    .fin-w-box.fin-h-4 .fin-single-stats,
+    .fin-single-wide.no-chart .fin-single-stats { display: grid; }
+    .fin-stat-pill {
+        padding: 4px 6px; border-radius: 8px; min-width: 0;
+        background: var(--fin-soft-bg); border: 1px solid var(--fin-soft-border);
+        display: flex; flex-direction: column; gap: 1px;
     }
-    .fin-change-chip.up { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.28); }
-    .fin-change-chip.down { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.28); }
-    body.light-mode .fin-change-chip.up { color: #059669; }
-    body.light-mode .fin-change-chip.down { color: #dc2626; }
-
-    .fin-range-bar {
-        display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
-        background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 1.5px; border-radius: 7px;
+    .fin-stat-label {
+        font-size: 7.5px; font-weight: 700; color: var(--text-secondary);
+        text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap;
     }
-    body.light-mode .fin-range-bar {
-        background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.08);
+    .fin-stat-value {
+        font-size: 9.5px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .fin-range-btn {
-        background: transparent; border: none; color: var(--text-secondary);
-        font-size: 8.5px; font-weight: 700; padding: 2px 5px; border-radius: 5px;
-        cursor: pointer; transition: all 0.14s; line-height: 1.1;
-    }
-    .fin-range-btn.active {
-        background: #3b82f6; color: #fff;
-    }
-
     .fin-chart-wrap {
-        flex: 1 1 auto; width: 100%; min-height: 76px; position: relative;
-        border-radius: 10px; overflow: hidden;
-        background: rgba(0, 0, 0, 0.16); border: 1px solid rgba(255, 255, 255, 0.06);
+        flex: 1 1 auto; width: 100%; min-height: 54px; position: relative;
+        border-radius: 11px; overflow: hidden;
+        background: rgba(0, 0, 0, 0.14); border: 1px solid var(--fin-soft-border);
         cursor: grab; touch-action: none;
     }
-    body.light-mode .fin-chart-wrap {
-        background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.08);
-    }
+    body.light-mode .fin-chart-wrap { background: rgba(15, 23, 42, 0.03); }
     .fin-chart-wrap.is-panning { cursor: grabbing; }
     .fin-inline-canvas { width: 100%; height: 100%; display: block; }
     .fin-inline-hud {
         position: absolute; top: 4px; left: 6px; right: 6px;
         display: flex; align-items: center; justify-content: space-between;
-        pointer-events: none; font-size: 8.5px; font-weight: 700;
+        pointer-events: none; font-size: 8px; font-weight: 700;
         color: var(--text-secondary); font-variant-numeric: tabular-nums;
+        gap: 4px;
     }
+    .fin-inline-hud span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .fin-jump-live-btn {
         pointer-events: auto; background: rgba(59, 130, 246, 0.85); color: #fff;
         border: none; border-radius: 5px; padding: 1px 6px; font-size: 8px;
-        font-weight: 800; cursor: pointer; display: none;
+        font-weight: 800; cursor: pointer; display: none; flex-shrink: 0;
     }
 
-    /* Multi-Asset Cards */
+    .fin-single-compact {
+        flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px;
+        padding: 7px 8px; border-radius: 12px; cursor: pointer; overflow: hidden;
+        background: var(--fin-card-bg); border: 1px solid var(--fin-card-border);
+        box-shadow: var(--fin-card-shadow);
+    }
+    .fin-single-compact.no-chart { justify-content: center; gap: 7px; }
+    .fin-single-compact-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 4px;
+        min-width: 0; flex-shrink: 0;
+    }
+    .fin-single-compact-sub {
+        display: flex; align-items: center; justify-content: space-between; gap: 5px;
+        min-width: 0; flex-shrink: 0; font-size: 8px; color: var(--text-secondary); line-height: 1.2;
+    }
+    .fin-single-compact-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fin-single-compact-hl { white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .fin-compact-chart { width: 100%; flex: 1 1 auto; min-height: 34px; display: block; overflow: visible; }
+    .fin-is-2x2 .fin-compact-chart { min-height: 28px; }
+
+    /* Dual */
     .fin-dual-grid {
-        flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-        align-items: stretch; min-height: 0;
+        flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px; align-items: stretch;
     }
+    .fin-dual-grid.fin-dual-stack { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 5px; }
     .fin-dual-card {
-        background: rgba(0, 0, 0, 0.18); border: 1px solid var(--panel-border);
-        border-radius: 11px; padding: 7px 8px; display: flex; flex-direction: column;
-        justify-content: space-between; overflow: hidden; position: relative; gap: 3px;
+        min-width: 0; min-height: 0; background: var(--fin-card-bg);
+        border: 1px solid var(--fin-card-border); box-shadow: var(--fin-card-shadow);
+        border-radius: 12px; padding: 7px 8px; display: flex; flex-direction: column;
+        justify-content: space-between; gap: 3px; overflow: hidden; position: relative; cursor: pointer;
     }
-    body.light-mode .fin-dual-card { background: rgba(15, 23, 42, 0.035); }
-    .fin-dual-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-shrink: 0; }
+    .fin-is-2x2 .fin-dual-card { border-radius: 10px; padding: 6px; gap: 3px; }
+    .fin-dual-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 4px;
+        flex-shrink: 0; min-width: 0;
+    }
+    .fin-dual-price-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 4px;
+        min-width: 0; flex-shrink: 0;
+    }
     .fin-dual-price {
         font-size: 13px; font-weight: 800; color: var(--text-primary);
-        font-variant-numeric: tabular-nums; flex-shrink: 0;
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; min-width: 0;
     }
-    .fin-mini-sparkline {
-        width: 100%; flex: 1 1 auto; min-height: 54px; display: block;
-        border-radius: 7px; background: rgba(0, 0, 0, 0.14);
+    .fin-dual-card .fin-sparkline { flex: 1 1 auto; min-height: 20px; margin-top: 1px; }
+    .fin-dual-horizontal { flex-direction: row; align-items: stretch; gap: 6px; }
+    .fin-dual-horizontal .fin-dual-main {
+        flex: 1; min-width: 0; display: flex; flex-direction: column;
+        justify-content: space-between; gap: 2px;
     }
-    body.light-mode .fin-mini-sparkline {
-        background: rgba(15, 23, 42, 0.035);
+    .fin-dual-horizontal .fin-dual-main .fin-change-chip { align-self: flex-start; }
+    .fin-dual-horizontal .fin-sparkline {
+        flex: 0 0 42%; width: 42%; min-width: 50px; max-width: 128px;
+        height: auto; min-height: 28px; align-self: stretch; margin-top: 0;
     }
+    .fin-is-2x2 .fin-dual-card .fin-asset-sym { font-size: 8.5px; max-width: 44px; }
+    .fin-is-2x2 .fin-dual-card .fin-asset-icon { width: 13px; height: 13px; }
+    .fin-is-2x2 .fin-dual-card .fin-asset-icon svg { width: 13px; height: 13px; }
+    .fin-is-2x2 .fin-dual-price { font-size: 11px; }
+    .fin-is-2x2 .fin-dual-horizontal .fin-sparkline { flex-basis: 40%; width: 40%; min-width: 44px; }
+    .fin-is-2x2 .fin-dual-card .fin-change-chip { font-size: 7.5px; padding: 1px 3.5px; }
+    .fin-no-chart .fin-dual-card { justify-content: center; gap: 8px; }
+    .fin-no-chart .fin-dual-horizontal .fin-dual-main { justify-content: center; gap: 4px; }
 
+    /* 3 assets */
     .fin-tri-container {
-        flex: 1; display: grid; grid-template-columns: 1fr 1fr;
-        grid-template-rows: auto 1fr; gap: 6px; overflow: hidden; min-height: 0;
+        flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto minmax(0, 1fr); gap: 6px; overflow: hidden;
+    }
+    .fin-tri-container.fin-tri-stack {
+        grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); gap: 5px;
     }
     .fin-tri-featured {
         grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
-        padding: 6px 9px; border-radius: 10px;
-        background: rgba(0, 0, 0, 0.22); border: 1px solid var(--panel-border); gap: 8px;
+        padding: 7px 9px; border-radius: 12px; gap: 8px; min-width: 0; overflow: hidden; cursor: pointer;
+        background: var(--fin-card-bg); border: 1px solid var(--fin-card-border); box-shadow: var(--fin-card-shadow);
     }
-    body.light-mode .fin-tri-featured { background: rgba(15, 23, 42, 0.04); }
-    .fin-tri-featured-left { display: flex; flex-direction: column; gap: 1px; }
-    .fin-tri-featured-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-    .fin-tri-subcard {
-        background: rgba(0, 0, 0, 0.16); border: 1px solid var(--panel-border);
-        border-radius: 9px; padding: 5px 7px; display: flex; flex-direction: column;
-        justify-content: space-between; overflow: hidden; min-width: 0;
-    }
-    body.light-mode .fin-tri-subcard { background: rgba(15, 23, 42, 0.035); }
-    .fin-tri-subcard-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-    .fin-tri-subcard-price {
-        font-size: 11.5px; font-weight: 700; color: var(--text-primary);
+    .fin-tri-featured-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+    .fin-tri-featured-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .fin-tri-featured-price {
+        font-size: 14px; font-weight: 800; color: var(--text-primary); line-height: 1.1;
         font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-tri-featured-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
+    .fin-tri-featured-hl { font-size: 8px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fin-tri-subcard {
+        min-width: 0; min-height: 0; background: var(--fin-card-bg); border: 1px solid var(--fin-card-border);
+        box-shadow: var(--fin-card-shadow); border-radius: 11px; padding: 6px 7px;
+        display: flex; flex-direction: column; justify-content: space-between; gap: 2px;
+        overflow: hidden; cursor: pointer;
+    }
+    .fin-tri-subcard-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; }
+    .fin-tri-subcard-top .fin-asset-sym { font-size: 9.5px; }
+    .fin-tri-subcard-price {
+        font-size: 11.5px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-tri-subcard .fin-sparkline { flex: 1 1 auto; min-height: 14px; margin-top: 1px; }
+    .fin-tri-stack .fin-tri-subcard {
+        display: grid; grid-template-columns: minmax(0, 1fr) 42%; grid-template-rows: auto auto;
+        column-gap: 6px; row-gap: 1px; align-content: center; align-items: center; padding: 4px 6px;
+    }
+    .fin-tri-stack .fin-tri-subcard-top { grid-column: 1; grid-row: 1; }
+    .fin-tri-stack .fin-tri-subcard-price { grid-column: 1; grid-row: 2; }
+    .fin-tri-stack .fin-tri-subcard .fin-sparkline {
+        grid-column: 2; grid-row: 1 / span 2; width: 100%; height: 100%; min-height: 18px; margin-top: 0;
+    }
+    .fin-is-2x2 .fin-tri-featured { padding: 5px 7px; gap: 5px; border-radius: 10px; }
+    .fin-is-2x2 .fin-tri-featured-price { font-size: 12px; }
+    .fin-is-2x2 .fin-tri-featured-hl { display: none; }
+    .fin-is-2x2 .fin-tri-featured .fin-asset-fullname { display: none; }
+    .fin-is-2x2 .fin-tri-subcard { padding: 5px 6px; border-radius: 9px; }
+    .fin-is-2x2 .fin-tri-stack .fin-tri-subcard { padding: 4px 6px; }
+    .fin-is-2x2 .fin-tri-subcard-top .fin-asset-sym { font-size: 8.5px; max-width: 54px; }
+    .fin-is-2x2 .fin-tri-subcard-price { font-size: 9.5px; }
+    .fin-is-2x2 .fin-tri-subcard .fin-asset-icon { width: 12px; height: 12px; }
+    .fin-is-2x2 .fin-tri-subcard .fin-asset-icon svg { width: 12px; height: 12px; }
+    .fin-is-2x2 .fin-tri-featured .fin-change-chip { font-size: 7.5px; padding: 1px 3px; }
+    .fin-is-2x2 .fin-tri-subcard .fin-change-chip { font-size: 7px; padding: 1px 3px; }
+
+    /* 4-6 assets */
+    .fin-tile-grid {
+        flex: 1; min-height: 0; display: grid;
+        grid-template-columns: repeat(var(--fin-cols, 2), minmax(0, 1fr));
+        grid-auto-rows: minmax(0, 1fr); gap: 5px; overflow: hidden;
+    }
+    .fin-tile-card {
+        min-width: 0; min-height: 0; background: var(--fin-card-bg); border: 1px solid var(--fin-card-border);
+        box-shadow: var(--fin-card-shadow); border-radius: 10px; padding: 6px 7px;
+        display: flex; flex-direction: column; justify-content: space-between; gap: 2px;
+        overflow: hidden; cursor: pointer;
+    }
+    .fin-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; flex-shrink: 0; }
+    .fin-tile-top .fin-asset-icon { width: 13px; height: 13px; }
+    .fin-tile-top .fin-asset-icon svg { width: 13px; height: 13px; }
+    .fin-tile-sym {
+        font-size: 9px; font-weight: 800; color: var(--text-primary);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fin-tile-price {
+        font-size: 11px; font-weight: 800; color: var(--text-primary); flex-shrink: 0;
+        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; min-width: 0;
+    }
+    .fin-tile-foot {
+        display: flex; align-items: stretch; gap: 4px; flex: 1 1 auto; min-height: 10px; margin-top: 1px;
+    }
+    .fin-tile-foot .fin-sparkline {
+        flex: 1 1 auto; width: auto; height: auto; min-width: 0; min-height: 10px;
+    }
+    .fin-tile-foot .fin-change-chip { align-self: center; flex-shrink: 0; }
+    .fin-tile-card .fin-change-chip { font-size: 7px; padding: 1px 3px; }
+    .fin-no-chart .fin-tile-card { justify-content: center; gap: 4px; }
+    .fin-no-chart .fin-tile-foot { flex: 0 0 auto; justify-content: flex-start; }
+
+    .fin-mini-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+    .fin-list-row {
+        flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between;
+        gap: 5px; padding: 1px 7px; border-radius: 9px; min-width: 0; overflow: hidden; cursor: pointer;
+        background: var(--fin-soft-bg); border: 1px solid var(--fin-soft-border);
+    }
+    .fin-list-row-left { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+    .fin-list-row-left .fin-asset-icon { width: 13px; height: 13px; }
+    .fin-list-row-left .fin-asset-icon svg { width: 13px; height: 13px; }
+    .fin-list-row-left .fin-asset-sym { font-size: 9px; }
+    .fin-list-row-right { display: flex; align-items: center; gap: 4px; min-width: 0; flex-shrink: 0; }
+    .fin-list-row-price {
+        font-size: 9.5px; font-weight: 800; color: var(--text-primary);
+        font-variant-numeric: tabular-nums; white-space: nowrap;
     }
 
-    .fin-quad-grid {
-        flex: 1; display: grid; grid-template-columns: 1fr 1fr;
-        grid-auto-rows: minmax(52px, 1fr); gap: 5px; overflow-y: auto; min-height: 0;
+    @media (hover: hover) {
+        .fin-h1-row:hover, .fin-h1-card:hover, .fin-h1-single:hover, .fin-dual-card:hover,
+        .fin-tri-featured:hover, .fin-tri-subcard:hover, .fin-tile-card:hover, .fin-list-row:hover,
+        .fin-single-compact:hover {
+            border-color: rgba(96, 165, 250, 0.34);
+        }
     }
-    .fin-quad-card {
-        background: rgba(0, 0, 0, 0.18); border: 1px solid var(--panel-border);
-        border-radius: 9px; padding: 5px 7px; display: flex; flex-direction: column;
-        justify-content: space-between; overflow: hidden; min-width: 0;
+    .fin-h1-row:active, .fin-h1-card:active, .fin-h1-single:active, .fin-dual-card:active,
+    .fin-tri-featured:active, .fin-tri-subcard:active, .fin-tile-card:active, .fin-list-row:active,
+    .fin-single-compact:active {
+        transform: scale(0.985);
     }
-    body.light-mode .fin-quad-card { background: rgba(15, 23, 42, 0.035); }
-    .fin-quad-top { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
-    .fin-quad-price {
-        font-size: 11px; font-weight: 800; color: var(--text-primary);
-        font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .fin-quad-sparkline { width: 100%; height: 22px; display: block; }
 
     /* Responsive Pro Chart Modal */
     .fin-modal-card {
@@ -1080,9 +1292,9 @@ export default class FinanceWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.6.0',
+            version: '3.7.0',
             downloads: '11.2k',
-            description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
+            description: 'Elegant dimension-aware Markets & Crypto widget with minimalist h=1 tickers, compact 2x2 charts, adaptive multi-asset tiles and a full scrollable terminal.',
             defaultConfig: {
                 assets: ['USDIRR', 'GOLD_18K'],
                 primaryAsset: 'USDIRR',
@@ -2340,6 +2552,44 @@ export default class FinanceWidget extends BaseWidget {
         }
     }
 
+    buildMiniChartSvg(asset, id, suffix, opts = {}) {
+        const width = opts.width || 140;
+        const height = opts.height || 56;
+        const className = opts.className || 'fin-sparkline';
+        const tf = opts.tfKey || this.getInlineChartTimeframe(asset);
+        const tfSpec = CHART_TIMEFRAMES[tf] || CHART_TIMEFRAMES['1D'];
+        const bars = this.getOhlcSeries(asset, tf);
+        const maxBars = opts.bars || Math.min(44, tfSpec.inlineVisible || 34);
+        const placeholder = `<svg class="${className}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><line class="fin-placeholder-line" x1="${(width * 0.06).toFixed(1)}" y1="${(height / 2).toFixed(1)}" x2="${(width * 0.94).toFixed(1)}" y2="${(height / 2).toFixed(1)}" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/></svg>`;
+        if (!bars || bars.length === 0) return placeholder;
+
+        const chartStyle = opts.chartStyle || this.config.chartStyle || 'candles';
+        if (opts.allowCandles && chartStyle === 'candles') {
+            const candleSvg = this.buildCandlestickSvg(bars, width, height, maxBars);
+            if (candleSvg) {
+                return `<svg class="${className}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${candleSvg}</svg>`;
+            }
+        }
+
+        const isUp = (asset.change || 0) >= 0;
+        const color = isUp ? '#10b981' : '#ef4444';
+        const pts = bars.slice(-maxBars).map(b => b[4]);
+        if (pts.length < 2) return placeholder;
+        const { lineD, areaD } = this.buildSmoothSvgPath(pts, width, height);
+        if (!lineD) return placeholder;
+        const gradId = `fin-g-${id}-${suffix}`.replace(/[^a-zA-Z0-9_-]/g, '');
+        return `<svg class="${className}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="${color}" stop-opacity="0.30"/>
+                    <stop offset="100%" stop-color="${color}" stop-opacity="0.015"/>
+                </linearGradient>
+            </defs>
+            <path d="${areaD}" fill="url(#${gradId})"/>
+            <path d="${lineD}" fill="none" stroke="${color}" stroke-width="${opts.strokeWidth || 1.8}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        </svg>`;
+    }
+
     render() {
         const id = this.config.id;
         let trackedIds = [];
@@ -2348,33 +2598,58 @@ export default class FinanceWidget extends BaseWidget {
         } else {
             trackedIds = [this.config.primaryAsset || 'BTC', this.config.secondaryAsset || 'USDIRR'].filter(Boolean);
         }
+        trackedIds = Array.from(new Set(trackedIds.filter(Boolean)));
         if (trackedIds.length === 0) trackedIds = ['BTC'];
 
-        const trackedAssets = trackedIds.map(assetId => this.getAsset(assetId));
+        const trackedAssets = trackedIds.map(assetId => this.getAsset(assetId)).filter(Boolean);
         const showChart = this.config.showChart !== false;
         const count = trackedAssets.length;
-        const isIRT = this.config.baseCurrency === 'IRT';
         const coordsW = (this.config.w !== undefined) ? this.config.w : (this.config.defaultW || 3);
         const coordsH = (this.config.h !== undefined) ? this.config.h : (this.config.defaultH || 2);
-        const isCompact = (coordsH === 1);
-        const isNarrow2x2 = (!isCompact && coordsW <= 2);
+        const sizeW = Math.max(2, Math.min(4, Number(coordsW) || 3));
+        const sizeH = Math.max(1, Math.min(4, Number(coordsH) || 2));
+        const isCompact = sizeH === 1;
+        const isNarrow = !isCompact && sizeW <= 2;
         const hasAnyIRT = trackedAssets.some(a => this.getAssetCurrency(a) === 'IRT');
         const conn = this.getUiConnectionStatus();
         ensureFinanceStyles();
 
+        const getCurBtn = (asset, extraClass = '') => {
+            if (!(this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR')) return '';
+            return `<button type="button" class="fin-cur-toggle ${extraClass}" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`;
+        };
+        const getChangeChip = (asset, opts = {}) => {
+            const isUp = (asset.change || 0) >= 0;
+            const dp = opts.dp !== undefined ? opts.dp : 1;
+            const cls = `fin-change-chip ${isUp ? 'up' : 'down'}${opts.mini ? ' fin-mini-chip' : ''}`;
+            return `<span class="${cls}" data-live-asset-chg="${asset.id}" data-chg-dp="${dp}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(dp)}%</span>`;
+        };
+
+        const refreshBtnHtml = isNarrow ? '' : `
+            <button type="button" class="fin-icon-btn" id="fin-refresh-${id}" title="Refresh Live Rates" aria-label="Refresh">
+                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+            </button>
+        `;
+        const badgeSymbol = count === 1
+            ? trackedAssets[0].symbol
+            : (count === 2 ? `${trackedAssets[0].symbol} · ${trackedAssets[1].symbol}` : `Markets · ${count}`);
         const topBarHtml = isCompact ? '' : `
             <div class="fin-top-bar">
                 <div class="fin-asset-badge">
                     <span class="fin-asset-icon">
                         ${count === 1 ? trackedAssets[0].icon : `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>`}
                     </span>
-                    <span class="fin-asset-sym">${count === 1 ? trackedAssets[0].symbol : (count === 2 ? `${trackedAssets[0].symbol} & ${trackedAssets[1].symbol}` : `Markets (${count})`)}</span>
-                    ${(count === 1 && !isNarrow2x2) ? `<span class="fin-asset-fullname">${trackedAssets[0].name}</span>` : ''}
+                    <span class="fin-asset-sym">${badgeSymbol}</span>
+                    ${(count === 1 && !isNarrow) ? `<span class="fin-asset-fullname">${trackedAssets[0].name}</span>` : ''}
                     <span class="fin-currency-indicator">${hasAnyIRT ? 'TMN' : 'USD'}</span>
                 </div>
                 <div class="fin-controls-right">
                     <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="Open Full Pro Terminal & TradingView" aria-label="TradingView Chart">
-                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3 3v18h18"></path>
                             <rect x="7" y="10" width="3" height="7" rx="0.5"></rect>
                             <rect x="13" y="6" width="3" height="11" rx="0.5"></rect>
@@ -2382,15 +2657,7 @@ export default class FinanceWidget extends BaseWidget {
                             <line x1="14.5" y1="4" x2="14.5" y2="6"></line>
                         </svg>
                     </button>
-                    ${isNarrow2x2 ? '' : `
-                        <button type="button" class="fin-icon-btn" id="fin-refresh-${id}" title="Refresh Live Rates" aria-label="Refresh">
-                            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="23 4 23 10 17 10"></polyline>
-                                <polyline points="1 20 1 14 7 14"></polyline>
-                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                            </svg>
-                        </button>
-                    `}
+                    ${refreshBtnHtml}
                     <button type="button" class="fin-icon-btn" id="fin-diag-${id}" title="${conn.label} — Tap for Feed Diagnostics" aria-label="Connection Status">
                         <span class="fin-diag-dot ${conn.dotClass}" id="fin-diag-dot-${id}"></span>
                     </button>
@@ -2401,237 +2668,298 @@ export default class FinanceWidget extends BaseWidget {
         let bodyHtml = '';
 
         if (isCompact) {
-            const maxH1 = coordsW <= 2 ? 2 : 3;
-            const shownH1 = trackedAssets.slice(0, maxH1);
-            const stripItems = shownH1.map(asset => {
-                const isUp = (asset.change || 0) >= 0;
-                return `
-                    <div class="fin-h1-item" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
-                        <div class="fin-h1-left">
-                            <span class="fin-asset-icon">${asset.icon}</span>
-                            <span style="font-size:10.5px; font-weight:800; color:var(--text-primary); white-space:nowrap;">${asset.symbol}</span>
-                        </div>
-                        <div class="fin-h1-right">
-                            <span style="font-size:10.5px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; white-space:nowrap;" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset, true)}</span>
-                            <span class="fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip" data-live-asset-chg="${asset.id}" data-chg-dp="1">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-            bodyHtml = `
-                <div class="fin-h1-strip">${stripItems}</div>
+            const actionsHtml = `
                 <div class="fin-h1-actions">
-                    <button type="button" class="fin-icon-btn" id="fin-diag-${id}" style="width:18px; height:18px;" title="${conn.label} — Tap for Feed Diagnostics" aria-label="Connection Status">
+                    <button type="button" class="fin-icon-btn" id="fin-diag-${id}" title="${conn.label} — Tap for Feed Diagnostics" aria-label="Connection Status">
                         <span class="fin-diag-dot ${conn.dotClass}" id="fin-diag-dot-${id}"></span>
                     </button>
-                    <button type="button" class="fin-icon-btn" id="fin-tv-${id}" style="width:18px; height:18px;" title="Open Pro Terminal" aria-label="Chart">
-                        <svg viewBox="0 0 24 24" width="9.5" height="9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+                    <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="Open Pro Terminal" aria-label="Chart">
+                        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
                     </button>
+                    ${count > 3 && sizeW <= 2 ? `<span class="fin-h1-count-badge" title="${count} tracked assets">+${count - 3}</span>` : ''}
                 </div>
             `;
+
+            if (count === 1) {
+                const asset = trackedAssets[0];
+                const sparkHtml = showChart
+                    ? this.buildMiniChartSvg(asset, id, `h1s-${asset.id}`, { width: 120, height: 44, className: 'fin-h1-sparkline', bars: 30, strokeWidth: 1.8 })
+                    : '';
+                bodyHtml = `
+                    <div class="fin-h1-single" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
+                        <div class="fin-h1-single-main">
+                            <div class="fin-h1-single-head">
+                                <span class="fin-asset-icon">${asset.icon}</span>
+                                <span class="fin-h1-single-sym">${asset.symbol}</span>
+                                <span class="fin-h1-single-name">${asset.name || ''}</span>
+                                ${getCurBtn(asset)}
+                            </div>
+                            <div class="fin-h1-single-price-row">
+                                <span class="fin-h1-single-price" data-live-asset-price="${asset.id}" data-price-compact="1">${this.formatPrice(asset.price, asset, true)}</span>
+                                ${getChangeChip(asset, { dp: 2, mini: true })}
+                            </div>
+                        </div>
+                        ${sparkHtml}
+                    </div>
+                    ${actionsHtml}
+                `;
+            } else if (sizeW <= 2) {
+                const rows = trackedAssets.slice(0, Math.min(count, 3)).map(asset => `
+                    <div class="fin-h1-row" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
+                        <div class="fin-h1-row-left">
+                            <span class="fin-asset-icon">${asset.icon}</span>
+                            <span class="fin-h1-row-sym">${asset.symbol}</span>
+                        </div>
+                        <div class="fin-h1-row-right">
+                            <span class="fin-h1-row-price" data-live-asset-price="${asset.id}" data-price-compact="1">${this.formatPrice(asset.price, asset, true)}</span>
+                            ${getChangeChip(asset, { mini: true })}
+                        </div>
+                    </div>
+                `).join('');
+                bodyHtml = `<div class="fin-h1-stack">${rows}</div>${actionsHtml}`;
+            } else {
+                const maxHorizontal = sizeW >= 4 ? 4 : 3;
+                if (count <= maxHorizontal) {
+                    const cards = trackedAssets.map(asset => {
+                        const sparkHtml = showChart
+                            ? this.buildMiniChartSvg(asset, id, `h1c-${asset.id}`, { width: 120, height: 36, className: 'fin-sparkline', bars: 26, strokeWidth: 1.7 })
+                            : '';
+                        return `
+                            <div class="fin-h1-card" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
+                                <div class="fin-h1-card-head">
+                                    <div class="fin-h1-card-label">
+                                        <span class="fin-asset-icon">${asset.icon}</span>
+                                        <span class="fin-h1-card-sym">${asset.symbol}</span>
+                                    </div>
+                                </div>
+                                <div class="fin-h1-card-row">
+                                    <div class="fin-h1-card-price" data-live-asset-price="${asset.id}" data-price-compact="1">${this.formatPrice(asset.price, asset, true)}</div>
+                                    ${getChangeChip(asset, { mini: true })}
+                                </div>
+                                ${sparkHtml}
+                            </div>
+                        `;
+                    }).join('');
+                    bodyHtml = `<div class="fin-h1-strip">${cards}</div>${actionsHtml}`;
+                } else {
+                    const cols = count <= 4 ? 2 : 3;
+                    const cards = trackedAssets.map(asset => `
+                        <div class="fin-h1-card" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset, false)}">
+                            <div class="fin-h1-card-head">
+                                <div class="fin-h1-card-label">
+                                    <span class="fin-asset-icon">${asset.icon}</span>
+                                    <span class="fin-h1-card-sym">${asset.symbol}</span>
+                                </div>
+                            </div>
+                            <div class="fin-h1-card-row">
+                                <div class="fin-h1-card-price" data-live-asset-price="${asset.id}" data-price-compact="1">${this.formatPrice(asset.price, asset, true)}</div>
+                                ${getChangeChip(asset, { mini: true })}
+                            </div>
+                        </div>
+                    `).join('');
+                    bodyHtml = `<div class="fin-h1-grid" style="--fin-cols:${cols};">${cards}</div>${actionsHtml}`;
+                }
+            }
         } else {
             if (count === 1) {
                 const asset = trackedAssets[0];
                 const isUp = (asset.change || 0) >= 0;
-                const inlineTf = this.getInlineChartTimeframe(asset);
-                let chartSectionHtml = '';
-
-                if (showChart) {
-                    if (isNarrow2x2) {
-                        const stroke = isUp ? '#10b981' : '#ef4444';
-                        const fillId = `fg-${id}-${asset.id}-2x2`;
-                        const chartStyle = this.config.chartStyle || 'candles';
-                        const tfSpec = CHART_TIMEFRAMES[inlineTf] || CHART_TIMEFRAMES['1D'];
-                        const tfSvgBars = tfSpec.inlineVisible || 34;
-                        const ohlcBars = this.getOhlcSeries(asset, inlineTf);
-                        const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 180, 68, tfSvgBars) : '';
-                        let innerSvg = candleSvg;
-                        if (ohlcBars.length === 0) {
-                            innerSvg = `<line class="fin-placeholder-line" x1="8" y1="34" x2="172" y2="34" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
-                        } else if (!innerSvg) {
-                            const pts = ohlcBars.slice(-tfSvgBars).map(b => b[4]);
-                            const { lineD, areaD } = this.buildSmoothSvgPath(pts, 180, 68);
-                            innerSvg = areaD
-                                ? `<defs>
-                                        <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="0%" stop-color="${stroke}" stop-opacity="0.34"/>
-                                            <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01"/>
-                                        </linearGradient>
-                                    </defs>
-                                    <path d="${areaD}" fill="url(#${fillId})"/>
-                                    <path d="${lineD}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
-                                : '';
-                        }
-                        chartSectionHtml = `
-                            <div class="fin-dual-card" style="flex:1 1 auto;padding:5px 6px;cursor:pointer;" data-tv-asset="${asset.id}" title="Tap to open Pro Terminal">
-                                <svg class="fin-mini-sparkline" viewBox="0 0 180 68" preserveAspectRatio="none">
-                                    ${innerSvg}
-                                </svg>
-                            </div>
-                        `;
-                    } else {
-                        chartSectionHtml = `
-                            <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Drag horizontally to scroll history • Tap to open Pro Terminal">
-                                <canvas class="fin-inline-canvas" id="fin-inline-canvas-${id}"></canvas>
-                                <div class="fin-inline-hud">
-                                    <span id="fin-inline-hud-text-${id}">${inlineTf} • Tap for full timeframes</span>
-                                    <button type="button" class="fin-jump-live-btn" id="fin-jump-live-${id}">Live &rsaquo;|</button>
-                                </div>
-                            </div>
-                        `;
-                    }
-                }
-
-                bodyHtml = `
-                    <div class="fin-hero-inline"${isNarrow2x2 ? ` data-tv-asset="${asset.id}" style="cursor:pointer;"` : ''}>
-                        <div class="fin-hero-price-row">
-                            <span class="fin-price-large" id="fin-hero-price-${id}">${this.formatPrice(asset.price, asset)}</span>
-                            <span class="fin-change-chip ${isUp ? 'up' : 'down'}" id="fin-hero-chg-${id}">
-                                ${isUp ? '▲' : '▼'} ${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%
-                            </span>
-                        </div>
+                const priceStr = this.formatPrice(asset.price, asset);
+                const highVal = asset.high || asset.price * 1.01;
+                const lowVal = asset.low || asset.price * 0.99;
+                const rangePct = lowVal > 0 ? Math.max(0, ((highVal - lowVal) / lowVal) * 100) : 0;
+                const statsHtml = `
+                    <div class="fin-single-stats">
+                        <div class="fin-stat-pill"><span class="fin-stat-label">24h High</span><span class="fin-stat-value">${this.formatPrice(highVal, asset, true)}</span></div>
+                        <div class="fin-stat-pill"><span class="fin-stat-label">24h Low</span><span class="fin-stat-value">${this.formatPrice(lowVal, asset, true)}</span></div>
+                        <div class="fin-stat-pill"><span class="fin-stat-label">Range</span><span class="fin-stat-value">${rangePct.toFixed(1)}%</span></div>
                     </div>
-                    ${chartSectionHtml}
                 `;
-            } else if (isNarrow2x2) {
-                const rowsHtml = trackedAssets.map(asset => {
-                    const isUp = (asset.change || 0) >= 0;
-                    const fullPriceStr = this.formatPrice(asset.price, asset);
-                    const curBtn = (this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR')
-                        ? `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`
+
+                if (isNarrow) {
+                    const chartHtml = showChart
+                        ? this.buildMiniChartSvg(asset, id, `single-${asset.id}`, { width: 180, height: 72, className: 'fin-compact-chart', bars: 40, allowCandles: true, strokeWidth: 2 })
                         : '';
-                    return `
-                        <div class="fin-list-row" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${fullPriceStr}">
-                            <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-                                <span class="fin-asset-icon">${asset.icon}</span>
-                                <span class="fin-asset-sym">${asset.symbol}</span>
-                                ${curBtn}
-                            </div>
-                            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px; min-width:0;">
-                                <div style="font-size:11.5px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${asset.id}" data-chg-dp="1">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-                bodyHtml = `<div style="flex:1; display:flex; flex-direction:column; justify-content:${count <= 2 ? 'space-evenly' : 'flex-start'}; gap:5px; min-height:0; overflow-y:auto;">${rowsHtml}</div>`;
-            } else if (count === 2) {
-                const chartStyle = this.config.chartStyle || 'candles';
-                const cardsHtml = trackedAssets.map(asset => {
-                    const isUp = (asset.change || 0) >= 0;
-                    const aRange = this.getInlineChartTimeframe(asset);
-                    const tfSvgBars = Math.min(44, CHART_TIMEFRAMES[aRange]?.inlineVisible || 34);
-                    const ohlcBars = this.getOhlcSeries(asset, aRange);
-                    const pts = ohlcBars.slice(-tfSvgBars).map(b => b[4]);
-                    const chart = this.buildSmoothSvgPath(pts, 140, 56);
-                    const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 140, 56, tfSvgBars) : '';
-                    const fullPriceStr = this.formatPrice(asset.price, asset);
-                    const curBtn = (this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR')
-                        ? `<button type="button" class="fin-cur-toggle" data-asset-id="${asset.id}" title="Switch USD / TMN">${this.getAssetCurrency(asset) === 'IRT' ? 'TMN' : 'USD'}</button>`
-                        : '';
-                    return `
-                        <div class="fin-dual-card" data-tv-asset="${asset.id}" style="cursor:pointer;" title="${asset.name || asset.symbol}: ${fullPriceStr} (Tap for Scrollable Pro Chart)">
-                            <div class="fin-dual-top">
-                                <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-                                    <span class="fin-asset-icon">${asset.icon}</span>
-                                    <span class="fin-asset-sym">${asset.symbol}</span>
-                                    ${curBtn}
+                    bodyHtml = `
+                        <div class="fin-single-compact${showChart ? '' : ' no-chart'}" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${priceStr}">
+                            <div class="fin-single-compact-head">
+                                <div class="fin-hero-price-row">
+                                    <span class="fin-price-large" id="fin-hero-price-${id}">${priceStr}</span>
+                                    <span class="fin-change-chip ${isUp ? 'up' : 'down'}" id="fin-hero-chg-${id}">${isUp ? '▲' : '▼'} ${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%</span>
                                 </div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${asset.id}" data-chg-dp="1">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                                ${getCurBtn(asset) ? `<div class="fin-single-meta">${getCurBtn(asset)}</div>` : ''}
                             </div>
-                            <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-                                <div class="fin-dual-price" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
+                            <div class="fin-single-compact-sub">
+                                <span class="fin-single-compact-name">${asset.name || asset.symbol}</span>
+                                <span class="fin-single-compact-hl">H ${this.formatPrice(highVal, asset, true)} · L ${this.formatPrice(lowVal, asset, true)}</span>
                             </div>
-                            <svg class="fin-mini-sparkline" viewBox="0 0 140 56" preserveAspectRatio="none">
-                                ${ohlcBars.length === 0 ? `<line class="fin-placeholder-line" x1="8" y1="28" x2="132" y2="28" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>` : (chartStyle === 'candles' ? candleSvg : `
-                                    <defs>
-                                        <linearGradient id="fin-dgrad-${id}-${asset.id}" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
-                                            <stop offset="100%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.02" />
-                                        </linearGradient>
-                                    </defs>
-                                    <path d="${chart.areaD}" fill="url(#fin-dgrad-${id}-${asset.id})"/>
-                                    <path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="2" stroke-linecap="round"/>
-                                `)}
-                            </svg>
+                            ${chartHtml}
                         </div>
                     `;
-                }).join('');
-                bodyHtml = `<div class="fin-dual-grid">${cardsHtml}</div>`;
+                } else {
+                    const inlineTf = this.getInlineChartTimeframe(asset);
+                    const chartHtml = showChart ? `
+                        <div class="fin-chart-wrap" id="fin-chart-wrap-${id}" title="Drag horizontally to scroll history • Tap to open Pro Terminal">
+                            <canvas class="fin-inline-canvas" id="fin-inline-canvas-${id}"></canvas>
+                            <div class="fin-inline-hud">
+                                <span id="fin-inline-hud-text-${id}">${inlineTf} • Drag to scroll</span>
+                                <button type="button" class="fin-jump-live-btn" id="fin-jump-live-${id}">Live &rsaquo;|</button>
+                            </div>
+                        </div>
+                    ` : '';
+                    bodyHtml = `
+                        <div class="fin-single-wide${showChart ? '' : ' no-chart'}">
+                            <div class="fin-hero-inline" data-tv-asset="${asset.id}" style="cursor:pointer;">
+                                <div class="fin-hero-price-row">
+                                    <span class="fin-price-large" id="fin-hero-price-${id}">${priceStr}</span>
+                                    <span class="fin-change-chip ${isUp ? 'up' : 'down'}" id="fin-hero-chg-${id}">${isUp ? '▲' : '▼'} ${isUp ? '+' : ''}${(asset.change || 0).toFixed(2)}%</span>
+                                </div>
+                                <div class="fin-single-meta">${getCurBtn(asset)}</div>
+                            </div>
+                            ${statsHtml}
+                            ${chartHtml}
+                        </div>
+                    `;
+                }
+            } else if (count === 2) {
+                if (isNarrow) {
+                    const cards = trackedAssets.map(asset => {
+                        const sparkHtml = showChart
+                            ? this.buildMiniChartSvg(asset, id, `dualh-${asset.id}`, { width: 120, height: 48, className: 'fin-sparkline fin-dual-hspark', bars: 34, allowCandles: true, strokeWidth: 1.9 })
+                            : '';
+                        return `
+                            <div class="fin-dual-card fin-dual-horizontal" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset)}">
+                                <div class="fin-dual-main">
+                                    <div class="fin-dual-head">
+                                        <div class="fin-asset-label">
+                                            <span class="fin-asset-icon">${asset.icon}</span>
+                                            <span class="fin-asset-sym">${asset.symbol}</span>
+                                        </div>
+                                    </div>
+                                    <div class="fin-dual-price-row">
+                                        <span class="fin-dual-price" data-live-asset-price="${asset.id}" data-price-compact="1">${this.formatPrice(asset.price, asset, true)}</span>
+                                        ${getCurBtn(asset, 'fin-dual-cur')}
+                                    </div>
+                                    ${getChangeChip(asset, { mini: true })}
+                                </div>
+                                ${sparkHtml}
+                            </div>
+                        `;
+                    }).join('');
+                    bodyHtml = `<div class="fin-dual-grid fin-dual-stack">${cards}</div>`;
+                } else {
+                    const cards = trackedAssets.map(asset => {
+                        const sparkHtml = showChart
+                            ? this.buildMiniChartSvg(asset, id, `dual-${asset.id}`, { width: 140, height: 56, className: 'fin-sparkline', bars: 38, allowCandles: true, strokeWidth: 2 })
+                            : '';
+                        return `
+                            <div class="fin-dual-card" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset)}">
+                                <div class="fin-dual-head">
+                                    <div class="fin-asset-label">
+                                        <span class="fin-asset-icon">${asset.icon}</span>
+                                        <span class="fin-asset-sym">${asset.symbol}</span>
+                                    </div>
+                                    ${getChangeChip(asset, { mini: false })}
+                                </div>
+                                <div class="fin-dual-price-row">
+                                    <span class="fin-dual-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset)}</span>
+                                    ${getCurBtn(asset, 'fin-dual-cur')}
+                                </div>
+                                ${sparkHtml}
+                            </div>
+                        `;
+                    }).join('');
+                    bodyHtml = `<div class="fin-dual-grid">${cards}</div>`;
+                }
             } else if (count === 3) {
                 const heroAsset = trackedAssets[0];
-                const heroIsUp = (heroAsset.change || 0) >= 0;
                 const subCardsHtml = trackedAssets.slice(1).map(sub => {
-                    const isUp = (sub.change || 0) >= 0;
-                    const subTf = this.getInlineChartTimeframe(sub);
-                    const pts = this.getOhlcSeries(sub, subTf).slice(-32).map(b => b[4]);
-                    const chart = this.buildSmoothSvgPath(pts, 80, 22);
+                    const priceCompact = isNarrow;
+                    const sparkHtml = showChart
+                        ? this.buildMiniChartSvg(sub, id, `tri-${sub.id}`, { width: 120, height: 40, className: 'fin-sparkline', bars: 32, strokeWidth: 1.8 })
+                        : '';
                     return `
-                        <div class="fin-tri-subcard" data-tv-asset="${sub.id}" style="cursor:pointer;">
+                        <div class="fin-tri-subcard" data-tv-asset="${sub.id}" title="${sub.name || sub.symbol}: ${this.formatPrice(sub.price, sub)}">
                             <div class="fin-tri-subcard-top">
-                                <div style="display:flex; align-items:center; gap:4px;">
+                                <div class="fin-asset-label">
                                     <span class="fin-asset-icon">${sub.icon}</span>
-                                    <span style="font-size:10.5px; font-weight:700; color:var(--text-primary);">${sub.symbol}</span>
+                                    <span class="fin-asset-sym">${sub.symbol}</span>
                                 </div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${sub.id}" data-chg-dp="1" style="font-size:8.5px; padding:1px 3.5px;">${isUp ? '+' : ''}${(sub.change || 0).toFixed(1)}%</span>
+                                ${getChangeChip(sub, { mini: true })}
                             </div>
-                            <div class="fin-tri-subcard-price" data-live-asset-price="${sub.id}">${this.formatPrice(sub.price, sub)}</div>
-                            <svg style="width:100%; height:22px;" viewBox="0 0 80 22" preserveAspectRatio="none">
-                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line class="fin-placeholder-line" x1="4" y1="11" x2="76" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
-                            </svg>
+                            <div class="fin-tri-subcard-price" data-live-asset-price="${sub.id}"${priceCompact ? ' data-price-compact="1"' : ''}>${this.formatPrice(sub.price, sub, priceCompact)}</div>
+                            ${sparkHtml}
                         </div>
                     `;
                 }).join('');
-
                 bodyHtml = `
-                    <div class="fin-tri-container">
-                        <div class="fin-tri-featured" data-tv-asset="${heroAsset.id}" style="cursor:pointer;">
+                    <div class="fin-tri-container${isNarrow ? ' fin-tri-stack' : ''}">
+                        <div class="fin-tri-featured" data-tv-asset="${heroAsset.id}" title="${heroAsset.name || heroAsset.symbol}: ${this.formatPrice(heroAsset.price, heroAsset)}">
                             <div class="fin-tri-featured-left">
-                                <div style="display:flex; align-items:center; gap:5px;">
+                                <div class="fin-tri-featured-top">
                                     <span class="fin-asset-icon">${heroAsset.icon}</span>
-                                    <span style="font-size:11px; font-weight:700; color:var(--text-primary);">${heroAsset.symbol}</span>
-                                    <span style="font-size:9px; color:var(--text-secondary);">${heroAsset.name}</span>
+                                    <span class="fin-asset-sym">${heroAsset.symbol}</span>
+                                    ${!isNarrow ? `<span class="fin-asset-fullname">${heroAsset.name || ''}</span>` : ''}
+                                    ${!isNarrow ? getCurBtn(heroAsset) : ''}
                                 </div>
-                                <div style="font-size:13px; font-weight:800; color:var(--text-primary); margin-top:1px;" data-live-asset-price="${heroAsset.id}">${this.formatPrice(heroAsset.price, heroAsset)}</div>
+                                <div class="fin-tri-featured-price" data-live-asset-price="${heroAsset.id}">${this.formatPrice(heroAsset.price, heroAsset)}</div>
                             </div>
                             <div class="fin-tri-featured-right">
-                                <span class="fin-change-chip ${heroIsUp ? 'up' : 'down'}">${heroIsUp ? '▲' : '▼'} ${heroIsUp ? '+' : ''}${(heroAsset.change || 0).toFixed(1)}%</span>
-                                <span style="font-size:8.5px; color:var(--text-secondary);">H: ${this.formatPrice(heroAsset.high || heroAsset.price * 1.01, heroAsset)}</span>
+                                ${getChangeChip(heroAsset)}
+                                <span class="fin-tri-featured-hl">H ${this.formatPrice(heroAsset.high || heroAsset.price * 1.01, heroAsset, true)}</span>
                             </div>
                         </div>
                         ${subCardsHtml}
                     </div>
                 `;
             } else {
-                const quadHtml = trackedAssets.map(asset => {
-                    const isUp = (asset.change || 0) >= 0;
-                    const qTf = this.getInlineChartTimeframe(asset);
-                    const pts = this.getOhlcSeries(asset, qTf).slice(-28).map(b => b[4]);
-                    const chart = this.buildSmoothSvgPath(pts, 70, 22);
-                    return `
-                        <div class="fin-quad-card" data-tv-asset="${asset.id}" style="cursor:pointer;">
-                            <div class="fin-quad-top">
-                                <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-                                    <span class="fin-asset-icon">${asset.icon}</span>
-                                    <span style="font-size:10px; font-weight:700; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${asset.symbol}</span>
-                                </div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${asset.id}" data-chg-dp="1" style="font-size:8.5px; padding:1px 3px;">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                const denseList = isNarrow && sizeH <= 2 && count >= 5;
+                if (denseList) {
+                    const rows = trackedAssets.map(asset => `
+                        <div class="fin-list-row" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset)}">
+                            <div class="fin-list-row-left">
+                                <span class="fin-asset-icon">${asset.icon}</span>
+                                <span class="fin-asset-sym">${asset.symbol}</span>
                             </div>
-                            <div class="fin-quad-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset)}</div>
-                            <svg class="fin-quad-sparkline" viewBox="0 0 70 22" preserveAspectRatio="none">
-                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line class="fin-placeholder-line" x1="4" y1="11" x2="66" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
-                            </svg>
+                            <div class="fin-list-row-right">
+                                <span class="fin-list-row-price" data-live-asset-price="${asset.id}" data-price-compact="1">${this.formatPrice(asset.price, asset, true)}</span>
+                                ${getChangeChip(asset, { mini: true })}
+                            </div>
                         </div>
-                    `;
-                }).join('');
-                bodyHtml = `<div class="fin-quad-grid">${quadHtml}</div>`;
+                    `).join('');
+                    bodyHtml = `<div class="fin-mini-list">${rows}</div>`;
+                } else {
+                    const cols = (sizeW >= 3 && count >= 5) ? 3 : 2;
+                    const priceCompact = isNarrow || cols >= 3;
+                    const tiles = trackedAssets.map(asset => {
+                        const sparkHtml = showChart
+                            ? this.buildMiniChartSvg(asset, id, `tile-${asset.id}`, { width: 100, height: 34, className: 'fin-sparkline', bars: 26, strokeWidth: 1.7 })
+                            : '';
+                        return `
+                            <div class="fin-tile-card" data-tv-asset="${asset.id}" title="${asset.name || asset.symbol}: ${this.formatPrice(asset.price, asset)}">
+                                <div class="fin-tile-top">
+                                    <div class="fin-asset-label">
+                                        <span class="fin-asset-icon">${asset.icon}</span>
+                                        <span class="fin-tile-sym">${asset.symbol}</span>
+                                    </div>
+                                </div>
+                                <div class="fin-tile-price" data-live-asset-price="${asset.id}"${priceCompact ? ' data-price-compact="1"' : ''}>${this.formatPrice(asset.price, asset, priceCompact)}</div>
+                                <div class="fin-tile-foot">
+                                    ${sparkHtml}
+                                    ${getChangeChip(asset, { mini: true })}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                    bodyHtml = `<div class="fin-tile-grid" style="--fin-cols:${cols};">${tiles}</div>`;
+                }
             }
         }
 
         return `
-            <div class="fin-w-box ${isCompact ? 'fin-is-h1' : (isNarrow2x2 ? 'fin-is-2x2' : '')}" id="fin-w-${id}">
+            <div class="fin-w-box fin-w-${sizeW} fin-h-${sizeH} fin-count-${count}${isCompact ? ' fin-is-h1' : ''}${isNarrow ? ' fin-is-2x2' : ''}${showChart ? '' : ' fin-no-chart'}" id="fin-w-${id}">
                 ${topBarHtml}
-                ${bodyHtml}
+                ${isCompact ? bodyHtml : `<div class="fin-body">${bodyHtml}</div>`}
             </div>
         `;
     }
@@ -2659,7 +2987,8 @@ export default class FinanceWidget extends BaseWidget {
             const aid = el.getAttribute('data-live-asset-price');
             const asset = this.getAsset(aid);
             if (asset) {
-                const isMini = el.classList.contains('fin-compact-price') || el.closest('.fin-h1-item') !== null;
+                const compactAttr = el.getAttribute('data-price-compact');
+                const isMini = compactAttr === '1' || compactAttr === 'true' || el.classList.contains('fin-compact-price') || el.closest('.fin-h1-item, .fin-h1-row, .fin-h1-card, .fin-h1-single') !== null;
                 el.textContent = this.formatPrice(asset.price, asset, isMini);
             }
         });

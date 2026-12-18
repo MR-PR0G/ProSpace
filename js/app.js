@@ -1,23 +1,23 @@
-import { GridEngine } from './grid.js?v=0.7.21';
-import { StorageEngine } from './storage.js?v=0.7.21';
-import { widgetHub } from './hub.js?v=0.7.21';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.21';
+import { GridEngine } from './grid.js?v=0.7.22';
+import { StorageEngine } from './storage.js?v=0.7.22';
+import { widgetHub } from './hub.js?v=0.7.22';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.22';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.21';
-import '../widgets/shortcut.js?v=0.7.21';
-import '../widgets/search.js?v=0.7.21';
-import '../widgets/checklist.js?v=0.7.21';
-import '../widgets/folder.js?v=0.7.21';
-import '../widgets/clock.js?v=0.7.21';
-import '../widgets/notes.js?v=0.7.21';
-import '../widgets/community/finance.js?v=0.7.21';
-import '../widgets/community/sessions.js?v=0.7.21';
-import '../widgets/community/pomodoro.js?v=0.7.21';
-import '../widgets/community/quote.js?v=0.7.21';
-import '../widgets/community/weather.js?v=0.7.21';
-import '../widgets/community/news.js?v=0.7.21';
-import '../widgets/community/calendar.js?v=0.7.21';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.22';
+import '../widgets/shortcut.js?v=0.7.22';
+import '../widgets/search.js?v=0.7.22';
+import '../widgets/checklist.js?v=0.7.22';
+import '../widgets/folder.js?v=0.7.22';
+import '../widgets/clock.js?v=0.7.22';
+import '../widgets/notes.js?v=0.7.22';
+import '../widgets/community/finance.js?v=0.7.22';
+import '../widgets/community/sessions.js?v=0.7.22';
+import '../widgets/community/pomodoro.js?v=0.7.22';
+import '../widgets/community/quote.js?v=0.7.22';
+import '../widgets/community/weather.js?v=0.7.22';
+import '../widgets/community/news.js?v=0.7.22';
+import '../widgets/community/calendar.js?v=0.7.22';
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', widgets: [] };
 window.state = state;
@@ -289,7 +289,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.21';
+        const runningVer = '0.7.22';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -341,7 +341,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.21') {
+            if (targetClean === '0.7.22') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -464,6 +464,66 @@ function applyGlobalStyles() {
     }
 }
 
+function ensureGridCellVisuals() {
+    if (!container || container.querySelector('.grid-cell-visual')) return;
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < grid.rowsCount; r++) {
+        for (let c = 0; c < grid.columns; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell-visual';
+            cell.style.width = `${grid.cellSize}px`;
+            cell.style.height = `${grid.cellSize}px`;
+            cell.style.left = `${c * (grid.cellSize + grid.gap)}px`;
+            cell.style.top = `${r * (grid.cellSize + grid.gap)}px`;
+            frag.appendChild(cell);
+        }
+    }
+    container.appendChild(frag);
+}
+
+function syncWidgetDomGeometry(w, wrapper) {
+    if (!w || !wrapper) return;
+    const coords = grid.getRenderCoords(w);
+    const prevW = Number(wrapper.dataset.w || 0);
+    const prevH = Number(wrapper.dataset.h || 0);
+    w.w = coords.w;
+    w.h = coords.h;
+    wrapper.setAttribute('data-w', coords.w);
+    wrapper.setAttribute('data-h', coords.h);
+    wrapper.classList.toggle('is-h1', coords.h === 1);
+    wrapper.style.width = `${coords.w * grid.cellSize + (coords.w - 1) * grid.gap}px`;
+    wrapper.style.height = `${coords.h * grid.cellSize + (coords.h - 1) * grid.gap}px`;
+    wrapper.style.left = `${coords.x * (grid.cellSize + grid.gap)}px`;
+    wrapper.style.top = `${coords.y * (grid.cellSize + grid.gap)}px`;
+    if (prevW !== coords.w || prevH !== coords.h) {
+        renderSingleWidget(w, wrapper);
+    }
+}
+
+function syncAllWidgetsDomWithoutRebuild() {
+    if (!container) return false;
+    let needsFullRebuild = false;
+    const visibleIds = new Set();
+    state.widgets.forEach(w => {
+        if (w.isHidden) return;
+        visibleIds.add(w.id);
+        const el = document.getElementById(w.id);
+        if (!el || !container.contains(el)) {
+            needsFullRebuild = true;
+            return;
+        }
+        syncWidgetDomGeometry(w, el);
+    });
+    container.querySelectorAll('.widget-wrapper').forEach(el => {
+        if (el.id && !visibleIds.has(el.id)) needsFullRebuild = true;
+    });
+    if (needsFullRebuild) {
+        renderGrid();
+        return true;
+    }
+    return false;
+}
+
 function renderGrid() {
     if (!container) return;
     const oldCols = currentColumnsCount;
@@ -482,19 +542,7 @@ function renderGrid() {
     });
 
     document.querySelectorAll('.grid-cell-visual').forEach(c => c.remove());
-    if (state.editMode) {
-        for (let r = 0; r < grid.rowsCount; r++) {
-            for (let c = 0; c < grid.columns; c++) {
-                const cell = document.createElement('div');
-                cell.className = 'grid-cell-visual';
-                cell.style.width = `${grid.cellSize}px`;
-                cell.style.height = `${grid.cellSize}px`;
-                cell.style.left = `${c * (grid.cellSize + grid.gap)}px`;
-                cell.style.top = `${r * (grid.cellSize + grid.gap)}px`;
-                container.appendChild(cell);
-            }
-        }
-    }
+    if (state.editMode) ensureGridCellVisuals();
 
     state.widgets.forEach(w => {
         if (w.isHidden) return;
@@ -1665,7 +1713,7 @@ function setupGlobalEvents() {
 
     if (folderOverlay) {
         folderOverlay.addEventListener('click', (e) => {
-            if (e.target === folderOverlay) folderOverlay.style.display = 'none';
+            if (e.target === folderOverlay) window.closeFolderPopup();
         });
     }
 
@@ -2248,7 +2296,9 @@ window.updateWidgetConfigDirectly = function(id, partialConfig, shouldRender = t
 window.toggleEditMode = function(forceState = null) {
     closeWidgetQuickMenu();
     closeWidgetInfo();
-    state.editMode = forceState !== null ? forceState : !state.editMode;
+    const nextEditMode = forceState !== null ? !!forceState : !state.editMode;
+    if (nextEditMode === state.editMode) return;
+    state.editMode = nextEditMode;
     document.body.classList.toggle('edit-mode', state.editMode);
     if (!state.editMode) {
         closeModal();
@@ -2258,17 +2308,28 @@ window.toggleEditMode = function(forceState = null) {
         const collapseBtn = document.getElementById('panel-collapse-btn');
         if (collapseBtn) collapseBtn.setAttribute('title', 'Collapse Shelf');
         grid.resolveAllFinalOverlaps(state.widgets);
+        // Lightweight layout sync: keep the live widget DOM intact instead of destroying &
+        // re-rendering every widget (eliminates the long-press edit-mode stutter).
+        syncAllWidgetsDomWithoutRebuild();
     } else {
+        ensureGridCellVisuals();
         const tipEl = document.getElementById('first-visit-tip');
         if (tipEl) {
             tipEl.style.display = 'none';
             try { localStorage.setItem('progrid_edit_tip_seen', '1'); } catch (e) {}
         }
-        syncStoreOnlineBadge();
-        updateWorkspaceDensityUI();
-        if (window.__ensureWallpaperGalleryRendered) window.__ensureWallpaperGalleryRendered();
+        // Defer non-critical drawer/gallery work until after the edit-mode transition starts
+        const runDeferred = () => {
+            syncStoreOnlineBadge();
+            updateWorkspaceDensityUI();
+            if (window.__ensureWallpaperGalleryRendered) window.__ensureWallpaperGalleryRendered();
+        };
+        if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(runDeferred, { timeout: 500 });
+        } else {
+            setTimeout(runDeferred, 90);
+        }
     }
-    renderGrid();
     const hiddenPill = document.getElementById('hidden-widgets-pill');
     const hiddenCountEl = document.getElementById('hidden-widgets-count');
     const hiddenWidgets = (state.widgets || []).filter(item => item.isHidden);
@@ -3810,8 +3871,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.21",
-                progridVersion: "0.7.21",
+                prospaceVersion: "0.7.22",
+                progridVersion: "0.7.22",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -4196,22 +4257,34 @@ function setupStoreDrag(itemEl) {
     });
 }
 
+let lastFolderPopupSourceId = null;
+let folderOpenRaf = null;
+let folderCloseTimer = null;
+let folderSettleTimer = null;
+
 window.openFolderPopup = function(folderId) {
     const folderConfig = state.widgets.find(w => w.id === folderId);
     if (!folderConfig) return;
 
     const titleEl = document.getElementById('folder-popup-title');
     const gridEl = document.getElementById('folder-popup-grid');
+    const card = document.getElementById('folder-popup-card');
     if (!titleEl || !gridEl) return;
-    
+
+    lastFolderPopupSourceId = folderId;
+    if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
+    if (folderCloseTimer) { clearTimeout(folderCloseTimer); folderCloseTimer = null; }
+    if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
+
     titleEl.innerText = folderConfig.title || "Folder";
     gridEl.innerHTML = "";
 
     if (folderConfig.children) {
-        folderConfig.children.forEach(ch => {
+        folderConfig.children.forEach((ch, childIndex) => {
             const item = document.createElement('div');
             item.className = "folder-expanded-item";
             item.style.cursor = "pointer";
+            item.style.setProperty('--i', String(childIndex));
             
             const iconBg = ch.iconBg || 'transparent';
             const shape = ch.shape || '20px';
@@ -4345,19 +4418,83 @@ window.openFolderPopup = function(folderId) {
         });
     }
     if (folderOverlay) {
+        const sourceEl = document.getElementById(folderId);
+        const sourceRect = sourceEl ? sourceEl.getBoundingClientRect() : null;
+
+        folderOverlay.classList.remove('active');
         folderOverlay.style.display = 'flex';
-        requestAnimationFrame(() => {
-            folderOverlay.classList.add('active');
-        });
+        if (card) {
+            card.style.transition = 'none';
+            card.style.transform = 'none';
+            card.style.opacity = '0';
+            card.style.transformOrigin = 'center center';
+            const targetRect = card.getBoundingClientRect();
+            const fromX = sourceRect ? (sourceRect.left + sourceRect.width / 2) - (targetRect.left + targetRect.width / 2) : 0;
+            const fromY = sourceRect ? (sourceRect.top + sourceRect.height / 2) - (targetRect.top + targetRect.height / 2) : 24;
+            const fromSX = sourceRect && targetRect.width > 0 ? Math.min(1, Math.max(0.12, sourceRect.width / targetRect.width)) : 0.72;
+            const fromSY = sourceRect && targetRect.height > 0 ? Math.min(1, Math.max(0.12, sourceRect.height / targetRect.height)) : 0.72;
+            card.style.transform = `translate3d(${fromX.toFixed(2)}px, ${fromY.toFixed(2)}px, 0) scale(${fromSX.toFixed(3)}, ${fromSY.toFixed(3)})`;
+            void card.offsetWidth;
+
+            folderOpenRaf = requestAnimationFrame(() => {
+                folderOpenRaf = requestAnimationFrame(() => {
+                    folderOpenRaf = null;
+                    folderOverlay.classList.add('active');
+                    card.style.transition = 'transform 0.46s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease';
+                    card.style.opacity = '1';
+                    card.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+                    folderSettleTimer = setTimeout(() => {
+                        folderSettleTimer = null;
+                        if (folderOverlay.classList.contains('active')) {
+                            card.style.transition = '';
+                            card.style.transform = '';
+                            card.style.opacity = '';
+                        }
+                    }, 500);
+                });
+            });
+        } else {
+            requestAnimationFrame(() => folderOverlay.classList.add('active'));
+        }
     }
 };
 
 window.closeFolderPopup = function() {
-    if (!folderOverlay) return;
+    if (!folderOverlay || folderOverlay.style.display === 'none') return;
+    if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
+    if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
+    const card = document.getElementById('folder-popup-card');
+    const sourceEl = lastFolderPopupSourceId ? document.getElementById(lastFolderPopupSourceId) : null;
+    const sourceRect = sourceEl && sourceEl.isConnected ? sourceEl.getBoundingClientRect() : null;
+
     folderOverlay.classList.remove('active');
-    setTimeout(() => {
+
+    if (card) {
+        const cardRect = card.getBoundingClientRect();
+        if (sourceRect && cardRect.width > 0 && cardRect.height > 0) {
+            const toX = (sourceRect.left + sourceRect.width / 2) - (cardRect.left + cardRect.width / 2);
+            const toY = (sourceRect.top + sourceRect.height / 2) - (cardRect.top + cardRect.height / 2);
+            const toSX = Math.min(1, Math.max(0.12, sourceRect.width / cardRect.width));
+            const toSY = Math.min(1, Math.max(0.12, sourceRect.height / cardRect.height));
+            card.style.transition = 'transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease';
+            card.style.transform = `translate3d(${toX.toFixed(2)}px, ${toY.toFixed(2)}px, 0) scale(${toSX.toFixed(3)}, ${toSY.toFixed(3)})`;
+            card.style.opacity = '0';
+        } else {
+            card.style.transition = 'transform 0.24s ease, opacity 0.18s ease';
+            card.style.transform = 'scale(0.9)';
+            card.style.opacity = '0';
+        }
+    }
+
+    folderCloseTimer = setTimeout(() => {
+        folderCloseTimer = null;
         folderOverlay.style.display = 'none';
-    }, 220);
+        if (card) {
+            card.style.transition = '';
+            card.style.transform = '';
+            card.style.opacity = '';
+        }
+    }, 320);
 };
 
 const FINANCE_ASSET_ICONS = {
@@ -5249,7 +5386,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.21') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.22') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5281,21 +5418,38 @@ function launchUpdateSplashScreen(targetVer = 'v0.7.21') {
 
     setStep('Fetching latest update from repository...', 30);
 
-    // Stage 1: Clear CacheStorage & unregister stale Service Workers so reload hits network 100%
+    // Stage 1: Non-destructive service worker refresh.
+    // Never wipe the offline cache before a fresh worker has finished precaching —
+    // doing that on iOS leaves the installed PWA with no navigations shell when offline.
     const updateReadyPromise = (async () => {
+        if (!('serviceWorker' in navigator)) return;
         try {
-            if ('caches' in window) {
-                const keys = await caches.keys();
-                await Promise.all(keys.map(k => caches.delete(k)));
-            }
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(async reg => {
+                try {
+                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    await Promise.race([reg.update(), new Promise(r => setTimeout(r, 1200))]);
+                    if (reg.installing) {
+                        const worker = reg.installing;
+                        await new Promise(resolve => {
+                            const done = () => {
+                                try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+                                resolve();
+                            };
+                            worker.addEventListener('statechange', () => {
+                                if (worker.state === 'installed' || worker.state === 'activated' || worker.state === 'redundant') done();
+                            });
+                            setTimeout(done, 1400);
+                        });
+                    }
+                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                } catch (_) {}
+            }));
+            await Promise.race([
+                new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })),
+                new Promise(resolve => setTimeout(resolve, 900))
+            ]);
         } catch (e) {}
-
-        if ('serviceWorker' in navigator) {
-            try {
-                const regs = await navigator.serviceWorker.getRegistrations();
-                await Promise.all(regs.map(r => r.unregister()));
-            } catch (e) {}
-        }
     })();
 
     // Stage 2: Activate engine
@@ -5344,10 +5498,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.21';
+            if (verBadge) verBadge.textContent = 'v0.7.22';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.21')) {
-                subTitle.textContent = 'Running official v0.7.21 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.22')) {
+                subTitle.textContent = 'Running official v0.7.22 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5370,7 +5524,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.21';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.22';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5387,7 +5541,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.21 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.22 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5395,7 +5549,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.21';
+                const currentVersion = '0.7.22';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5439,7 +5593,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.21.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.22.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5465,7 +5619,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.21 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.22 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

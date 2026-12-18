@@ -343,20 +343,39 @@ const WEATHER_STYLES_CSS = `
     /* Pro Detail Modal */
     .wtr-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
-        background: rgba(5, 10, 20, 0.65); backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
+        background: rgba(5, 10, 20, 0.74);
         display: flex; align-items: center; justify-content: center;
-        padding: 16px; animation: wtrFadeIn 0.16s ease;
+        padding: 16px;
+        opacity: 0;
+        will-change: opacity;
+        transition: opacity 0.18s ease;
     }
-    @keyframes wtrFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .wtr-modal-overlay.is-open {
+        opacity: 1;
+    }
+    @media (min-width: 769px) {
+        .wtr-modal-overlay {
+            background: rgba(5, 10, 20, 0.65);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+    }
     .wtr-modal-sheet {
         width: 100%; max-width: 470px; max-height: 90vh;
         overflow-y: auto; scrollbar-width: none;
-        background: rgba(17, 22, 36, 0.96);
+        background: rgba(17, 22, 36, 0.97);
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 24px; color: #f8fafc;
         box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
         display: flex; flex-direction: column;
+        opacity: 0.75;
+        transform: translate3d(0, 14px, 0) scale(0.975);
+        will-change: transform, opacity;
+        transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+    }
+    .wtr-modal-overlay.is-open .wtr-modal-sheet {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
     }
     .wtr-modal-sheet::-webkit-scrollbar { display: none; }
     body.light-mode .wtr-modal-sheet {
@@ -1089,18 +1108,14 @@ export default class WeatherWidget extends BaseWidget {
         const missingFull7d = !Array.isArray(this.cachedData?.hourly?.wind_speed_10m);
         const needsSync = (now - last > 600000) || last === 0 || !this.doesCacheMatchConfig() || missingFull7d;
         if (typeof navigator !== 'undefined' && navigator.onLine !== false && needsSync && !this.isLoading) {
-            this.fetchLiveWeather().then(() => {
-                if (window.renderGrid) window.renderGrid();
-            });
+            this.fetchLiveWeather();
         }
 
         if (typeof window !== 'undefined' && !this._onlineSyncBound) {
             this._onlineSyncBound = true;
             window.addEventListener('online', () => {
                 if (!this.isLoading) {
-                    this.fetchLiveWeather().then(() => {
-                        if (window.renderGrid) window.renderGrid();
-                    });
+                    this.fetchLiveWeather();
                 }
             });
         }
@@ -1132,7 +1147,6 @@ export default class WeatherWidget extends BaseWidget {
                 refreshBtn.classList.add('spinning');
                 await this.fetchLiveWeather();
                 refreshBtn.classList.remove('spinning');
-                if (window.renderGrid) window.renderGrid();
                 if (window.showToast) window.showToast(`Updated weather for ${this.config.city || 'location'}`);
                 if (navigator.vibrate) navigator.vibrate(25);
             });
@@ -1394,91 +1408,111 @@ export default class WeatherWidget extends BaseWidget {
 
         let selectedDayIdx = 0;
         let selectedHourIdx = null;
+        let isClosing = false;
+        let closeTimer = null;
+
         const modal = document.createElement('div');
         modal.id = 'wtr-detail-modal';
 
-        const closeModal = () => {
-            modal.style.opacity = '0';
-            modal.style.transition = 'opacity 0.15s ease';
-            setTimeout(() => modal.remove(), 150);
-            document.removeEventListener('keydown', handleKey);
+        const updateView = () => {
+            const sheet = modal.querySelector('.wtr-modal-sheet');
+            if (!sheet) return;
+            const prevScroll = sheet.scrollTop;
+            const prevTrack = sheet.querySelector('.wtr-modal-track');
+            const prevTrackScroll = prevTrack ? prevTrack.scrollLeft : 0;
+
+            const tmp = document.createElement('div');
+            tmp.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
+            const nextSheet = tmp.querySelector('.wtr-modal-sheet');
+            if (!nextSheet) return;
+            sheet.innerHTML = nextSheet.innerHTML;
+            sheet.scrollTop = prevScroll;
+            const newTrack = sheet.querySelector('.wtr-modal-track');
+            if (newTrack) newTrack.scrollLeft = prevTrackScroll;
         };
+
+        const closeModal = () => {
+            if (isClosing) return;
+            isClosing = true;
+            const overlay = modal.querySelector('.wtr-modal-overlay');
+            if (overlay) overlay.classList.remove('is-open');
+            document.removeEventListener('keydown', handleKey);
+            if (closeTimer) clearTimeout(closeTimer);
+            closeTimer = setTimeout(() => modal.remove(), 190);
+        };
+
+        const stepDay = (delta) => {
+            const maxD = Math.min(6, (this.cachedData?.daily?.time?.length || 7) - 1);
+            const next = Math.max(0, Math.min(maxD, selectedDayIdx + delta));
+            if (next === selectedDayIdx) return;
+            selectedDayIdx = next;
+            selectedHourIdx = null;
+            updateView();
+        };
+
         const handleKey = (e) => {
             if (e.key === 'Escape') closeModal();
-            if (e.key === 'ArrowLeft' && selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
-            if (e.key === 'ArrowRight' && selectedDayIdx < 6) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
+            if (e.key === 'ArrowLeft') stepDay(-1);
+            if (e.key === 'ArrowRight') stepDay(1);
         };
         document.addEventListener('keydown', handleKey);
 
-        const bindSheetEvents = (root) => {
-            root.querySelector('.wtr-modal-close')?.addEventListener('click', closeModal);
-            root.querySelector('.wtr-modal-done')?.addEventListener('click', closeModal);
-            root.querySelector('#wtr-day-prev')?.addEventListener('click', () => {
-                if (selectedDayIdx > 0) { selectedDayIdx -= 1; selectedHourIdx = null; renderAndBind(); }
-            });
-            root.querySelector('#wtr-day-next')?.addEventListener('click', () => {
-                const maxD = Math.min(6, (this.cachedData?.daily?.time?.length || 7) - 1);
-                if (selectedDayIdx < maxD) { selectedDayIdx += 1; selectedHourIdx = null; renderAndBind(); }
-            });
-            root.querySelectorAll('.wtr-modal-daily-row[data-day-idx]').forEach(row => {
-                row.addEventListener('click', () => {
-                    selectedDayIdx = parseInt(row.getAttribute('data-day-idx'), 10) || 0;
-                    selectedHourIdx = null;
-                    renderAndBind();
-                });
-            });
-            root.querySelectorAll('.wtr-modal-hour-pill[data-hour-idx]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    selectedHourIdx = parseInt(btn.getAttribute('data-hour-idx'), 10);
-                    renderAndBind();
-                });
-            });
-            root.querySelector('#wtr-modal-sync-btn')?.addEventListener('click', async (e) => {
-                const btn = e.currentTarget;
-                btn.textContent = 'Syncing...';
-                btn.disabled = true;
+        const onSheetClick = async (e) => {
+            if (e.target.closest('.wtr-modal-close, .wtr-modal-done')) {
+                closeModal();
+                return;
+            }
+            if (e.target.closest('#wtr-day-prev')) {
+                stepDay(-1);
+                return;
+            }
+            if (e.target.closest('#wtr-day-next')) {
+                stepDay(1);
+                return;
+            }
+            const dayRow = e.target.closest('.wtr-modal-daily-row[data-day-idx]');
+            if (dayRow) {
+                selectedDayIdx = parseInt(dayRow.getAttribute('data-day-idx'), 10) || 0;
+                selectedHourIdx = null;
+                updateView();
+                return;
+            }
+            const hourBtn = e.target.closest('.wtr-modal-hour-pill[data-hour-idx]');
+            if (hourBtn) {
+                selectedHourIdx = parseInt(hourBtn.getAttribute('data-hour-idx'), 10);
+                updateView();
+                return;
+            }
+            const syncBtn = e.target.closest('#wtr-modal-sync-btn');
+            if (syncBtn) {
+                if (syncBtn.disabled) return;
+                syncBtn.textContent = 'Syncing...';
+                syncBtn.disabled = true;
                 await this.fetchLiveWeather();
-                if (window.renderGrid) window.renderGrid();
-                renderAndBind();
-            });
-        };
-
-        const renderAndBind = () => {
-            const existingOverlay = modal.querySelector('.wtr-modal-overlay');
-            const existingSheet = modal.querySelector('.wtr-modal-sheet');
-            if (!existingOverlay || !existingSheet) {
-                modal.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
-                modal.querySelector('.wtr-modal-overlay')?.addEventListener('click', (e) => {
-                    if (e.target === e.currentTarget) closeModal();
-                });
-                bindSheetEvents(modal);
-            } else {
-                const prevSheetScroll = existingSheet.scrollTop;
-                const prevTrack = existingSheet.querySelector('.wtr-modal-track');
-                const prevTrackScroll = prevTrack ? prevTrack.scrollLeft : 0;
-
-                const tmp = document.createElement('div');
-                tmp.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
-                const nextSheet = tmp.querySelector('.wtr-modal-sheet');
-                if (nextSheet) {
-                    existingSheet.innerHTML = nextSheet.innerHTML;
-                    existingSheet.scrollTop = prevSheetScroll;
-                    const newTrack = existingSheet.querySelector('.wtr-modal-track');
-                    if (newTrack) newTrack.scrollLeft = prevTrackScroll;
-                    bindSheetEvents(existingSheet);
-                }
+                if (document.getElementById('wtr-detail-modal') && !isClosing) updateView();
             }
         };
 
-        renderAndBind();
+        // Build & mount once, then animate only opacity/transform on the next frame.
+        modal.innerHTML = this.buildModalHtml(selectedDayIdx, selectedHourIdx);
         document.body.appendChild(modal);
+        const overlay = modal.querySelector('.wtr-modal-overlay');
+        const sheet = modal.querySelector('.wtr-modal-sheet');
+        if (sheet) sheet.addEventListener('click', onSheetClick);
+        if (overlay) {
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) closeModal();
+            });
+            requestAnimationFrame(() => {
+                if (!isClosing) overlay.classList.add('is-open');
+            });
+        }
 
         // Background-refresh silently when opening popup online if older than 5m
         const ageMs = Date.now() - (this.cachedData?.timestamp || 0);
         if (typeof navigator !== 'undefined' && navigator.onLine !== false && ageMs > 300000 && !this.isLoading) {
             this.fetchLiveWeather().then(() => {
-                if (document.getElementById('wtr-detail-modal')) renderAndBind();
-                if (window.renderGrid) window.renderGrid();
+                if (document.getElementById('wtr-detail-modal') && !isClosing) updateView();
             });
         }
     }

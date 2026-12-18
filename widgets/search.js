@@ -647,26 +647,32 @@ export function computeDropdownPlacement({
     rectBottom = 60,
     vpTop = 0,
     vpHeight = 800,
+    itemCount = 6,
+    hasFooter = false,
     isLifted = false,
     keyboardOpen = false,
     isFocusedMobile = false
 } = {}) {
     const vpBottom = vpTop + vpHeight;
-    const spaceAbove = Math.max(0, rectTop - vpTop - 10);
-    const spaceBelow = Math.max(0, vpBottom - rectBottom - 10);
-    const barMidY = (rectTop + rectBottom) / 2;
-    const inLowerHalf = barMidY > (vpTop + vpHeight * 0.48);
+    const edge = 8;
+    const spaceAbove = Math.max(0, rectTop - vpTop - edge);
+    const spaceBelow = Math.max(0, vpBottom - rectBottom - edge);
 
-    // Flip upward whenever lifted above keyboard, insufficient below room, or focused in lower mobile screen
-    const openUpward = (
-        (isLifted && spaceAbove >= 80) ||
-        (keyboardOpen && spaceBelow < 245 && spaceAbove >= 90) ||
-        (isFocusedMobile && inLowerHalf && spaceAbove >= 110) ||
-        (spaceBelow < 220 && spaceAbove > spaceBelow)
-    );
+    // Keep the suggestions below the bar whenever the first 5–6 options fit in the
+    // currently visible viewport (keyboard included). Only flip upward when the
+    // lower area genuinely cannot show those first options.
+    const rowH = 34;
+    const pad = 12;
+    const footerH = hasFooter ? 28 : 0;
+    const visibleRows = Math.max(1, Math.min(itemCount || 1, 6));
+    const fullNeeded = pad + visibleRows * rowH + footerH;
+    const minimumUseful = pad + Math.min(itemCount || 1, 5) * rowH + footerH;
+    const fitsBelowUsefully = spaceBelow >= Math.min(minimumUseful, fullNeeded);
+
+    const openUpward = !fitsBelowUsefully && spaceAbove > spaceBelow && spaceAbove >= 96;
 
     const availableSpace = openUpward ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(96, Math.min(280, Math.floor(availableSpace - 6)));
+    const maxHeight = Math.max(80, Math.min(280, Math.floor(availableSpace)));
     return { openUpward, maxHeight };
 }
 
@@ -770,12 +776,16 @@ export default class SearchWidget extends BaseWidget {
             const keyboardOpen = document.documentElement.dataset.keyboardOpen === '1';
             const isTouchLayout = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth <= 768;
             const isFocusedMobile = isTouchLayout && document.activeElement === input;
+            const itemCount = Number(dropdown.dataset.itemCount || 6);
+            const hasFooter = dropdown.dataset.hasFooter === '1';
 
             const { openUpward, maxHeight } = computeDropdownPlacement({
                 rectTop: rect.top,
                 rectBottom: rect.bottom,
                 vpTop: vv ? vv.offsetTop : 0,
                 vpHeight: vv ? vv.height : window.innerHeight,
+                itemCount,
+                hasFooter,
                 isLifted,
                 keyboardOpen,
                 isFocusedMobile
@@ -824,6 +834,8 @@ export default class SearchWidget extends BaseWidget {
             }
 
             dropdown.innerHTML = html;
+            dropdown.dataset.itemCount = String(items.length);
+            dropdown.dataset.hasFooter = isHistory ? '1' : '0';
             dropdown.style.display = 'flex';
             wrapper.classList.add('search-focused');
             repositionDropdown();

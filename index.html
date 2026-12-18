@@ -16,13 +16,13 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.21" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.21">
-    <link rel="modulepreload" href="js/grid.js?v=0.7.21">
-    <link rel="modulepreload" href="js/storage.js?v=0.7.21">
-    <link rel="modulepreload" href="js/hub.js?v=0.7.21">
-    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.21">
-    <link rel="stylesheet" href="css/style.css?v=0.7.21">
+    <link rel="preload" href="css/style.css?v=0.7.22" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.22">
+    <link rel="modulepreload" href="js/grid.js?v=0.7.22">
+    <link rel="modulepreload" href="js/storage.js?v=0.7.22">
+    <link rel="modulepreload" href="js/hub.js?v=0.7.22">
+    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.22">
+    <link rel="stylesheet" href="css/style.css?v=0.7.22">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -83,7 +83,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.21').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.22').then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -1002,7 +1002,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.21</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.22</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -1036,7 +1036,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.21 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.22 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1301,7 +1301,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.21</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.22</span>
         </div>
     </div>
 
@@ -1310,7 +1310,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.21 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.22 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1334,7 +1334,7 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.21"></script>
+    <script type="module" src="js/app.js?v=0.7.22"></script>
     <script>
         // Zero-overhead boot recovery watchdog: ONLY runs if ES module boot fails (e.g. partial/stale CDN cache)
         setTimeout(function() {
