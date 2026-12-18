@@ -1,23 +1,23 @@
-import { GridEngine } from './grid.js?v=0.7.20';
-import { StorageEngine } from './storage.js?v=0.7.20';
-import { widgetHub } from './hub.js?v=0.7.20';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.20';
+import { GridEngine } from './grid.js?v=0.7.21';
+import { StorageEngine } from './storage.js?v=0.7.21';
+import { widgetHub } from './hub.js?v=0.7.21';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.21';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.20';
-import '../widgets/shortcut.js?v=0.7.20';
-import '../widgets/search.js?v=0.7.20';
-import '../widgets/checklist.js?v=0.7.20';
-import '../widgets/folder.js?v=0.7.20';
-import '../widgets/clock.js?v=0.7.20';
-import '../widgets/notes.js?v=0.7.20';
-import '../widgets/community/finance.js?v=0.7.20';
-import '../widgets/community/sessions.js?v=0.7.20';
-import '../widgets/community/pomodoro.js?v=0.7.20';
-import '../widgets/community/quote.js?v=0.7.20';
-import '../widgets/community/weather.js?v=0.7.20';
-import '../widgets/community/news.js?v=0.7.20';
-import '../widgets/community/calendar.js?v=0.7.20';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.21';
+import '../widgets/shortcut.js?v=0.7.21';
+import '../widgets/search.js?v=0.7.21';
+import '../widgets/checklist.js?v=0.7.21';
+import '../widgets/folder.js?v=0.7.21';
+import '../widgets/clock.js?v=0.7.21';
+import '../widgets/notes.js?v=0.7.21';
+import '../widgets/community/finance.js?v=0.7.21';
+import '../widgets/community/sessions.js?v=0.7.21';
+import '../widgets/community/pomodoro.js?v=0.7.21';
+import '../widgets/community/quote.js?v=0.7.21';
+import '../widgets/community/weather.js?v=0.7.21';
+import '../widgets/community/news.js?v=0.7.21';
+import '../widgets/community/calendar.js?v=0.7.21';
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', widgets: [] };
 window.state = state;
@@ -224,6 +224,15 @@ async function init() {
                     if (currentColumnsCount >= 3 && (w.w < 3 || !w.w)) {
                         w.w = 3;
                     }
+                    const migrateAsset = (id) => {
+                        const up = String(id || '').trim().toUpperCase();
+                        return (up === 'TON' || up === 'TONCOIN' || up === 'TONUSDT') ? 'GRAM' : id;
+                    };
+                    if (Array.isArray(w.assets)) {
+                        w.assets = Array.from(new Set(w.assets.map(migrateAsset)));
+                    }
+                    if (w.primaryAsset) w.primaryAsset = migrateAsset(w.primaryAsset);
+                    if (w.secondaryAsset) w.secondaryAsset = migrateAsset(w.secondaryAsset);
                     if (!w.assets || (w.assets.length === 2 && (w.assets.includes('BTC') || w.assets.includes('GOLD'))) || (w.assets.length === 3 && w.assets.includes('BTC'))) {
                         w.assets = ['USDIRR', 'GOLD_18K'];
                         w.primaryAsset = 'USDIRR';
@@ -280,7 +289,7 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.20';
+        const runningVer = '0.7.21';
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
@@ -332,7 +341,7 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.20') {
+            if (targetClean === '0.7.21') {
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
             } else if (window.showToast) {
                 setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
@@ -3801,8 +3810,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.20",
-                progridVersion: "0.7.20",
+                prospaceVersion: "0.7.21",
+                progridVersion: "0.7.21",
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -4356,7 +4365,7 @@ const FINANCE_ASSET_ICONS = {
     'USDIRR': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#10b981"/><path d="M7 8h10v8H7z" stroke="#fff" stroke-width="1.4" rx="1.5"/><circle cx="12" cy="12" r="2.2" stroke="#fff" stroke-width="1.3"/><path d="M12 6.5v1.5m0 8V17.5" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg>`,
     'ETH': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#627eea"/><path d="M12 4l-4.5 7.5L12 14l4.5-2.5L12 4z" fill="#fff" fill-opacity=".8"/><path d="M7.5 11.5L12 14v-5.5L7.5 11.5z" fill="#fff" fill-opacity=".5"/><path d="M12 14l4.5-2.5L12 8.5V14z" fill="#fff" fill-opacity=".8"/><path d="M7.5 12.5L12 19l4.5-6.5L12 15l-4.5-2.5z" fill="#fff" fill-opacity=".8"/><path d="M12 15v4l4.5-6.5L12 15z" fill="#fff" fill-opacity=".5"/></svg>`,
     'SOL': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#141414"/><path d="M7 8h8.5l1.5 1.5-1.5 1.5H7l-1.5-1.5L7 8zm10 3.5H8.5L7 13l1.5 1.5H17l1.5-1.5-1.5-1.5zM7 16h8.5l1.5 1.5-1.5 1.5H7l-1.5-1.5L7 16z" fill="#a855f7"/></svg>`,
-    'TON': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#0088cc"/><path d="M12 5l6.5 4.5L12 19 5.5 9.5 12 5zm0 2.2L7.6 9.8 12 16.5l4.4-6.7L12 7.2z" fill="#fff"/></svg>`,
+    'GRAM': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#0088cc"/><path d="M12 5l6.5 4.5L12 19 5.5 9.5 12 5zm0 2.2L7.6 9.8 12 16.5l4.4-6.7L12 7.2z" fill="#fff"/></svg>`,
     'GOLD': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#f59e0b"/><path d="M6 14.5l2.5-5h7L18 14.5H6z" fill="#fef3c7" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
     'OIL': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#334155"/><path d="M12 5c-2.5 3.5-5 6.5-5 9.5a5 5 0 0 0 10 0c0-3-2.5-6-5-9.5z" fill="#94a3b8"/></svg>`,
     'SILVER': `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><circle cx="12" cy="12" r="11" fill="#64748b"/><path d="M6 14.5l2.5-5h7L18 14.5H6z" fill="#e2e8f0" stroke="#475569" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
@@ -4373,7 +4382,7 @@ const FINANCE_ASSET_INFO = {
     'BTC': { name: 'Bitcoin', symbol: 'BTC', icon: FINANCE_ASSET_ICONS.BTC },
     'ETH': { name: 'Ethereum', symbol: 'ETH', icon: FINANCE_ASSET_ICONS.ETH },
     'SOL': { name: 'Solana', symbol: 'SOL', icon: FINANCE_ASSET_ICONS.SOL },
-    'TON': { name: 'Toncoin', symbol: 'TON', icon: FINANCE_ASSET_ICONS.TON },
+    'GRAM': { name: 'Gram (TON)', symbol: 'GRAM', icon: FINANCE_ASSET_ICONS.GRAM },
     'OIL': { name: 'Brent Crude', symbol: 'OIL', icon: FINANCE_ASSET_ICONS.OIL },
     'SILVER': { name: 'Silver (Ounce)', symbol: 'SILVER', icon: FINANCE_ASSET_ICONS.SILVER },
     'EURUSD': { name: 'Euro / Dollar', symbol: 'EUR', icon: FINANCE_ASSET_ICONS.EURUSD },
@@ -5238,7 +5247,7 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.20') {
+function launchUpdateSplashScreen(targetVer = 'v0.7.21') {
     window.__prospaceUpdating = true;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
@@ -5333,10 +5342,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.20';
+            if (verBadge) verBadge.textContent = 'v0.7.21';
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.20')) {
-                subTitle.textContent = 'Running official v0.7.20 release';
+            if (subTitle && !subTitle.textContent.includes('v0.7.21')) {
+                subTitle.textContent = 'Running official v0.7.21 release';
             }
             aboutModal.style.display = 'flex';
         });
@@ -5359,7 +5368,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.20';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.21';
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5376,7 +5385,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.20 locally.';
+                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.21 locally.';
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5384,7 +5393,7 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.20';
+                const currentVersion = '0.7.21';
 
                 // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
@@ -5428,7 +5437,7 @@ function setupAboutModal() {
                 if (!remoteVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.20.';
+                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.21.';
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5454,7 +5463,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.20 release.';
+                if (updateSub) updateSub.textContent = 'Running standalone v0.7.21 release.';
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

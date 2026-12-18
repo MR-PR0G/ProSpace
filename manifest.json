@@ -2,7 +2,7 @@
   "name": "ProSpace Workspace",
   "short_name": "ProSpace",
   "id": "./",
-  "version": "0.7.20",
+  "version": "0.7.21",
   "description": "Ultra-fast, modular Frosted Glass & Material 3 Workspace & New Tab Dashboard by MR Prog",
   "start_url": "./",
   "scope": "./",

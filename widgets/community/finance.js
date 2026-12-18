@@ -1,10 +1,17 @@
 import { BaseWidget } from '../base.js';
 
-const MARKET_CACHE_KEY = 'progrid_market_rates_cache';
+const MARKET_CACHE_KEY = 'progrid_market_rates_cache_v2';
+const LEGACY_MARKET_CACHE_KEY = 'progrid_market_rates_cache';
 const MARKET_HISTORY_KEY = 'progrid_market_history_cache';
 const MARKET_OHLC_KEY = 'progrid_market_ohlc_cache_v5';
 const MARKET_CUSTOM_ASSETS_KEY = 'progrid_custom_market_assets';
 const LIVE_REFRESH_INTERVAL_MS = 15000;
+
+export function migrateLegacyAssetId(id) {
+    const clean = String(id || '').trim().toUpperCase();
+    if (clean === 'TON' || clean === 'TONCOIN' || clean === 'TONUSDT') return 'GRAM';
+    return clean;
+}
 
 export const TGJU_OHLC_CONFIG = {
     USDIRR:   { slug: 'price_dollar_rl', divisor: 10, label: 'TGJU Real FX OHLC' },
@@ -37,7 +44,7 @@ const TV_SYMBOLS = {
     BTC: 'BINANCE:BTCUSDT',
     ETH: 'BINANCE:ETHUSDT',
     SOL: 'BINANCE:SOLUSDT',
-    TON: 'BINANCE:TONUSDT',
+    GRAM: 'BINANCE:GRAMUSDT',
     BNB: 'BINANCE:BNBUSDT',
     XRP: 'BINANCE:XRPUSDT',
     DOGE: 'BINANCE:DOGEUSDT',
@@ -51,6 +58,10 @@ const TV_SYMBOLS = {
     SHIB: 'BINANCE:SHIBUSDT',
     LTC: 'BINANCE:LTCUSDT',
     NEAR: 'BINANCE:NEARUSDT',
+    ARB: 'BINANCE:ARBUSDT',
+    OP: 'BINANCE:OPUSDT',
+    ATOM: 'BINANCE:ATOMUSDT',
+    XLM: 'BINANCE:XLMUSDT',
     GOLD: 'OANDA:XAUUSD',
     SILVER: 'OANDA:XAGUSD',
     OIL: 'TVC:UKOIL',
@@ -62,7 +73,7 @@ const BINANCE_KLINE_PAIRS = {
     BTC: 'BTCUSDT',
     ETH: 'ETHUSDT',
     SOL: 'SOLUSDT',
-    TON: 'TONUSDT',
+    GRAM: 'GRAMUSDT',
     BNB: 'BNBUSDT',
     XRP: 'XRPUSDT',
     DOGE: 'DOGEUSDT',
@@ -76,6 +87,10 @@ const BINANCE_KLINE_PAIRS = {
     SHIB: 'SHIBUSDT',
     LTC: 'LTCUSDT',
     NEAR: 'NEARUSDT',
+    ARB: 'ARBUSDT',
+    OP: 'OPUSDT',
+    ATOM: 'ATOMUSDT',
+    XLM: 'XLMUSDT',
     GOLD: 'PAXGUSDT'
 };
 
@@ -83,7 +98,7 @@ const COINGECKO_IDS = {
     BTC: 'bitcoin',
     ETH: 'ethereum',
     SOL: 'solana',
-    TON: 'the-open-network',
+    GRAM: 'the-open-network',
     BNB: 'binancecoin',
     XRP: 'ripple',
     DOGE: 'dogecoin',
@@ -105,7 +120,7 @@ const ASSET_SVGS = {
     USDIRR: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#10b981"/><path d="M7 8h10v8H7z" stroke="#fff" stroke-width="1.4" rx="1.5"/><circle cx="12" cy="12" r="2.2" stroke="#fff" stroke-width="1.3"/><path d="M12 6.5v1.5m0 8V17.5" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg>`,
     USDT: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#26a17b"/><path d="M13.4 12.8c-1 .08-2 .08-3 0v4.2H8.6v-4.2c-2.4-.2-4-1-4-2 0-1.1 1.7-1.9 4-2.1V6.2h6.8v2.5c2.3.2 4 1 4 2.1 0 1-1.6 1.8-4 2zm-4.7-1c1.1.1 2.3.1 3.4 0 .7-.1 1.8-.4 2.2-.7-.5-.4-1.7-.6-2.5-.7-1-.1-2.1-.1-3.1 0-.9.1-2 .3-2.5.7.5.3 1.5.6 2.5.7z" fill="#fff"/></svg>`,
     SOL: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#141414"/><path d="M7 8h8.5l1.5 1.5-1.5 1.5H7l-1.5-1.5L7 8zm10 3.5H8.5L7 13l1.5 1.5H17l1.5-1.5-1.5-1.5zM7 16h8.5l1.5 1.5-1.5 1.5H7l-1.5-1.5L7 16z" fill="#a855f7"/></svg>`,
-    TON: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#0088cc"/><path d="M12 5l6.5 4.5L12 19 5.5 9.5 12 5zm0 2.2L7.6 9.8 12 16.5l4.4-6.7L12 7.2z" fill="#fff"/></svg>`,
+    GRAM: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#0088cc"/><path d="M12 5l6.5 4.5L12 19 5.5 9.5 12 5zm0 2.2L7.6 9.8 12 16.5l4.4-6.7L12 7.2z" fill="#fff"/></svg>`,
     GOLD: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#f59e0b"/><path d="M6 14.5l2.5-5h7L18 14.5H6z" fill="#fef3c7" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
     GOLD_18K: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/><path d="M7 10h10M7 14h6" stroke="#fef3c7" stroke-width="1.4" stroke-linecap="round"/><circle cx="17" cy="14" r="1.5" fill="#fef3c7"/></svg>`,
     COIN: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="9.5" fill="#f59e0b" stroke="#d97706" stroke-width="1.3"/><circle cx="12" cy="12" r="6.5" stroke="#fef3c7" stroke-width="1" stroke-dasharray="2 1.5"/><circle cx="12" cy="12" r="3" fill="#fef3c7"/></svg>`,
@@ -128,44 +143,74 @@ function getBadgeColorForSymbol(sym) {
     return SYMBOL_COLORS[h % SYMBOL_COLORS.length];
 }
 
+// Note: Initial price/high/low/change are 0 until real live API data arrives so stale prices are never fabricated.
 const ASSET_REGISTRY = [
-    { id: 'USDIRR', name: 'US Dollar', symbol: 'USD', price: 297500, change: 1.65, high: 299000, low: 292550, icon: ASSET_SVGS.USDIRR, type: 'forex', unit: 'Toman' },
-    { id: 'GOLD_18K', name: 'Gold 18K (Gram)', symbol: 'GOLD 18K', price: 25797800, change: 0.32, high: 25948800, low: 25473200, icon: ASSET_SVGS.GOLD_18K, type: 'commodities', unit: 'Toman' },
-    { id: 'COIN', name: 'Emami Gold Coin', symbol: 'COIN', price: 264735000, change: -0.28, high: 267400000, low: 264280000, icon: ASSET_SVGS.COIN, type: 'commodities', unit: 'Toman' },
-    { id: 'USDT', name: 'Tether (Nobitex)', symbol: 'USDT', price: 297500, change: 1.48, high: 299000, low: 293297, icon: ASSET_SVGS.USDT, type: 'crypto', unit: 'Toman' },
-    { id: 'GOLD', name: 'Gold (Troy Ounce)', symbol: 'GOLD (oz)', price: 3554.89, change: 0.62, high: 3675.0, low: 3550.0, icon: ASSET_SVGS.GOLD, type: 'commodities', unit: '$' },
-    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', price: 91450, change: 2.34, high: 92800, low: 89400, icon: ASSET_SVGS.BTC, type: 'crypto', unit: '$' },
-    { id: 'ETH', name: 'Ethereum', symbol: 'ETH', price: 3120, change: -0.85, high: 3190, low: 3080, icon: ASSET_SVGS.ETH, type: 'crypto', unit: '$' },
-    { id: 'SOL', name: 'Solana', symbol: 'SOL', price: 198.4, change: 4.12, high: 202.5, low: 189.0, icon: ASSET_SVGS.SOL, type: 'crypto', unit: '$' },
-    { id: 'TON', name: 'Toncoin', symbol: 'TON', price: 5.45, change: 1.15, high: 5.62, low: 5.38, icon: ASSET_SVGS.TON, type: 'crypto', unit: '$' },
-    { id: 'OIL', name: 'Brent Crude', symbol: 'OIL', price: 74.2, change: -1.45, high: 75.8, low: 73.6, icon: ASSET_SVGS.OIL, type: 'commodities', unit: '$' },
-    { id: 'SILVER', name: 'Silver (Ounce)', symbol: 'SILVER', price: 31.85, change: 0.94, high: 32.2, low: 31.4, icon: ASSET_SVGS.SILVER, type: 'commodities', unit: '$' },
-    { id: 'EURUSD', name: 'Euro / Dollar', symbol: 'EUR', price: 1.054, change: -0.22, high: 1.058, low: 1.051, icon: ASSET_SVGS.EURUSD, type: 'forex', unit: '$' },
-    { id: 'GBPUSD', name: 'British Pound', symbol: 'GBP', price: 1.268, change: 0.15, high: 1.272, low: 1.264, icon: ASSET_SVGS.GBPUSD, type: 'forex', unit: '$' }
+    { id: 'USDIRR', name: 'US Dollar', symbol: 'USD', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.USDIRR, type: 'forex', unit: 'Toman' },
+    { id: 'GOLD_18K', name: 'Gold 18K (Gram)', symbol: 'GOLD 18K', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GOLD_18K, type: 'commodities', unit: 'Toman' },
+    { id: 'COIN', name: 'Emami Gold Coin', symbol: 'COIN', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.COIN, type: 'commodities', unit: 'Toman' },
+    { id: 'USDT', name: 'Tether (TMN)', symbol: 'USDT', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.USDT, type: 'crypto', unit: 'Toman' },
+    { id: 'GOLD', name: 'Gold (Troy Ounce)', symbol: 'GOLD (oz)', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GOLD, type: 'commodities', unit: '$' },
+    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.BTC, type: 'crypto', unit: '$' },
+    { id: 'ETH', name: 'Ethereum', symbol: 'ETH', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.ETH, type: 'crypto', unit: '$' },
+    { id: 'SOL', name: 'Solana', symbol: 'SOL', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.SOL, type: 'crypto', unit: '$' },
+    { id: 'GRAM', name: 'Gram (prev. TON)', symbol: 'GRAM', keywords: ['ton', 'toncoin', 'the open network'], price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GRAM, type: 'crypto', unit: '$' },
+    { id: 'OIL', name: 'Brent Crude', symbol: 'OIL', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.OIL, type: 'commodities', unit: '$' },
+    { id: 'SILVER', name: 'Silver (Ounce)', symbol: 'SILVER', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.SILVER, type: 'commodities', unit: '$' },
+    { id: 'EURUSD', name: 'Euro / Dollar', symbol: 'EUR', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.EURUSD, type: 'forex', unit: '$' },
+    { id: 'GBPUSD', name: 'British Pound', symbol: 'GBP', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GBPUSD, type: 'forex', unit: '$' }
 ];
 
 const EXTRA_CRYPTO_CATALOG = [
-    { id: 'BNB', symbol: 'BNB', name: 'BNB', price: 645, change: 1.2, high: 660, low: 632, type: 'crypto', unit: '$' },
-    { id: 'XRP', symbol: 'XRP', name: 'Ripple (XRP)', price: 2.35, change: 3.1, high: 2.45, low: 2.21, type: 'crypto', unit: '$' },
-    { id: 'DOGE', symbol: 'DOGE', name: 'Dogecoin', price: 0.34, change: 2.4, high: 0.36, low: 0.32, type: 'crypto', unit: '$' },
-    { id: 'ADA', symbol: 'ADA', name: 'Cardano', price: 0.98, change: 1.7, high: 1.02, low: 0.93, type: 'crypto', unit: '$' },
-    { id: 'AVAX', symbol: 'AVAX', name: 'Avalanche', price: 42.5, change: -0.6, high: 44.1, low: 41.2, type: 'crypto', unit: '$' },
-    { id: 'TRX', symbol: 'TRX', name: 'TRON', price: 0.26, change: 0.8, high: 0.27, low: 0.25, type: 'crypto', unit: '$' },
-    { id: 'LINK', symbol: 'LINK', name: 'Chainlink', price: 22.8, change: 4.5, high: 23.9, low: 21.1, type: 'crypto', unit: '$' },
-    { id: 'DOT', symbol: 'DOT', name: 'Polkadot', price: 7.45, change: 1.1, high: 7.8, low: 7.2, type: 'crypto', unit: '$' },
-    { id: 'SUI', symbol: 'SUI', name: 'Sui', price: 4.15, change: 5.2, high: 4.38, low: 3.85, type: 'crypto', unit: '$' },
-    { id: 'PEPE', symbol: 'PEPE', name: 'Pepe', price: 0.000019, change: 6.4, high: 0.000021, low: 0.000017, type: 'crypto', unit: '$' },
-    { id: 'SHIB', symbol: 'SHIB', name: 'Shiba Inu', price: 0.000024, change: 1.9, high: 0.000026, low: 0.000023, type: 'crypto', unit: '$' },
-    { id: 'LTC', symbol: 'LTC', name: 'Litecoin', price: 112.5, change: 0.7, high: 115, low: 109, type: 'crypto', unit: '$' },
-    { id: 'NEAR', symbol: 'NEAR', name: 'NEAR Protocol', price: 5.8, change: 2.1, high: 6.1, low: 5.6, type: 'crypto', unit: '$' },
-    { id: 'ARB', symbol: 'ARB', name: 'Arbitrum', price: 0.92, change: 1.5, high: 0.96, low: 0.89, type: 'crypto', unit: '$' },
-    { id: 'OP', symbol: 'OP', name: 'Optimism', price: 2.15, change: -0.4, high: 2.24, low: 2.09, type: 'crypto', unit: '$' },
-    { id: 'ATOM', symbol: 'ATOM', name: 'Cosmos', price: 7.9, change: 0.9, high: 8.2, low: 7.6, type: 'crypto', unit: '$' },
-    { id: 'XLM', symbol: 'XLM', name: 'Stellar', price: 0.42, change: 2.8, high: 0.45, low: 0.4, type: 'crypto', unit: '$' }
+    { id: 'BNB', symbol: 'BNB', name: 'BNB', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'XRP', symbol: 'XRP', name: 'Ripple (XRP)', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'DOGE', symbol: 'DOGE', name: 'Dogecoin', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ADA', symbol: 'ADA', name: 'Cardano', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'AVAX', symbol: 'AVAX', name: 'Avalanche', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'TRX', symbol: 'TRX', name: 'TRON', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'LINK', symbol: 'LINK', name: 'Chainlink', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'DOT', symbol: 'DOT', name: 'Polkadot', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'SUI', symbol: 'SUI', name: 'Sui', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'PEPE', symbol: 'PEPE', name: 'Pepe', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'SHIB', symbol: 'SHIB', name: 'Shiba Inu', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'LTC', symbol: 'LTC', name: 'Litecoin', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'NEAR', symbol: 'NEAR', name: 'NEAR Protocol', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ARB', symbol: 'ARB', name: 'Arbitrum', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'OP', symbol: 'OP', name: 'Optimism', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ATOM', symbol: 'ATOM', name: 'Cosmos', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'XLM', symbol: 'XLM', name: 'Stellar', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' }
 ];
 
 let _binanceAllTickersCache = null;
 let _binanceAllTickersTs = 0;
+let _activeBinanceSpotSet = null;
+let _activeBinanceSpotTs = 0;
+
+async function getActiveBinanceSpotSet() {
+    if (_activeBinanceSpotSet && Date.now() - _activeBinanceSpotTs < 1800000) {
+        return _activeBinanceSpotSet;
+    }
+    for (const host of ['https://data-api.binance.vision', 'https://api.binance.com']) {
+        try {
+            const res = await fetch(`${host}/api/v3/exchangeInfo?permissions=SPOT`, { signal: AbortSignal.timeout(5000) });
+            if (res.ok) {
+                const info = await res.json();
+                if (Array.isArray(info?.symbols)) {
+                    const set = new Set();
+                    for (let i = 0; i < info.symbols.length; i++) {
+                        const s = info.symbols[i];
+                        if (s && s.status === 'TRADING' && s.symbol) set.add(s.symbol);
+                    }
+                    if (set.size > 0) {
+                        _activeBinanceSpotSet = set;
+                        _activeBinanceSpotTs = Date.now();
+                        return set;
+                    }
+                }
+            }
+        } catch {}
+    }
+    return _activeBinanceSpotSet;
+}
 
 /* ==========================================================================
    Chart Viewport, Vertical Scaling & Connection State Helpers
@@ -312,7 +357,19 @@ function loadCustomAssetsStore() {
     try {
         const raw = localStorage.getItem(MARKET_CUSTOM_ASSETS_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        let changed = false;
+        const cleaned = parsed.filter(item => {
+            if (!item || !item.id) return false;
+            const idUp = String(item.id).toUpperCase();
+            if (idUp === 'TON' || idUp === 'TONUSDT') {
+                changed = true;
+                return false;
+            }
+            return true;
+        });
+        if (changed) saveCustomAssetsStore(cleaned);
+        return cleaned;
     } catch { return []; }
 }
 
@@ -322,7 +379,8 @@ function saveCustomAssetsStore(list) {
 }
 
 function resolveAssetIcon(assetOrId) {
-    const id = typeof assetOrId === 'string' ? assetOrId : (assetOrId?.id || '');
+    const rawId = typeof assetOrId === 'string' ? assetOrId : (assetOrId?.id || '');
+    const id = migrateLegacyAssetId(rawId);
     if (ASSET_SVGS[id]) return ASSET_SVGS[id];
     const sym = typeof assetOrId === 'string' ? id : (assetOrId?.symbol || id);
     return makeCryptoBadgeSvg(sym, getBadgeColorForSymbol(sym));
@@ -395,8 +453,23 @@ async function searchCryptoMarkets(query) {
         resultsMap.set(id, merged);
     };
 
+    const isTickerLiveAndActive = (tk, activeSet) => {
+        if (!tk || !tk.symbol || !tk.symbol.endsWith('USDT')) return false;
+        // Never return delisted / halted / BREAK pairs like TONUSDT
+        if (tk.symbol === 'TONUSDT') return false;
+        if (activeSet && activeSet.size > 0 && !activeSet.has(tk.symbol)) return false;
+        const bid = parseFloat(tk.bidPrice || 0);
+        const ask = parseFloat(tk.askPrice || 0);
+        const last = parseFloat(tk.lastPrice || 0);
+        const vol = parseFloat(tk.quoteVolume || 0);
+        if (last <= 0 || vol <= 250000) return false;
+        if (bid === 0 && ask === 0) return false;
+        return true;
+    };
+
     catalog.forEach(item => {
-        if (!q || item.id.toLowerCase().includes(q) || (item.symbol || '').toLowerCase().includes(q) || (item.name || '').toLowerCase().includes(q)) {
+        const kw = Array.isArray(item.keywords) ? item.keywords.join(' ').toLowerCase() : '';
+        if (!q || item.id.toLowerCase().includes(q) || (item.symbol || '').toLowerCase().includes(q) || (item.name || '').toLowerCase().includes(q) || kw.includes(q)) {
             addResult(item);
         }
     });
@@ -406,16 +479,16 @@ async function searchCryptoMarkets(query) {
     }
 
     try {
+        const activeSpotSet = await getActiveBinanceSpotSet();
         if (!_binanceAllTickersCache || Date.now() - _binanceAllTickersTs > 600000) {
             for (const host of ['https://data-api.binance.vision', 'https://api.binance.com']) {
                 try {
-                    const res = await fetch(`${host}/api/v3/ticker/24hr`, { signal: AbortSignal.timeout(4000) });
+                    const res = await fetch(`${host}/api/v3/ticker/24hr`, { signal: AbortSignal.timeout(4500) });
                     if (res.ok) {
                         const all = await res.json();
                         if (Array.isArray(all)) {
-                            _binanceAllTickersCache = all.filter(t =>
-                                t.symbol && t.symbol.endsWith('USDT') && parseFloat(t.quoteVolume || 0) > 250000
-                            ).sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0));
+                            _binanceAllTickersCache = all.filter(t => isTickerLiveAndActive(t, activeSpotSet))
+                                .sort((a, b) => parseFloat(b.quoteVolume || 0) - parseFloat(a.quoteVolume || 0));
                             _binanceAllTickersTs = Date.now();
                             break;
                         }
@@ -426,8 +499,9 @@ async function searchCryptoMarkets(query) {
         if (Array.isArray(_binanceAllTickersCache)) {
             let hits = 0;
             for (const tk of _binanceAllTickersCache) {
+                if (activeSpotSet && activeSpotSet.size > 0 && !activeSpotSet.has(tk.symbol)) continue;
                 const base = tk.symbol.slice(0, -4);
-                if (base.toLowerCase().includes(q)) {
+                if (base.toLowerCase().includes(q) || (base === 'GRAM' && (q === 'ton' || q.includes('toncoin')))) {
                     const known = catalog.find(c => c.id === base);
                     addResult({
                         id: base,
@@ -452,6 +526,7 @@ async function searchCryptoMarkets(query) {
 
     if (resultsMap.size < 6 && q.length >= 2) {
         try {
+            const activeSpotSet = await getActiveBinanceSpotSet();
             const cgRes = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(3500) });
             if (cgRes.ok) {
                 const cgData = await cgRes.json();
@@ -459,6 +534,8 @@ async function searchCryptoMarkets(query) {
                     cgData.coins.slice(0, 8).forEach(c => {
                         const sym = String(c.symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
                         if (!sym || resultsMap.has(sym)) return;
+                        const candidatePair = `${sym}USDT`;
+                        const hasVerifiedBinance = activeSpotSet ? activeSpotSet.has(candidatePair) : false;
                         addResult({
                             id: sym,
                             symbol: sym,
@@ -467,8 +544,8 @@ async function searchCryptoMarkets(query) {
                             change: 0,
                             type: 'crypto',
                             unit: '$',
-                            binancePair: `${sym}USDT`,
-                            tvSymbol: `BINANCE:${sym}USDT`,
+                            binancePair: hasVerifiedBinance ? candidatePair : '',
+                            tvSymbol: hasVerifiedBinance ? `BINANCE:${candidatePair}` : '',
                             cgId: c.id
                         });
                     });
@@ -808,7 +885,7 @@ export default class FinanceWidget extends BaseWidget {
             minW: 2, minH: 1, maxW: 4, maxH: 4,
             category: 'finance',
             author: 'MR Prog',
-            version: '3.5.2',
+            version: '3.6.0',
             downloads: '11.2k',
             description: 'Minimal adaptive Stocks & Crypto widget (2x2–4x4 & clean h=1 ticker bar) with persistent offline history cache and scrollable candlestick terminal.',
             defaultConfig: {
@@ -828,6 +905,12 @@ export default class FinanceWidget extends BaseWidget {
 
     constructor(config) {
         super(config);
+        // Migrate legacy TON -> GRAM in saved widget configs
+        if (Array.isArray(this.config.assets)) {
+            this.config.assets = Array.from(new Set(this.config.assets.map(migrateLegacyAssetId).filter(Boolean)));
+        }
+        if (this.config.primaryAsset) this.config.primaryAsset = migrateLegacyAssetId(this.config.primaryAsset);
+        if (this.config.secondaryAsset) this.config.secondaryAsset = migrateLegacyAssetId(this.config.secondaryAsset);
         this.assets = this.loadCachedAssets();
         this.historyCache = this.loadCachedHistory();
         this.ohlcMeta = {};
@@ -857,57 +940,76 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     loadCachedAssets() {
-        let base = JSON.parse(JSON.stringify(ASSET_REGISTRY));
+        const base = JSON.parse(JSON.stringify(ASSET_REGISTRY));
+        const byId = new Map(base.map(a => [a.id, a]));
         if (typeof localStorage !== 'undefined') {
             try {
+                localStorage.removeItem(LEGACY_MARKET_CACHE_KEY);
                 const raw = localStorage.getItem(MARKET_CACHE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length > 0) base = parsed;
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(item => {
+                            if (!item || !item.id || item.id === 'TON') return;
+                            const id = migrateLegacyAssetId(item.id);
+                            if (item.realUpdatedAt && Number(item.price) > 0) {
+                                const prev = byId.get(id) || {};
+                                byId.set(id, { ...prev, ...item, id });
+                            }
+                        });
+                    }
                 }
             } catch {}
         }
 
-        const existingIds = new Set(base.map(a => a.id));
-        [...ASSET_REGISTRY, ...EXTRA_CRYPTO_CATALOG, ...loadCustomAssetsStore()].forEach(regItem => {
-            if (regItem && !existingIds.has(regItem.id)) {
-                base.push(JSON.parse(JSON.stringify(regItem)));
-                existingIds.add(regItem.id);
+        [...EXTRA_CRYPTO_CATALOG, ...loadCustomAssetsStore()].forEach(regItem => {
+            if (!regItem || !regItem.id) return;
+            const id = migrateLegacyAssetId(regItem.id);
+            if (!byId.has(id)) {
+                byId.set(id, { ...JSON.parse(JSON.stringify(regItem)), id });
             }
         });
 
-        base.forEach(a => {
+        const list = Array.from(byId.values());
+        list.forEach(a => {
             a.icon = resolveAssetIcon(a);
             if (a.id === 'USDIRR') {
                 a.name = 'US Dollar'; a.symbol = 'USD';
-                if (a.price > 2000000 || a.price < 290000) {
-                    a.price = 297500; a.high = 299000; a.low = 292550; a.change = 1.65;
+                if (a.price && (a.price < 50000 || a.price > 5000000)) {
+                    a.price = 0; a.high = 0; a.low = 0; a.change = 0;
                 }
             } else if (a.id === 'USDT') {
-                a.name = 'Tether (Nobitex)'; a.symbol = 'USDT';
-                if (a.price > 2000000 || a.price < 290000) {
-                    a.price = 297500; a.high = 299000; a.low = 293297; a.change = 1.48;
+                a.name = 'Tether (TMN)'; a.symbol = 'USDT';
+                if (a.price && (a.price < 50000 || a.price > 5000000)) {
+                    a.price = 0; a.high = 0; a.low = 0; a.change = 0;
                 }
             } else if (a.id === 'GOLD_18K') {
                 a.name = 'Gold 18K (Gram)'; a.symbol = 'GOLD 18K';
-                if (!a.price || a.price < 5000000 || a.price > 100000000) {
-                    a.price = 25797800; a.high = 25948800; a.low = 25473200; a.change = 0.32;
+                if (a.price && (a.price < 500000 || a.price > 200000000)) {
+                    a.price = 0; a.high = 0; a.low = 0; a.change = 0;
                 }
             } else if (a.id === 'COIN') {
                 a.name = 'Emami Gold Coin'; a.symbol = 'COIN';
-                if (!a.price || a.price < 50000000 || a.price > 800000000) {
-                    a.price = 264735000; a.high = 267400000; a.low = 264280000; a.change = -0.28;
+                if (a.price && (a.price < 5000000 || a.price > 1500000000)) {
+                    a.price = 0; a.high = 0; a.low = 0; a.change = 0;
                 }
             } else if (a.id === 'GOLD') {
                 a.name = 'Gold (Troy Ounce)'; a.symbol = 'GOLD (oz)';
+            } else if (a.id === 'GRAM') {
+                a.name = 'Gram (prev. TON)'; a.symbol = 'GRAM';
             }
         });
-        return base;
+        return list;
     }
 
     saveCachedAssets() {
         if (typeof localStorage === 'undefined') return;
-        try { localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify(this.assets)); } catch {}
+        try {
+            const realOnly = (this.assets || []).filter(a => a && Number(a.price) > 0 && a.realUpdatedAt);
+            if (realOnly.length > 0) {
+                localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify(realOnly));
+            }
+        } catch {}
     }
 
     loadCachedHistory() {
@@ -929,10 +1031,18 @@ export default class FinanceWidget extends BaseWidget {
             const raw = localStorage.getItem(MARKET_OHLC_KEY);
             if (!raw) return { data: {}, fetchedAt: {} };
             const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object') {
-                return { data: parsed.data, fetchedAt: parsed.fetchedAt || {} };
-            }
-            return { data: (parsed && typeof parsed === 'object') ? parsed : {}, fetchedAt: {} };
+            const rawData = (parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object')
+                ? parsed.data
+                : ((parsed && typeof parsed === 'object') ? parsed : {});
+            const rawTs = (parsed && parsed.fetchedAt && typeof parsed.fetchedAt === 'object') ? parsed.fetchedAt : {};
+            const data = {};
+            const fetchedAt = {};
+            Object.keys(rawData).forEach(k => {
+                if (k.startsWith('TON_')) return;
+                data[k] = rawData[k];
+                if (rawTs[k]) fetchedAt[k] = rawTs[k];
+            });
+            return { data, fetchedAt };
         } catch { return { data: {}, fetchedAt: {} }; }
     }
 
@@ -983,7 +1093,7 @@ export default class FinanceWidget extends BaseWidget {
             return null;
         }
         if (BINANCE_KLINE_PAIRS[asset.id]) return BINANCE_KLINE_PAIRS[asset.id];
-        if (asset.binancePair) return asset.binancePair;
+        if (asset.binancePair !== undefined) return asset.binancePair || null;
         if (asset.type === 'crypto') {
             const sym = String(asset.symbol || asset.id).replace(/[^A-Z0-9]/gi, '').toUpperCase();
             return sym ? `${sym}USDT` : null;
@@ -1012,17 +1122,17 @@ export default class FinanceWidget extends BaseWidget {
     getTvSymbol(asset) {
         if (!asset) return null;
         if (TV_SYMBOLS[asset.id]) return TV_SYMBOLS[asset.id];
-        if (asset.tvSymbol) return asset.tvSymbol;
+        if (asset.tvSymbol !== undefined) return asset.tvSymbol || null;
         const pair = this.getBinancePair(asset);
         return pair ? `BINANCE:${pair}` : null;
     }
 
     getUsdToTomanRate() {
         const usdt = this.assets.find(a => a.id === 'USDT');
-        if (usdt && usdt.price >= 290000 && usdt.price <= 2000000) return usdt.price;
+        if (usdt && usdt.price >= 50000 && usdt.price <= 5000000) return usdt.price;
         const usdirr = this.assets.find(a => a.id === 'USDIRR');
-        if (usdirr && usdirr.price >= 290000 && usdirr.price <= 2000000) return usdirr.price;
-        return 297500;
+        if (usdirr && usdirr.price >= 50000 && usdirr.price <= 5000000) return usdirr.price;
+        return 0;
     }
 
     isIranianMarketAsset(asset) {
@@ -1218,7 +1328,7 @@ export default class FinanceWidget extends BaseWidget {
                     const daysBack = (effKey === '1M' || effKey === '1Y') ? 720 : 365;
                     const startDate = new Date(Date.now() - daysBack * 86400000).toISOString().slice(0, 10);
                     const res = await fetch(
-                        `https://api.frankfurter.app/${startDate}..?from=${baseCur}&to=USD`,
+                        `https://api.frankfurter.dev/v1/${startDate}..?base=${baseCur}&symbols=USD`,
                         { signal: AbortSignal.timeout(5000) }
                     );
                     if (res.ok) {
@@ -1399,7 +1509,10 @@ export default class FinanceWidget extends BaseWidget {
         const activeRange = CHART_TIMEFRAMES[this.config.chartRange] ? this.config.chartRange : '1D';
 
         const binancePairsMap = {};
-        const pairSet = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'TONUSDT', 'PAXGUSDT']);
+        const pairSet = new Set(Object.values(BINANCE_KLINE_PAIRS));
+        Object.entries(BINANCE_KLINE_PAIRS).forEach(([id, pair]) => {
+            binancePairsMap[pair] = id;
+        });
         trackedIds.forEach(aid => {
             const a = this.getAsset(aid);
             const p = this.getBinancePair(a);
@@ -1408,59 +1521,84 @@ export default class FinanceWidget extends BaseWidget {
                 binancePairsMap[p] = aid;
             }
         });
-        binancePairsMap['BTCUSDT'] = 'BTC';
-        binancePairsMap['ETHUSDT'] = 'ETH';
-        binancePairsMap['SOLUSDT'] = 'SOL';
-        binancePairsMap['TONUSDT'] = 'TON';
-        binancePairsMap['PAXGUSDT'] = 'GOLD';
 
         let cryptoFetched = false;
         let irRateFetched = false;
+        let fxCommFetched = false;
         let selectedCdn = '';
 
         const cryptoTask = (async () => {
             const symbolsParam = JSON.stringify(Array.from(pairSet));
+            const nowTs = Date.now();
             for (const host of ['https://data-api.binance.vision', 'https://api.binance.com']) {
                 try {
-                    const cryptoRes = await fetch(`${host}/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4000) });
+                    const cryptoRes = await fetch(`${host}/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4200) });
                     if (cryptoRes.ok) {
                         const arr = await cryptoRes.json();
                         if (Array.isArray(arr) && arr.length > 0) {
                             arr.forEach(item => {
+                                const last = parseFloat(item.lastPrice);
+                                const bid = parseFloat(item.bidPrice || 0);
+                                const ask = parseFloat(item.askPrice || 0);
+                                // Ignore delisted / frozen BREAK pairs (empty order book & 0 price)
+                                if (!Number.isFinite(last) || last <= 0 || (bid === 0 && ask === 0)) return;
                                 const assetId = binancePairsMap[item.symbol] || item.symbol.replace('USDT', '');
                                 const target = this.getAsset(assetId);
                                 if (target) {
-                                    target.price = parseFloat(item.lastPrice);
-                                    target.change = parseFloat(item.priceChangePercent);
-                                    target.high = parseFloat(item.highPrice);
-                                    target.low = parseFloat(item.lowPrice);
+                                    target.price = last;
+                                    target.change = parseFloat(item.priceChangePercent) || 0;
+                                    target.high = parseFloat(item.highPrice) || last;
+                                    target.low = parseFloat(item.lowPrice) || last;
+                                    target.realUpdatedAt = nowTs;
+                                    cryptoFetched = true;
                                 }
                             });
-                            cryptoFetched = true;
-                            return;
+                            if (cryptoFetched) return;
                         }
                     }
                 } catch {}
             }
 
             try {
-                const cgList = ['bitcoin', 'ethereum', 'solana', 'the-open-network'];
-                trackedIds.forEach(aid => {
-                    const a = this.getAsset(aid);
-                    const cg = a?.cgId || COINGECKO_IDS[aid];
-                    if (cg && !cgList.includes(cg)) cgList.push(cg);
-                });
-                const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgList.join(','))}&vs_currencies=usd&include_24hr_change=true`, { signal: AbortSignal.timeout(4000) });
+                const cgList = Array.from(new Set([
+                    ...Object.values(COINGECKO_IDS),
+                    ...trackedIds.map(aid => {
+                        const a = this.getAsset(aid);
+                        return a?.cgId || COINGECKO_IDS[aid];
+                    }).filter(Boolean)
+                ]));
+                const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgList.join(','))}&vs_currencies=usd&include_24hr_change=true`, { signal: AbortSignal.timeout(4200) });
                 if (cgRes.ok) {
                     const cg = await cgRes.json();
+                    const ts = Date.now();
                     Object.keys(cg).forEach(cgKey => {
                         const match = this.assets.find(a => (a.cgId || COINGECKO_IDS[a.id]) === cgKey);
-                        if (match && cg[cgKey]?.usd) {
+                        if (match && cg[cgKey]?.usd > 0) {
                             match.price = cg[cgKey].usd;
                             if (cg[cgKey].usd_24h_change !== undefined) match.change = cg[cgKey].usd_24h_change;
+                            match.realUpdatedAt = ts;
                             cryptoFetched = true;
                         }
                     });
+                }
+            } catch {}
+        })();
+
+        const fxTask = (async () => {
+            if (!trackedIds.some(id => id === 'EURUSD' || id === 'GBPUSD')) return;
+            try {
+                const fxRes = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP', { signal: AbortSignal.timeout(3500) });
+                if (fxRes.ok) {
+                    const fx = await fxRes.json();
+                    const ts = Date.now();
+                    if (fx?.rates?.EUR > 0) {
+                        const eur = this.assets.find(a => a.id === 'EURUSD');
+                        if (eur) { eur.price = +(1 / fx.rates.EUR).toFixed(4); eur.realUpdatedAt = ts; fxCommFetched = true; }
+                    }
+                    if (fx?.rates?.GBP > 0) {
+                        const gbp = this.assets.find(a => a.id === 'GBPUSD');
+                        if (gbp) { gbp.price = +(1 / fx.rates.GBP).toFixed(4); gbp.realUpdatedAt = ts; fxCommFetched = true; }
+                    }
                 }
             } catch {}
         })();
@@ -1501,6 +1639,7 @@ export default class FinanceWidget extends BaseWidget {
             if (!primaryRateItem || primaryRateItem.price < 50000) return false;
 
             const marketPrice = Math.round(primaryRateItem.price);
+            const ts = Date.now();
             const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
             if (tmnTarget) {
                 tmnTarget.price = marketPrice;
@@ -1509,6 +1648,7 @@ export default class FinanceWidget extends BaseWidget {
                 if (primaryRateItem.change_pct !== undefined && primaryRateItem.change_pct !== null) {
                     tmnTarget.change = parseFloat(primaryRateItem.change_pct) || tmnTarget.change;
                 }
+                tmnTarget.realUpdatedAt = ts;
             }
             const usdtTarget = this.assets.find(f => f.id === 'USDT');
             if (usdtTarget) {
@@ -1518,8 +1658,9 @@ export default class FinanceWidget extends BaseWidget {
                 if (usdtItem?.change_pct !== undefined && usdtItem.change_pct !== null) {
                     usdtTarget.change = parseFloat(usdtItem.change_pct) || usdtTarget.change;
                 }
+                usdtTarget.realUpdatedAt = ts;
             }
-            if (gold18Item && gold18Item.price >= 5000000) {
+            if (gold18Item && gold18Item.price >= 500000) {
                 const gTarget = this.assets.find(f => f.id === 'GOLD_18K');
                 if (gTarget) {
                     gTarget.price = Math.round(gold18Item.price);
@@ -1528,9 +1669,10 @@ export default class FinanceWidget extends BaseWidget {
                     if (gold18Item.change_pct !== undefined && gold18Item.change_pct !== null) {
                         gTarget.change = parseFloat(gold18Item.change_pct) || gTarget.change;
                     }
+                    gTarget.realUpdatedAt = ts;
                 }
             }
-            if (coinItem && coinItem.price >= 50000000) {
+            if (coinItem && coinItem.price >= 5000000) {
                 const cTarget = this.assets.find(f => f.id === 'COIN');
                 if (cTarget) {
                     cTarget.price = Math.round(coinItem.price);
@@ -1539,6 +1681,7 @@ export default class FinanceWidget extends BaseWidget {
                     if (coinItem.change_pct !== undefined && coinItem.change_pct !== null) {
                         cTarget.change = parseFloat(coinItem.change_pct) || cTarget.change;
                     }
+                    cTarget.realUpdatedAt = ts;
                 }
             }
             irRateFetched = true;
@@ -1573,9 +1716,13 @@ export default class FinanceWidget extends BaseWidget {
                                     if (usdtSymbol.stats['24h_high']) tmnTarget.high = Math.round(parseFloat(usdtSymbol.stats['24h_high']));
                                     if (usdtSymbol.stats['24h_low']) tmnTarget.low = Math.round(parseFloat(usdtSymbol.stats['24h_low']));
                                     if (usdtSymbol.stats['24h_ch']) tmnTarget.change = parseFloat(usdtSymbol.stats['24h_ch']) || tmnTarget.change;
+                                    tmnTarget.realUpdatedAt = Date.now();
                                 }
                                 const usdtTarget = this.assets.find(f => f.id === 'USDT');
-                                if (usdtTarget) usdtTarget.price = Math.round(wallexPrice);
+                                if (usdtTarget) {
+                                    usdtTarget.price = Math.round(wallexPrice);
+                                    usdtTarget.realUpdatedAt = Date.now();
+                                }
                                 irRateFetched = true;
                                 selectedCdn = 'api.wallex.ir';
                             }
@@ -1594,8 +1741,8 @@ export default class FinanceWidget extends BaseWidget {
                         if (tomanPrice >= 50000) {
                             const tmnTarget = this.assets.find(f => f.id === 'USDIRR');
                             const usdtTarget = this.assets.find(f => f.id === 'USDT');
-                            if (tmnTarget) tmnTarget.price = tomanPrice;
-                            if (usdtTarget) usdtTarget.price = tomanPrice;
+                            if (tmnTarget) { tmnTarget.price = tomanPrice; tmnTarget.realUpdatedAt = Date.now(); }
+                            if (usdtTarget) { usdtTarget.price = tomanPrice; usdtTarget.realUpdatedAt = Date.now(); }
                             irRateFetched = true;
                             selectedCdn = 'api.nobitex.ir';
                         }
@@ -1605,26 +1752,37 @@ export default class FinanceWidget extends BaseWidget {
         })();
 
         const onsTask = (async () => {
-            try {
-                const onsRes = await fetch('https://api.tgju.org/v1/market/indicator/summary-table-data/ons', { signal: AbortSignal.timeout(3200) });
-                if (onsRes.ok) {
-                    const onsData = await onsRes.json();
-                    if (onsData && Array.isArray(onsData.data) && onsData.data.length > 0) {
-                        const row = onsData.data[0];
-                        const goldVal = parseFloat(String(row[3]).replace(/,/g, ''));
-                        const goldTarget = this.assets.find(f => f.id === 'GOLD');
-                        if (goldTarget && goldVal > 1000) {
-                            goldTarget.price = goldVal;
-                            if (row[2]) goldTarget.high = parseFloat(String(row[2]).replace(/,/g, '')) || goldTarget.high;
-                            if (row[1]) goldTarget.low = parseFloat(String(row[1]).replace(/,/g, '')) || goldTarget.low;
+            const commJobs = [['GOLD', 'ons', 1000]];
+            if (trackedIds.includes('SILVER')) commJobs.push(['SILVER', 'silver', 5]);
+            if (trackedIds.includes('OIL')) commJobs.push(['OIL', 'oil', 10]);
+            await Promise.allSettled(commJobs.map(async ([assetId, slug, minVal]) => {
+                try {
+                    const res = await fetch(`https://api.tgju.org/v1/market/indicator/summary-table-data/${slug}?length=2`, { signal: AbortSignal.timeout(3200) });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data && Array.isArray(data.data) && data.data.length > 0) {
+                        const row = data.data[0];
+                        const val = parseFloat(String(row[3]).replace(/,/g, ''));
+                        const target = this.assets.find(f => f.id === assetId);
+                        if (target && val > minVal) {
+                            target.price = val;
+                            if (row[2]) target.high = parseFloat(String(row[2]).replace(/,/g, '')) || target.high;
+                            if (row[1]) target.low = parseFloat(String(row[1]).replace(/,/g, '')) || target.low;
+                            const pctRaw = String(row[5] || '');
+                            const pctNum = parseFloat(pctRaw.replace(/<[^>]*>/g, '').replace(/[%,]/g, '').trim());
+                            if (Number.isFinite(pctNum)) {
+                                target.change = pctRaw.includes('class="low"') ? -Math.abs(pctNum) : pctNum;
+                            }
+                            target.realUpdatedAt = Date.now();
+                            fxCommFetched = true;
                         }
                     }
-                }
-            } catch (_) {}
+                } catch (_) {}
+            }));
         })();
 
         await Promise.race([
-            Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask]),
+            Promise.allSettled([cryptoTask, klinesTask, irRateTask, onsTask, fxTask]),
             new Promise(r => setTimeout(r, 3400))
         ]);
 
@@ -1643,15 +1801,12 @@ export default class FinanceWidget extends BaseWidget {
                 lastB[3] = Math.min(lastB[3], a.price);
                 lastB[4] = a.price;
             }
-            if (!this.getBinancePair(a) || !this.ohlcCache[`${a.id}_${activeRange}`]) {
-                this.historyCache[a.id] = this.generateSynthetic24h(a);
-            }
         });
         this.saveCachedHistory();
         this.saveCachedOhlc();
 
         const latency = Math.round(performance.now() - startTime);
-        const anyOk = cryptoFetched || irRateFetched;
+        const anyOk = cryptoFetched || irRateFetched || fxCommFetched;
         const connState = anyOk ? 'live' : 'offline';
 
         this.diagnostics = {
@@ -1675,6 +1830,7 @@ export default class FinanceWidget extends BaseWidget {
         const usdToTmn = this.getUsdToTomanRate();
 
         if (isIRT) {
+            if (asset.id !== 'USDIRR' && asset.unit !== 'Toman' && usdToTmn <= 0) return '—';
             const tomanVal = (asset.id === 'USDIRR' || asset.unit === 'Toman') ? val : (val * usdToTmn);
             if (asset.id === 'GOLD') {
                 const billions = (tomanVal / 1e9).toFixed(2);
@@ -1697,10 +1853,12 @@ export default class FinanceWidget extends BaseWidget {
 
         if (asset.id === 'USDIRR') return '$1.00';
         if (asset.id === 'GOLD_18K') {
+            if (usdToTmn <= 0) return '—';
             const usdGram = val / usdToTmn;
             return isCompact ? `$${usdGram.toFixed(1)}/g` : `$${usdGram.toFixed(2)} / g`;
         }
         if (asset.id === 'COIN') {
+            if (usdToTmn <= 0) return '—';
             const usdCoin = val / usdToTmn;
             return isCompact ? `$${Math.round(usdCoin)}` : `$${Math.round(usdCoin).toLocaleString('en-US')}`;
         }
@@ -1977,7 +2135,7 @@ export default class FinanceWidget extends BaseWidget {
                         </div>
                         <div class="fin-h1-right">
                             <span style="font-size:10.5px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; white-space:nowrap;" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset, true)}</span>
-                            <span class="fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                            <span class="fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip" data-live-asset-chg="${asset.id}" data-chg-dp="1">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                         </div>
                     </div>
                 `;
@@ -2011,7 +2169,7 @@ export default class FinanceWidget extends BaseWidget {
                         const candleSvg = chartStyle === 'candles' ? this.buildCandlestickSvg(ohlcBars, 180, 68, tfSvgBars) : '';
                         let innerSvg = candleSvg;
                         if (ohlcBars.length === 0) {
-                            innerSvg = `<line x1="8" y1="34" x2="172" y2="34" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+                            innerSvg = `<line class="fin-placeholder-line" x1="8" y1="34" x2="172" y2="34" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
                         } else if (!innerSvg) {
                             const pts = ohlcBars.slice(-tfSvgBars).map(b => b[4]);
                             const { lineD, areaD } = this.buildSmoothSvgPath(pts, 180, 68);
@@ -2073,7 +2231,7 @@ export default class FinanceWidget extends BaseWidget {
                             </div>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px; min-width:0;">
                                 <div style="font-size:11.5px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${asset.id}" data-chg-dp="1">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                             </div>
                         </div>
                     `;
@@ -2101,13 +2259,13 @@ export default class FinanceWidget extends BaseWidget {
                                     <span class="fin-asset-sym">${asset.symbol}</span>
                                     ${curBtn}
                                 </div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${asset.id}" data-chg-dp="1">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                             </div>
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
                                 <div class="fin-dual-price" data-live-asset-price="${asset.id}">${fullPriceStr}</div>
                             </div>
                             <svg class="fin-mini-sparkline" viewBox="0 0 140 56" preserveAspectRatio="none">
-                                ${ohlcBars.length === 0 ? `<line x1="8" y1="28" x2="132" y2="28" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>` : (chartStyle === 'candles' ? candleSvg : `
+                                ${ohlcBars.length === 0 ? `<line class="fin-placeholder-line" x1="8" y1="28" x2="132" y2="28" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="4 4"/>` : (chartStyle === 'candles' ? candleSvg : `
                                     <defs>
                                         <linearGradient id="fin-dgrad-${id}-${asset.id}" x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="0%" stop-color="${isUp ? '#10b981' : '#ef4444'}" stop-opacity="0.32" />
@@ -2137,11 +2295,11 @@ export default class FinanceWidget extends BaseWidget {
                                     <span class="fin-asset-icon">${sub.icon}</span>
                                     <span style="font-size:10.5px; font-weight:700; color:var(--text-primary);">${sub.symbol}</span>
                                 </div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" style="font-size:8.5px; padding:1px 3.5px;">${isUp ? '+' : ''}${(sub.change || 0).toFixed(1)}%</span>
+                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${sub.id}" data-chg-dp="1" style="font-size:8.5px; padding:1px 3.5px;">${isUp ? '+' : ''}${(sub.change || 0).toFixed(1)}%</span>
                             </div>
                             <div class="fin-tri-subcard-price" data-live-asset-price="${sub.id}">${this.formatPrice(sub.price, sub)}</div>
                             <svg style="width:100%; height:22px;" viewBox="0 0 80 22" preserveAspectRatio="none">
-                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line x1="4" y1="11" x2="76" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
+                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line class="fin-placeholder-line" x1="4" y1="11" x2="76" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
                             </svg>
                         </div>
                     `;
@@ -2179,11 +2337,11 @@ export default class FinanceWidget extends BaseWidget {
                                     <span class="fin-asset-icon">${asset.icon}</span>
                                     <span style="font-size:10px; font-weight:700; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${asset.symbol}</span>
                                 </div>
-                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" style="font-size:8.5px; padding:1px 3px;">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
+                                <span class="fin-change-chip ${isUp ? 'up' : 'down'}" data-live-asset-chg="${asset.id}" data-chg-dp="1" style="font-size:8.5px; padding:1px 3px;">${isUp ? '+' : ''}${(asset.change || 0).toFixed(1)}%</span>
                             </div>
                             <div class="fin-quad-price" data-live-asset-price="${asset.id}">${this.formatPrice(asset.price, asset)}</div>
                             <svg class="fin-quad-sparkline" viewBox="0 0 70 22" preserveAspectRatio="none">
-                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line x1="4" y1="11" x2="66" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
+                                ${pts.length > 1 ? `<path d="${chart.lineD}" fill="none" stroke="${isUp ? '#10b981' : '#ef4444'}" stroke-width="1.8" stroke-linecap="round"/>` : `<line class="fin-placeholder-line" x1="4" y1="11" x2="66" y2="11" stroke="rgba(148,163,184,0.25)" stroke-width="1" stroke-dasharray="3 3"/>`}
                             </svg>
                         </div>
                     `;
@@ -2223,14 +2381,39 @@ export default class FinanceWidget extends BaseWidget {
             const aid = el.getAttribute('data-live-asset-price');
             const asset = this.getAsset(aid);
             if (asset) {
-                const isMini = el.classList.contains('fin-compact-price');
+                const isMini = el.classList.contains('fin-compact-price') || el.closest('.fin-h1-item') !== null;
                 el.textContent = this.formatPrice(asset.price, asset, isMini);
+            }
+        });
+
+        box.querySelectorAll('[data-live-asset-chg]').forEach(el => {
+            const aid = el.getAttribute('data-live-asset-chg');
+            const asset = this.getAsset(aid);
+            if (asset) {
+                const isUp = (asset.change || 0) >= 0;
+                const dp = Number(el.getAttribute('data-chg-dp') || 1);
+                if (el.classList.contains('fin-mini-chip')) {
+                    el.className = `fin-change-chip ${isUp ? 'up' : 'down'} fin-mini-chip`;
+                } else {
+                    el.className = `fin-change-chip ${isUp ? 'up' : 'down'}`;
+                }
+                el.textContent = `${isUp ? '+' : ''}${(asset.change || 0).toFixed(dp)}%`;
             }
         });
 
         this.updateConnectionDotDom(box);
         if (trackedIds.length === 1 && box.querySelector(`#fin-inline-canvas-${id}`)) {
             this.drawInlineCanvas(box, primaryAsset);
+        } else if (box.querySelector('.fin-placeholder-line')) {
+            const hasNewSeries = trackedIds.some(aid => {
+                const a = this.getAsset(aid);
+                return this.getOhlcSeries(a, this.getInlineChartTimeframe(a)).length >= 6;
+            });
+            if (hasNewSeries && box.parentElement) {
+                const host = box.parentElement;
+                host.innerHTML = this.render();
+                this.postRender(host);
+            }
         }
     }
 
@@ -2876,7 +3059,7 @@ export default class FinanceWidget extends BaseWidget {
             const tfObj = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1D'];
             const trackedIds = getTrackedIds();
             const isTracked = trackedIds.includes(activeAssetId);
-            const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'TON', 'BNB', 'XRP', 'GOLD']));
+            const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'GRAM', 'BNB', 'XRP', 'GOLD']));
             const isIRT = this.getAssetCurrency(asset) === 'IRT';
             const canToggleCur = this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR';
             const modalConn = this.getUiConnectionStatus();
