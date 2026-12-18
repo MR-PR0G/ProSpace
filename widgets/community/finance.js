@@ -62,6 +62,26 @@ const TV_SYMBOLS = {
     OP: 'BINANCE:OPUSDT',
     ATOM: 'BINANCE:ATOMUSDT',
     XLM: 'BINANCE:XLMUSDT',
+    ZEC: 'BINANCE:ZECUSDT',
+    XMR: 'KRAKEN:XMRUSD',
+    HYPE: 'BINANCE:HYPEUSDT',
+    TAO: 'BINANCE:TAOUSDT',
+    INJ: 'BINANCE:INJUSDT',
+    RENDER: 'BINANCE:RENDERUSDT',
+    APT: 'BINANCE:APTUSDT',
+    BCH: 'BINANCE:BCHUSDT',
+    UNI: 'BINANCE:UNIUSDT',
+    AAVE: 'BINANCE:AAVEUSDT',
+    FIL: 'BINANCE:FILUSDT',
+    FET: 'BINANCE:FETUSDT',
+    ICP: 'BINANCE:ICPUSDT',
+    ALGO: 'BINANCE:ALGOUSDT',
+    STX: 'BINANCE:STXUSDT',
+    SEI: 'BINANCE:SEIUSDT',
+    TIA: 'BINANCE:TIAUSDT',
+    JUP: 'BINANCE:JUPUSDT',
+    ONDO: 'BINANCE:ONDOUSDT',
+    ENA: 'BINANCE:ENAUSDT',
     GOLD: 'OANDA:XAUUSD',
     SILVER: 'OANDA:XAGUSD',
     OIL: 'TVC:UKOIL',
@@ -91,6 +111,27 @@ const BINANCE_KLINE_PAIRS = {
     OP: 'OPUSDT',
     ATOM: 'ATOMUSDT',
     XLM: 'XLMUSDT',
+    ZEC: 'ZECUSDT',
+    XMR: '',
+    KAS: '',
+    HYPE: 'HYPEUSDT',
+    TAO: 'TAOUSDT',
+    INJ: 'INJUSDT',
+    RENDER: 'RENDERUSDT',
+    APT: 'APTUSDT',
+    BCH: 'BCHUSDT',
+    UNI: 'UNIUSDT',
+    AAVE: 'AAVEUSDT',
+    FIL: 'FILUSDT',
+    FET: 'FETUSDT',
+    ICP: 'ICPUSDT',
+    ALGO: 'ALGOUSDT',
+    STX: 'STXUSDT',
+    SEI: 'SEIUSDT',
+    TIA: 'TIAUSDT',
+    JUP: 'JUPUSDT',
+    ONDO: 'ONDOUSDT',
+    ENA: 'ENAUSDT',
     GOLD: 'PAXGUSDT'
 };
 
@@ -99,6 +140,27 @@ const COINGECKO_IDS = {
     ETH: 'ethereum',
     SOL: 'solana',
     GRAM: 'the-open-network',
+    ZEC: 'zcash',
+    XMR: 'monero',
+    KAS: 'kaspa',
+    HYPE: 'hyperliquid',
+    TAO: 'bittensor',
+    INJ: 'injective-protocol',
+    RENDER: 'render-token',
+    APT: 'aptos',
+    BCH: 'bitcoin-cash',
+    UNI: 'uniswap',
+    AAVE: 'aave',
+    FIL: 'filecoin',
+    FET: 'fetch-ai',
+    ICP: 'internet-computer',
+    ALGO: 'algorand',
+    STX: 'blockstack',
+    SEI: 'sei-network',
+    TIA: 'celestia',
+    JUP: 'jupiter-exchange-solana',
+    ONDO: 'ondo-finance',
+    ENA: 'ethena',
     BNB: 'binancecoin',
     XRP: 'ripple',
     DOGE: 'dogecoin',
@@ -121,6 +183,7 @@ const ASSET_SVGS = {
     USDT: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#26a17b"/><path d="M13.4 12.8c-1 .08-2 .08-3 0v4.2H8.6v-4.2c-2.4-.2-4-1-4-2 0-1.1 1.7-1.9 4-2.1V6.2h6.8v2.5c2.3.2 4 1 4 2.1 0 1-1.6 1.8-4 2zm-4.7-1c1.1.1 2.3.1 3.4 0 .7-.1 1.8-.4 2.2-.7-.5-.4-1.7-.6-2.5-.7-1-.1-2.1-.1-3.1 0-.9.1-2 .3-2.5.7.5.3 1.5.6 2.5.7z" fill="#fff"/></svg>`,
     SOL: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#141414"/><path d="M7 8h8.5l1.5 1.5-1.5 1.5H7l-1.5-1.5L7 8zm10 3.5H8.5L7 13l1.5 1.5H17l1.5-1.5-1.5-1.5zM7 16h8.5l1.5 1.5-1.5 1.5H7l-1.5-1.5L7 16z" fill="#a855f7"/></svg>`,
     GRAM: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#0088cc"/><path d="M12 5l6.5 4.5L12 19 5.5 9.5 12 5zm0 2.2L7.6 9.8 12 16.5l4.4-6.7L12 7.2z" fill="#fff"/></svg>`,
+    ZEC: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#f4b728"/><path d="M11.3 5.5h1.4v1.7h2.6v1.4l-4.2 5.8h4.3v1.6h-2.7v1.7h-1.4v-1.7H8.6v-1.4l4.2-5.8H8.7V7.2h2.6V5.5z" fill="#fff"/></svg>`,
     GOLD: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="11" fill="#f59e0b"/><path d="M6 14.5l2.5-5h7L18 14.5H6z" fill="#fef3c7" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
     GOLD_18K: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/><path d="M7 10h10M7 14h6" stroke="#fef3c7" stroke-width="1.4" stroke-linecap="round"/><circle cx="17" cy="14" r="1.5" fill="#fef3c7"/></svg>`,
     COIN: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="9.5" fill="#f59e0b" stroke="#d97706" stroke-width="1.3"/><circle cx="12" cy="12" r="6.5" stroke="#fef3c7" stroke-width="1" stroke-dasharray="2 1.5"/><circle cx="12" cy="12" r="3" fill="#fef3c7"/></svg>`,
@@ -177,13 +240,88 @@ const EXTRA_CRYPTO_CATALOG = [
     { id: 'ARB', symbol: 'ARB', name: 'Arbitrum', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
     { id: 'OP', symbol: 'OP', name: 'Optimism', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
     { id: 'ATOM', symbol: 'ATOM', name: 'Cosmos', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
-    { id: 'XLM', symbol: 'XLM', name: 'Stellar', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' }
+    { id: 'XLM', symbol: 'XLM', name: 'Stellar', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ZEC', symbol: 'ZEC', name: 'Zcash', keywords: ['zcash', 'zec', 'z-cash', 'privacy'], price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'XMR', symbol: 'XMR', name: 'Monero', keywords: ['monero', 'xmr', 'privacy'], price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'KAS', symbol: 'KAS', name: 'Kaspa', keywords: ['kaspa', 'kas'], price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'HYPE', symbol: 'HYPE', name: 'Hyperliquid', keywords: ['hyperliquid', 'hype'], price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'TAO', symbol: 'TAO', name: 'Bittensor', keywords: ['bittensor', 'tao'], price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'INJ', symbol: 'INJ', name: 'Injective', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'RENDER', symbol: 'RENDER', name: 'Render', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'APT', symbol: 'APT', name: 'Aptos', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'BCH', symbol: 'BCH', name: 'Bitcoin Cash', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'UNI', symbol: 'UNI', name: 'Uniswap', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'AAVE', symbol: 'AAVE', name: 'Aave', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'FIL', symbol: 'FIL', name: 'Filecoin', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'FET', symbol: 'FET', name: 'Artificial Superintelligence', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ICP', symbol: 'ICP', name: 'Internet Computer', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ALGO', symbol: 'ALGO', name: 'Algorand', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'STX', symbol: 'STX', name: 'Stacks', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'SEI', symbol: 'SEI', name: 'Sei', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'TIA', symbol: 'TIA', name: 'Celestia', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'JUP', symbol: 'JUP', name: 'Jupiter', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ONDO', symbol: 'ONDO', name: 'Ondo', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' },
+    { id: 'ENA', symbol: 'ENA', name: 'Ethena', price: 0, change: 0, high: 0, low: 0, type: 'crypto', unit: '$' }
 ];
 
 let _binanceAllTickersCache = null;
 let _binanceAllTickersTs = 0;
 let _activeBinanceSpotSet = null;
 let _activeBinanceSpotTs = 0;
+let _cgMarketsCache = null;
+let _cgMarketsTs = 0;
+let _okxTickersMap = null;
+let _okxTickersTs = 0;
+
+async function getOkxTickersMap() {
+    if (_okxTickersMap && Date.now() - _okxTickersTs < 300000) return _okxTickersMap;
+    try {
+        const res = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SPOT', { signal: AbortSignal.timeout(4000) });
+        if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json?.data)) {
+                const map = new Map();
+                for (const tk of json.data) {
+                    if (!tk?.instId?.endsWith('-USDT')) continue;
+                    const last = parseFloat(tk.last || 0);
+                    if (last <= 0) continue;
+                    const base = tk.instId.slice(0, -5);
+                    const open24 = parseFloat(tk.open24h || 0);
+                    const chg = open24 > 0 ? ((last - open24) / open24) * 100 : 0;
+                    map.set(base, {
+                        instId: tk.instId,
+                        price: last,
+                        change: chg,
+                        high: parseFloat(tk.high24h || last) || last,
+                        low: parseFloat(tk.low24h || last) || last
+                    });
+                }
+                if (map.size > 0) {
+                    _okxTickersMap = map;
+                    _okxTickersTs = Date.now();
+                    return map;
+                }
+            }
+        }
+    } catch {}
+    return _okxTickersMap;
+}
+
+async function getCoinGeckoMarkets() {
+    if (_cgMarketsCache && Date.now() - _cgMarketsTs < 300000) return _cgMarketsCache;
+    try {
+        const res = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=150&page=1&price_change_percentage=24h', { signal: AbortSignal.timeout(4500) });
+        if (res.ok) {
+            const arr = await res.json();
+            if (Array.isArray(arr) && arr.length > 0) {
+                _cgMarketsCache = arr;
+                _cgMarketsTs = Date.now();
+                return arr;
+            }
+        }
+    } catch {}
+    return _cgMarketsCache || [];
+}
 
 async function getActiveBinanceSpotSet() {
     if (_activeBinanceSpotSet && Date.now() - _activeBinanceSpotTs < 1800000) {
@@ -524,37 +662,94 @@ async function searchCryptoMarkets(query) {
         }
     } catch (_) {}
 
-    if (resultsMap.size < 6 && q.length >= 2) {
+    if (resultsMap.size < 8 && q.length >= 2) {
         try {
-            const activeSpotSet = await getActiveBinanceSpotSet();
-            const cgRes = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(3500) });
-            if (cgRes.ok) {
-                const cgData = await cgRes.json();
-                if (Array.isArray(cgData?.coins)) {
-                    cgData.coins.slice(0, 8).forEach(c => {
-                        const sym = String(c.symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-                        if (!sym || resultsMap.has(sym)) return;
-                        const candidatePair = `${sym}USDT`;
-                        const hasVerifiedBinance = activeSpotSet ? activeSpotSet.has(candidatePair) : false;
-                        addResult({
-                            id: sym,
-                            symbol: sym,
-                            name: c.name || sym,
-                            price: 0,
-                            change: 0,
-                            type: 'crypto',
-                            unit: '$',
-                            binancePair: hasVerifiedBinance ? candidatePair : '',
-                            tvSymbol: hasVerifiedBinance ? `BINANCE:${candidatePair}` : '',
-                            cgId: c.id
-                        });
-                    });
-                }
+            const cgMarkets = await getCoinGeckoMarkets();
+            for (const m of cgMarkets) {
+                const sym = String(m.symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                if (!sym || sym === 'USDT' || sym === 'USDC') continue;
+                const nameL = String(m.name || '').toLowerCase();
+                const idL = String(m.id || '').toLowerCase();
+                if (!sym.toLowerCase().includes(q) && !nameL.includes(q) && !idL.includes(q)) continue;
+                const activeSpotSet = await getActiveBinanceSpotSet();
+                const candidatePair = `${sym}USDT`;
+                const hasBn = activeSpotSet ? activeSpotSet.has(candidatePair) : false;
+                const okxMap = await getOkxTickersMap();
+                const okxHit = okxMap ? okxMap.get(sym) : null;
+                addResult({
+                    id: sym,
+                    symbol: sym,
+                    name: m.name || sym,
+                    price: Number(m.current_price) || 0,
+                    change: Number(m.price_change_percentage_24h) || 0,
+                    high: Number(m.high_24h) || Number(m.current_price) || 0,
+                    low: Number(m.low_24h) || Number(m.current_price) || 0,
+                    type: 'crypto',
+                    unit: '$',
+                    binancePair: hasBn ? candidatePair : '',
+                    tvSymbol: hasBn ? `BINANCE:${candidatePair}` : (okxHit ? `OKX:${sym}USDT` : ''),
+                    cgId: m.id
+                });
             }
         } catch (_) {}
     }
 
-    return Array.from(resultsMap.values()).slice(0, 18);
+    if (resultsMap.size < 8 && q.length >= 2) {
+        try {
+            const [activeSpotSet, okxMap, cgRes] = await Promise.all([
+                getActiveBinanceSpotSet(),
+                getOkxTickersMap(),
+                fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(3500) })
+            ]);
+            if (cgRes && cgRes.ok) {
+                const cgData = await cgRes.json();
+                const topCoins = Array.isArray(cgData?.coins) ? cgData.coins.slice(0, 10) : [];
+                let priceMap = {};
+                const cgIds = topCoins.map(c => c.id).filter(Boolean);
+                if (cgIds.length > 0) {
+                    try {
+                        const pRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgIds.join(','))}&vs_currencies=usd&include_24hr_change=true`, { signal: AbortSignal.timeout(3500) });
+                        if (pRes.ok) priceMap = await pRes.json();
+                    } catch (_) {}
+                }
+                topCoins.forEach(c => {
+                    const sym = String(c.symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                    if (!sym) return;
+                    const existing = resultsMap.get(sym);
+                    if (existing && existing.price > 0) return;
+                    const candidatePair = `${sym}USDT`;
+                    const hasVerifiedBinance = activeSpotSet ? activeSpotSet.has(candidatePair) : false;
+                    const okxHit = okxMap ? okxMap.get(sym) : null;
+                    const cgP = priceMap[c.id];
+                    const livePrice = Number(cgP?.usd) || (okxHit ? okxHit.price : 0);
+                    const liveChg = Number(cgP?.usd_24h_change ?? (okxHit ? okxHit.change : 0)) || 0;
+                    addResult({
+                        id: sym,
+                        symbol: sym,
+                        name: c.name || sym,
+                        price: livePrice,
+                        change: liveChg,
+                        type: 'crypto',
+                        unit: '$',
+                        binancePair: hasVerifiedBinance ? candidatePair : '',
+                        tvSymbol: hasVerifiedBinance ? `BINANCE:${candidatePair}` : (okxHit ? `OKX:${sym}USDT` : ''),
+                        cgId: c.id
+                    });
+                });
+            }
+        } catch (_) {}
+    }
+
+    const sorted = Array.from(resultsMap.values()).sort((a, b) => {
+        if (!q) return 0;
+        const aExact = a.symbol.toLowerCase() === q || (a.name || '').toLowerCase() === q ? 1 : 0;
+        const bExact = b.symbol.toLowerCase() === q || (b.name || '').toLowerCase() === q ? 1 : 0;
+        if (aExact !== bExact) return bExact - aExact;
+        const aHasP = a.price > 0 ? 1 : 0;
+        const bHasP = b.price > 0 ? 1 : 0;
+        return bHasP - aHasP;
+    });
+    return sorted.slice(0, 18);
 }
 
 if (typeof window !== 'undefined') {
@@ -1092,7 +1287,9 @@ export default class FinanceWidget extends BaseWidget {
         if (asset.id === 'USDIRR' || asset.id === 'USDT' || asset.id === 'GOLD_18K' || asset.id === 'COIN' || asset.id === 'OIL' || asset.id === 'SILVER' || asset.id === 'EURUSD' || asset.id === 'GBPUSD') {
             return null;
         }
-        if (BINANCE_KLINE_PAIRS[asset.id]) return BINANCE_KLINE_PAIRS[asset.id];
+        if (Object.prototype.hasOwnProperty.call(BINANCE_KLINE_PAIRS, asset.id)) {
+            return BINANCE_KLINE_PAIRS[asset.id] || null;
+        }
         if (asset.binancePair !== undefined) return asset.binancePair || null;
         if (asset.type === 'crypto') {
             const sym = String(asset.symbol || asset.id).replace(/[^A-Z0-9]/gi, '').toUpperCase();
@@ -1273,29 +1470,76 @@ export default class FinanceWidget extends BaseWidget {
                     } catch (_) {}
                 }
 
-                // Coinbase Exchange real multi-granularity fallback (CORS * public)
-                const baseSym = bnPair.replace(/USDT$|BUSD$|USD$/i, '');
-                if (baseSym && baseSym !== 'PAXG' && tf.cbGran) {
-                    try {
-                        const res = await fetch(
-                            `https://api.exchange.coinbase.com/products/${encodeURIComponent(baseSym)}-USD/candles?granularity=${tf.cbGran}`,
-                            { signal: AbortSignal.timeout(4500) }
-                        );
-                        if (res.ok) {
-                            const raw = await res.json();
-                            if (Array.isArray(raw) && raw.length > 0) {
-                                // Coinbase returns [timeSec, low, high, open, close, volume] newest first
-                                let bars = raw
-                                    .map(k => [Number(k[0]) * 1000, Number(k[3]), Number(k[2]), Number(k[1]), Number(k[4]), Number(k[5] || 0)])
-                                    .sort((a, b) => a[0] - b[0]);
-                                if (tf.agg) bars = aggregateOhlcBars(bars, tf.agg);
-                                if (bars.length >= 8) {
-                                    return finishBars(bars, `Coinbase Real ${tf.label} OHLCV`);
+                // OKX Spot real OHLCV fallback (covers coins not on Binance)
+                const cryptoSym = asset.type === 'crypto' && asset.id !== 'USDT'
+                    ? String(asset.symbol || asset.id).replace(/[^A-Z0-9]/gi, '').toUpperCase()
+                    : '';
+                if (cryptoSym) {
+                    const okxBarMap = { '1m': '1m', '15m': '15m', '1H': '1H', '4H': '4H', '1D': '1D', '1W': '1W', '1M': '1M' };
+                    const okxBar = okxBarMap[effKey];
+                    if (okxBar) {
+                        try {
+                            const res = await fetch(
+                                `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(cryptoSym)}-USDT&bar=${okxBar}&limit=${Math.min(100, tf.limit || 100)}`,
+                                { signal: AbortSignal.timeout(4000) }
+                            );
+                            if (res.ok) {
+                                const json = await res.json();
+                                if (Array.isArray(json?.data) && json.data.length > 0) {
+                                    const bars = json.data
+                                        .map(k => [Number(k[0]), parseFloat(k[1]), parseFloat(k[2]), parseFloat(k[3]), parseFloat(k[4]), parseFloat(k[5] || 0)])
+                                        .sort((a, b) => a[0] - b[0]);
+                                    if (bars.length >= 8) return finishBars(bars, `OKX Real ${tf.label} OHLCV`);
                                 }
                             }
-                        }
-                    } catch (_) {}
+                        } catch (_) {}
+                    }
                 }
+            }
+
+            // 1b. Coinbase Exchange real multi-granularity fallback (also for non-Binance coins)
+            const cbSym = asset.type === 'crypto' && asset.id !== 'USDT' && asset.id !== 'GOLD'
+                ? String(asset.symbol || asset.id).replace(/[^A-Z0-9]/gi, '').toUpperCase()
+                : '';
+            if (cbSym && tf.cbGran) {
+                try {
+                    const res = await fetch(
+                        `https://api.exchange.coinbase.com/products/${encodeURIComponent(cbSym)}-USD/candles?granularity=${tf.cbGran}`,
+                        { signal: AbortSignal.timeout(4500) }
+                    );
+                    if (res.ok) {
+                        const raw = await res.json();
+                        if (Array.isArray(raw) && raw.length > 0) {
+                            let bars = raw
+                                .map(k => [Number(k[0]) * 1000, Number(k[3]), Number(k[2]), Number(k[1]), Number(k[4]), Number(k[5] || 0)])
+                                .sort((a, b) => a[0] - b[0]);
+                            if (tf.agg) bars = aggregateOhlcBars(bars, tf.agg);
+                            if (bars.length >= 8) {
+                                return finishBars(bars, `Coinbase Real ${tf.label} OHLCV`);
+                            }
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            // 1c. Kraken Spot OHLC fallback (e.g. XMR/USD, ZEC/USD)
+            if (asset.id === 'XMR' || (asset.type === 'crypto' && !bnPair)) {
+                const kPair = asset.id === 'XMR' ? 'XMRUSD' : `${cbSym}USD`;
+                const kIntMap = { '1m': 1, '15m': 15, '1H': 60, '4H': 240, '1D': 1440, '1W': 10080, '1M': 21600 };
+                const kInt = kIntMap[effKey] || 1440;
+                try {
+                    const res = await fetch(`https://api.kraken.com/0/public/OHLC?pair=${encodeURIComponent(kPair)}&interval=${kInt}`, { signal: AbortSignal.timeout(4000) });
+                    if (res.ok) {
+                        const json = await res.json();
+                        const keys = Object.keys(json?.result || {}).filter(k => k !== 'last');
+                        if (keys.length > 0 && Array.isArray(json.result[keys[0]])) {
+                            const bars = json.result[keys[0]].slice(-200).map(k => [
+                                Number(k[0]) * 1000, parseFloat(k[1]), parseFloat(k[2]), parseFloat(k[3]), parseFloat(k[4]), parseFloat(k[6] || 0)
+                            ]);
+                            if (bars.length >= 8) return finishBars(bars, `Kraken Real ${tf.label} OHLCV`);
+                        }
+                    }
+                } catch (_) {}
             }
 
             // 2. TGJU Real Historical OHLC (USD/TMN, Gold 18K, Emami Coin, Tether, Silver, Oil) — supports deep 720-day scroll + Weekly/Monthly aggregation
@@ -1530,6 +1774,7 @@ export default class FinanceWidget extends BaseWidget {
         const cryptoTask = (async () => {
             const symbolsParam = JSON.stringify(Array.from(pairSet));
             const nowTs = Date.now();
+            const updatedCryptoIds = new Set();
             for (const host of ['https://data-api.binance.vision', 'https://api.binance.com']) {
                 try {
                     const cryptoRes = await fetch(`${host}/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`, { signal: AbortSignal.timeout(4200) });
@@ -1550,38 +1795,71 @@ export default class FinanceWidget extends BaseWidget {
                                     target.high = parseFloat(item.highPrice) || last;
                                     target.low = parseFloat(item.lowPrice) || last;
                                     target.realUpdatedAt = nowTs;
+                                    updatedCryptoIds.add(assetId);
                                     cryptoFetched = true;
                                 }
                             });
-                            if (cryptoFetched) return;
+                            if (cryptoFetched) break;
                         }
                     }
                 } catch {}
             }
 
-            try {
-                const cgList = Array.from(new Set([
-                    ...Object.values(COINGECKO_IDS),
-                    ...trackedIds.map(aid => {
-                        const a = this.getAsset(aid);
-                        return a?.cgId || COINGECKO_IDS[aid];
-                    }).filter(Boolean)
-                ]));
-                const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgList.join(','))}&vs_currencies=usd&include_24hr_change=true`, { signal: AbortSignal.timeout(4200) });
-                if (cgRes.ok) {
-                    const cg = await cgRes.json();
-                    const ts = Date.now();
-                    Object.keys(cg).forEach(cgKey => {
-                        const match = this.assets.find(a => (a.cgId || COINGECKO_IDS[a.id]) === cgKey);
-                        if (match && cg[cgKey]?.usd > 0) {
-                            match.price = cg[cgKey].usd;
-                            if (cg[cgKey].usd_24h_change !== undefined) match.change = cg[cgKey].usd_24h_change;
-                            match.realUpdatedAt = ts;
-                            cryptoFetched = true;
+            // Fetch CoinGecko for any tracked crypto assets not updated by Binance (e.g. XMR, KAS, custom coins)
+            const missingCgIds = trackedIds
+                .filter(aid => aid !== 'USDT' && !updatedCryptoIds.has(aid))
+                .map(aid => {
+                    const a = this.getAsset(aid);
+                    return a?.type === 'crypto' ? (a.cgId || COINGECKO_IDS[aid]) : null;
+                })
+                .filter(Boolean);
+
+            if (!cryptoFetched || missingCgIds.length > 0) {
+                try {
+                    const cgList = Array.from(new Set(
+                        !cryptoFetched ? [...Object.values(COINGECKO_IDS), ...missingCgIds] : missingCgIds
+                    ));
+                    const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgList.join(','))}&vs_currencies=usd&include_24hr_change=true`, { signal: AbortSignal.timeout(4200) });
+                    if (cgRes.ok) {
+                        const cg = await cgRes.json();
+                        const ts = Date.now();
+                        Object.keys(cg).forEach(cgKey => {
+                            const match = this.assets.find(a => (a.cgId || COINGECKO_IDS[a.id]) === cgKey);
+                            if (match && cg[cgKey]?.usd > 0) {
+                                match.price = cg[cgKey].usd;
+                                if (cg[cgKey].usd_24h_change !== undefined) match.change = cg[cgKey].usd_24h_change;
+                                match.realUpdatedAt = ts;
+                                updatedCryptoIds.add(match.id);
+                                cryptoFetched = true;
+                            }
+                        });
+                    }
+                } catch {}
+            }
+
+            // Kraken Spot fallback for privacy/non-Binance coins like XMR if still missing
+            if (trackedIds.includes('XMR') && !updatedCryptoIds.has('XMR')) {
+                try {
+                    const kRes = await fetch('https://api.kraken.com/0/public/Ticker?pair=XMRUSD', { signal: AbortSignal.timeout(3500) });
+                    if (kRes.ok) {
+                        const kData = await kRes.json();
+                        const tk = kData?.result?.XXMRZUSD;
+                        const last = parseFloat(tk?.c?.[0] || 0);
+                        const open = parseFloat(tk?.o || 0);
+                        if (last > 0) {
+                            const xmr = this.getAsset('XMR');
+                            if (xmr) {
+                                xmr.price = last;
+                                xmr.high = parseFloat(tk?.h?.[1] || last) || last;
+                                xmr.low = parseFloat(tk?.l?.[1] || last) || last;
+                                if (open > 0) xmr.change = ((last - open) / open) * 100;
+                                xmr.realUpdatedAt = Date.now();
+                                cryptoFetched = true;
+                            }
                         }
-                    });
-                }
-            } catch {}
+                    }
+                } catch {}
+            }
         })();
 
         const fxTask = (async () => {
@@ -3059,7 +3337,7 @@ export default class FinanceWidget extends BaseWidget {
             const tfObj = CHART_TIMEFRAMES[activeTfKey] || CHART_TIMEFRAMES['1D'];
             const trackedIds = getTrackedIds();
             const isTracked = trackedIds.includes(activeAssetId);
-            const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'GRAM', 'BNB', 'XRP', 'GOLD']));
+            const quickSet = Array.from(new Set([...trackedIds, 'BTC', 'ETH', 'SOL', 'GRAM', 'ZEC', 'BNB', 'XRP', 'GOLD']));
             const isIRT = this.getAssetCurrency(asset) === 'IRT';
             const canToggleCur = this.isIranianMarketAsset(asset) && asset.id !== 'USDIRR';
             const modalConn = this.getUiConnectionStatus();
