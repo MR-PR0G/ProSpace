@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'prospace-cache-';
-const CACHE_NAME = 'prospace-cache-v0.9.30';
+const CACHE_NAME = 'prospace-cache-v0.9.31';
 
 // Core shell + every ES module statically imported by js/app.js.
 // These MUST all be present in CacheStorage before a new SW activation is allowed,
@@ -7,46 +7,27 @@ const CACHE_NAME = 'prospace-cache-v0.9.30';
 const CRITICAL_ASSETS = [
   './',
   './index.html',
-  './css/style.css?v=0.7.22',
-  './css/style.css',
-  './js/app.js?v=0.7.22',
-  './js/app.js',
-  './js/grid.js?v=0.7.22',
-  './js/grid.js',
-  './js/storage.js?v=0.7.22',
-  './js/storage.js',
-  './js/hub.js?v=0.7.22',
-  './js/hub.js',
-  './js/wallpapers.js?v=0.7.22',
-  './js/wallpapers.js',
+  './css/style.css?v=0.7.23',
+  './js/app.js?v=0.7.23',
+  './js/grid.js?v=0.7.23',
+  './js/storage.js?v=0.7.23',
+  './js/hub.js?v=0.7.23',
+  './js/wallpapers.js?v=0.7.23',
   './js/icon_cache.js',
   './widgets/base.js',
-  './widgets/shortcut.js?v=0.7.22',
-  './widgets/shortcut.js',
-  './widgets/search.js?v=0.7.22',
-  './widgets/search.js',
-  './widgets/folder.js?v=0.7.22',
-  './widgets/folder.js',
-  './widgets/checklist.js?v=0.7.22',
-  './widgets/checklist.js',
-  './widgets/clock.js?v=0.7.22',
-  './widgets/clock.js',
-  './widgets/notes.js?v=0.7.22',
-  './widgets/notes.js',
-  './widgets/community/finance.js?v=0.7.22',
-  './widgets/community/finance.js',
-  './widgets/community/sessions.js?v=0.7.22',
-  './widgets/community/sessions.js',
-  './widgets/community/pomodoro.js?v=0.7.22',
-  './widgets/community/pomodoro.js',
-  './widgets/community/quote.js?v=0.7.22',
-  './widgets/community/quote.js',
-  './widgets/community/weather.js?v=0.7.22',
-  './widgets/community/weather.js',
-  './widgets/community/news.js?v=0.7.22',
-  './widgets/community/news.js',
-  './widgets/community/calendar.js?v=0.7.22',
-  './widgets/community/calendar.js'
+  './widgets/shortcut.js?v=0.7.23',
+  './widgets/search.js?v=0.7.23',
+  './widgets/folder.js?v=0.7.23',
+  './widgets/checklist.js?v=0.7.23',
+  './widgets/clock.js?v=0.7.23',
+  './widgets/notes.js?v=0.7.23',
+  './widgets/community/finance.js?v=0.7.23',
+  './widgets/community/sessions.js?v=0.7.23',
+  './widgets/community/pomodoro.js?v=0.7.23',
+  './widgets/community/quote.js?v=0.7.23',
+  './widgets/community/weather.js?v=0.7.23',
+  './widgets/community/news.js?v=0.7.23',
+  './widgets/community/calendar.js?v=0.7.23'
 ];
 
 const OPTIONAL_ASSETS = [
@@ -63,7 +44,13 @@ const OPTIONAL_ASSETS = [
 async function fetchAndCache(cache, url) {
   const res = await fetch(new Request(url, { cache: 'reload' }));
   if (!res || !res.ok) throw new Error(`Precache failed: ${url} (${res ? res.status : 'network'})`);
-  await cache.put(url, res);
+  await cache.put(url, res.clone());
+  // Alias the unversioned path from the same network response. This keeps runtime
+  // lookups offline-safe without downloading every asset twice during install.
+  const cleanUrl = url.split('?')[0];
+  if (cleanUrl !== url) {
+    try { await cache.put(cleanUrl, res.clone()); } catch (_) {}
+  }
 }
 
 async function precacheAll() {

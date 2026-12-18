@@ -16,13 +16,28 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.22" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.22">
-    <link rel="modulepreload" href="js/grid.js?v=0.7.22">
-    <link rel="modulepreload" href="js/storage.js?v=0.7.22">
-    <link rel="modulepreload" href="js/hub.js?v=0.7.22">
-    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.22">
-    <link rel="stylesheet" href="css/style.css?v=0.7.22">
+    <link rel="preload" href="css/style.css?v=0.7.23" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.23">
+    <link rel="modulepreload" href="js/grid.js?v=0.7.23">
+    <link rel="modulepreload" href="js/storage.js?v=0.7.23">
+    <link rel="modulepreload" href="js/hub.js?v=0.7.23">
+    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.23">
+    <link rel="modulepreload" href="js/icon_cache.js">
+    <link rel="modulepreload" href="widgets/base.js">
+    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/search.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/folder.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/clock.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/notes.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.23">
+    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.23">
+    <link rel="stylesheet" href="css/style.css?v=0.7.23">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -83,7 +98,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.22').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.23', { updateViaCache: 'none' }).then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -1002,7 +1017,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.22</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.23</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -1036,7 +1051,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.22 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.23 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn">
@@ -1301,7 +1316,11 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.22</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.23</span>
+            <div id="update-splash-actions" class="update-splash-actions" style="display: none;">
+                <button type="button" id="update-splash-retry" class="update-splash-btn primary">Retry Update</button>
+                <button type="button" id="update-splash-dismiss" class="update-splash-btn">Close</button>
+            </div>
         </div>
     </div>
 
@@ -1310,7 +1329,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.22 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.23 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1334,7 +1353,7 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.22"></script>
+    <script type="module" src="js/app.js?v=0.7.23"></script>
     <script>
         // Zero-overhead boot recovery watchdog: ONLY runs if ES module boot fails (e.g. partial/stale CDN cache)
         setTimeout(function() {
@@ -1342,6 +1361,10 @@
             var rec = false;
             try { rec = sessionStorage.getItem('prospace_auto_recover') === '1'; } catch (_) {}
             var hardRecover = function() {
+                if (navigator.onLine === false) {
+                    window.location.reload();
+                    return;
+                }
                 try { sessionStorage.setItem('prospace_auto_recover', '1'); } catch (_) {}
                 var tasks = [];
                 if ('caches' in window) {
@@ -1359,7 +1382,7 @@
                 return;
             }
             var btn = document.createElement('button');
-            btn.textContent = 'Reload Workspace';
+            btn.textContent = navigator.onLine === false ? 'Retry' : 'Reload Workspace';
             btn.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(30,41,59,0.92);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.45);';
             btn.onclick = hardRecover;
             document.body.appendChild(btn);

@@ -1,23 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.22';
-import { StorageEngine } from './storage.js?v=0.7.22';
-import { widgetHub } from './hub.js?v=0.7.22';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.22';
+import { GridEngine } from './grid.js?v=0.7.23';
+import { StorageEngine } from './storage.js?v=0.7.23';
+import { widgetHub } from './hub.js?v=0.7.23';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.23';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.22';
-import '../widgets/shortcut.js?v=0.7.22';
-import '../widgets/search.js?v=0.7.22';
-import '../widgets/checklist.js?v=0.7.22';
-import '../widgets/folder.js?v=0.7.22';
-import '../widgets/clock.js?v=0.7.22';
-import '../widgets/notes.js?v=0.7.22';
-import '../widgets/community/finance.js?v=0.7.22';
-import '../widgets/community/sessions.js?v=0.7.22';
-import '../widgets/community/pomodoro.js?v=0.7.22';
-import '../widgets/community/quote.js?v=0.7.22';
-import '../widgets/community/weather.js?v=0.7.22';
-import '../widgets/community/news.js?v=0.7.22';
-import '../widgets/community/calendar.js?v=0.7.22';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.23';
+import '../widgets/shortcut.js?v=0.7.23';
+import '../widgets/search.js?v=0.7.23';
+import '../widgets/checklist.js?v=0.7.23';
+import '../widgets/folder.js?v=0.7.23';
+import '../widgets/clock.js?v=0.7.23';
+import '../widgets/notes.js?v=0.7.23';
+import '../widgets/community/finance.js?v=0.7.23';
+import '../widgets/community/sessions.js?v=0.7.23';
+import '../widgets/community/pomodoro.js?v=0.7.23';
+import '../widgets/community/quote.js?v=0.7.23';
+import '../widgets/community/weather.js?v=0.7.23';
+import '../widgets/community/news.js?v=0.7.23';
+import '../widgets/community/calendar.js?v=0.7.23';
+
+const APP_VERSION = '0.7.23';
+const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', widgets: [] };
 window.state = state;
@@ -289,12 +292,14 @@ async function init() {
 
     // Silent/browser version upgrade -> crisp non-blocking notification without halting launch
     try {
-        const runningVer = '0.7.22';
+        const runningVer = APP_VERSION;
         const prevVer = localStorage.getItem('prospace_installed_version');
         if (prevVer && isNewerVersion(runningVer, prevVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
             setTimeout(() => showUpdateSuccessToast(`v${runningVer}`), 250);
         } else if (!prevVer) {
+            localStorage.setItem('prospace_installed_version', runningVer);
+        } else if (isNewerVersion(prevVer, runningVer)) {
             localStorage.setItem('prospace_installed_version', runningVer);
         }
     } catch (_) {}
@@ -341,10 +346,20 @@ async function init() {
         if (updatedToast) {
             sessionStorage.removeItem('progrid_updated_toast');
             const targetClean = updatedToast.replace(/^v/, '');
-            if (targetClean === '0.7.22') {
+            if (targetClean === APP_VERSION) {
+                try { sessionStorage.removeItem('prospace_update_retry_guard'); } catch (_) {}
                 setTimeout(() => showUpdateSuccessToast(updatedToast), 350);
-            } else if (window.showToast) {
-                setTimeout(() => window.showToast('Cached version loaded — please hard-refresh to complete update'), 400);
+            } else if (isNewerVersion(targetClean, APP_VERSION)) {
+                let guard = false;
+                try {
+                    guard = sessionStorage.getItem('prospace_update_retry_guard') === '1';
+                    sessionStorage.setItem('prospace_update_retry_guard', '1');
+                } catch (_) {}
+                if (!guard) {
+                    setTimeout(() => launchUpdateSplashScreen(updatedToast), 450);
+                } else if (window.showToast) {
+                    setTimeout(() => window.showToast(`v${targetClean} is still publishing — please try again in a minute`, 3600), 400);
+                }
             }
         }
     } catch (e) {}
@@ -368,8 +383,8 @@ async function init() {
         }
     };
 
-    // Boot cached community widgets asynchronously, then schedule live registry update check on idle
-    setTimeout(() => {
+    // Boot cached community widgets on idle so first paint stays instant and jank-free
+    const bootCommunityWidgets = () => {
         widgetHub.bootInstalledWidgets().then(() => {
             const hasCommunityWidget = state.widgets.some(w => !['shortcut', 'search', 'checklist', 'folder', 'clock', 'notes'].includes(w.type));
             if (hasCommunityWidget) renderGrid();
@@ -380,7 +395,12 @@ async function init() {
                 : (cb) => setTimeout(cb, 2500);
             scheduleUpdate(() => runLiveWidgetAutoUpdate(true));
         }).catch(e => console.error('Community widget boot notice:', e));
-    }, 80);
+    };
+    if (window.requestIdleCallback) {
+        window.requestIdleCallback(bootCommunityWidgets, { timeout: 1200 });
+    } else {
+        setTimeout(bootCommunityWidgets, 450);
+    }
 
     window.addEventListener('online', () => {
         runLiveWidgetAutoUpdate(true);
@@ -593,34 +613,41 @@ function createWidgetDOM(w) {
     const currentTheme = state.designTheme || 'frosted-glass';
     const isGlass = currentTheme !== 'material3';
     const isLightMode = state.theme === 'light';
-
     const isMobile = window.innerWidth <= 768;
+    const tint = w.bg || '#ffffff';
 
     if (isGlass) {
+        const glassBlur = isMobile ? 'blur(14px) saturate(160%)' : 'blur(20px) saturate(180%)';
         if (currentTheme === 'liquid-glass') {
-            wrapper.style.background = hexToRgba(w.bg || '#ffffff', 0.12);
-            wrapper.style.backdropFilter = isMobile ? 'blur(10px)' : 'blur(16px)';
-            wrapper.style.webkitBackdropFilter = isMobile ? 'blur(10px)' : 'blur(16px)';
-            wrapper.style.border = '1px solid var(--panel-border)';
-            wrapper.style.boxShadow = '0 8px 30px rgba(0, 0, 0, 0.35)';
+            wrapper.style.background = isLightMode
+                ? `linear-gradient(155deg, ${hexToRgba(tint, 0.74)} 0%, ${hexToRgba(tint, 0.48)} 100%)`
+                : `linear-gradient(155deg, ${hexToRgba(tint, 0.17)} 0%, ${hexToRgba(tint, 0.075)} 100%)`;
+            wrapper.style.border = isLightMode ? '1px solid rgba(255, 255, 255, 0.66)' : '1px solid rgba(255, 255, 255, 0.18)';
+            wrapper.style.boxShadow = isLightMode
+                ? '0 10px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.82)'
+                : '0 12px 30px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.20)';
         } else {
-            // frosted-glass (default & refined)
-            wrapper.style.background = hexToRgba(w.bg || '#ffffff', 0.08);
-            wrapper.style.backdropFilter = isMobile ? 'blur(12px) saturate(140%)' : 'blur(18px) saturate(160%)';
-            wrapper.style.webkitBackdropFilter = isMobile ? 'blur(12px) saturate(140%)' : 'blur(18px) saturate(160%)';
-            wrapper.style.border = '1px solid rgba(255, 255, 255, 0.14)';
-            wrapper.style.boxShadow = '0 8px 25px rgba(0, 0, 0, 0.28)';
+            // frosted-glass (default & refined) — soft iOS-inspired translucency
+            wrapper.style.background = isLightMode
+                ? `linear-gradient(155deg, ${hexToRgba(tint, 0.88)} 0%, ${hexToRgba(tint, 0.62)} 100%)`
+                : `linear-gradient(155deg, ${hexToRgba(tint, 0.15)} 0%, ${hexToRgba(tint, 0.085)} 52%, ${hexToRgba(tint, 0.06)} 100%)`;
+            wrapper.style.border = isLightMode ? '1px solid rgba(255, 255, 255, 0.64)' : '1px solid rgba(255, 255, 255, 0.17)';
+            wrapper.style.boxShadow = isLightMode
+                ? '0 10px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.86)'
+                : '0 12px 28px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.18)';
         }
+        wrapper.style.backdropFilter = glassBlur;
+        wrapper.style.webkitBackdropFilter = glassBlur;
     } else {
-        // Solid Material 3 surface (Dark or Light)
+        // Solid Material 3 surface (Dark or Light) — gently lifted surfaces
         if (isLightMode) {
             wrapper.style.background = '#ffffff';
-            wrapper.style.border = '1px solid rgba(0, 0, 0, 0.08)';
-            wrapper.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.08)';
+            wrapper.style.border = '1px solid rgba(15, 23, 42, 0.06)';
+            wrapper.style.boxShadow = '0 8px 22px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04)';
         } else {
-            wrapper.style.background = (w.bg && w.bg !== '#ffffff') ? w.bg : '#1e222b';
-            wrapper.style.border = '1px solid rgba(255, 255, 255, 0.08)';
-            wrapper.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.35)';
+            wrapper.style.background = (w.bg && w.bg !== '#ffffff') ? w.bg : '#242a36';
+            wrapper.style.border = '1px solid rgba(255, 255, 255, 0.07)';
+            wrapper.style.boxShadow = '0 8px 22px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.06)';
         }
         wrapper.style.backdropFilter = 'none';
         wrapper.style.webkitBackdropFilter = 'none';
@@ -3871,8 +3898,8 @@ function setupSkinBackupModal() {
 
             const payload = {
                 version: "1.0",
-                prospaceVersion: "0.7.22",
-                progridVersion: "0.7.22",
+                prospaceVersion: APP_VERSION,
+                progridVersion: APP_VERSION,
                 exportedAt: new Date().toISOString(),
                 skinName: slotData.name || "Custom Skin",
                 widgets: exportWidgets
@@ -5386,19 +5413,139 @@ function showPostUpgradeSplash(fromVer, toVer) {
     }, 1050);
 }
 
-function launchUpdateSplashScreen(targetVer = 'v0.7.22') {
-    window.__prospaceUpdating = true;
+function hideUpdateSplash() {
+    const splash = document.getElementById('update-splash-screen');
+    window.__prospaceUpdating = false;
+    if (!splash) return;
+    splash.classList.remove('active');
+    setTimeout(() => {
+        splash.style.display = 'none';
+    }, 350);
+}
+
+function waitForServiceWorkerState(worker, wantedStates, timeoutMs) {
+    return new Promise(resolve => {
+        if (!worker) return resolve(false);
+        if (wantedStates.includes(worker.state)) return resolve(true);
+        if (worker.state === 'redundant') return resolve(false);
+        let settled = false;
+        let timer = null;
+        const onState = () => {
+            if (wantedStates.includes(worker.state)) finish(true);
+            else if (worker.state === 'redundant') finish(false);
+        };
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            worker.removeEventListener('statechange', onState);
+            resolve(ok);
+        };
+        worker.addEventListener('statechange', onState);
+        timer = setTimeout(() => finish(false), timeoutMs);
+    });
+}
+
+async function applyServiceWorkerUpdate() {
+    if (!('serviceWorker' in navigator)) return { ok: true };
+
+    const sw = navigator.serviceWorker;
+    let reg = null;
+    try {
+        reg = await sw.getRegistration();
+        if (!reg) {
+            reg = await sw.register(`sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' });
+        }
+    } catch (_) {
+        return { ok: false, reason: 'registration' };
+    }
+
+    const oldController = sw.controller;
+    let controllerChanged = false;
+    let resolveController = null;
+    const controllerPromise = new Promise(resolve => { resolveController = resolve; });
+    const onControllerChange = () => {
+        controllerChanged = true;
+        if (resolveController) resolveController(true);
+    };
+
+    if (!oldController) {
+        resolveController(true);
+    } else if (sw.controller !== oldController) {
+        controllerChanged = true;
+        resolveController(true);
+    } else {
+        sw.addEventListener('controllerchange', onControllerChange, { once: true });
+        setTimeout(() => { if (resolveController) resolveController(false); }, 7000);
+    }
+
+    try {
+        await Promise.race([
+            reg.update(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('update-timeout')), 10000))
+        ]);
+    } catch (_) {
+        if (!reg.installing && !reg.waiting && !controllerChanged) {
+            sw.removeEventListener('controllerchange', onControllerChange);
+            return { ok: false, reason: 'network' };
+        }
+    }
+
+    let candidate = reg.installing || reg.waiting;
+    if (!candidate && !controllerChanged) {
+        await new Promise(r => setTimeout(r, 300));
+        candidate = reg.installing || reg.waiting;
+    }
+
+    if (!candidate && !controllerChanged) {
+        sw.removeEventListener('controllerchange', onControllerChange);
+        return { ok: false, reason: 'no-update' };
+    }
+
+    if (candidate) {
+        if (candidate.state === 'installing') {
+            const installed = await waitForServiceWorkerState(candidate, ['installed', 'activated'], SW_UPDATE_TIMEOUT_MS);
+            if (!installed) {
+                sw.removeEventListener('controllerchange', onControllerChange);
+                return { ok: false, reason: candidate.state === 'redundant' ? 'precache' : 'timeout' };
+            }
+        }
+        try { candidate.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+        if (reg.waiting && reg.waiting !== candidate) {
+            try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+        }
+        await waitForServiceWorkerState(candidate, ['activated'], 9000);
+    }
+
+    if (oldController) {
+        const changed = await controllerPromise;
+        if (!changed) {
+            sw.removeEventListener('controllerchange', onControllerChange);
+            return { ok: false, reason: 'activate-timeout' };
+        }
+    }
+
+    sw.removeEventListener('controllerchange', onControllerChange);
+    return { ok: true };
+}
+
+function launchUpdateSplashScreen(targetVer = `v${APP_VERSION}`) {
+    const formattedVer = targetVer.startsWith('v') ? targetVer : `v${targetVer}`;
     const splash = document.getElementById('update-splash-screen');
     const stepEl = document.getElementById('update-splash-step');
     const fillEl = document.getElementById('update-splash-bar-progress');
     const verEl = document.getElementById('update-splash-ver');
-    
-    const formattedVer = targetVer.startsWith('v') ? targetVer : `v${targetVer}`;
+    const actionsEl = document.getElementById('update-splash-actions');
+
+    window.__prospaceUpdating = true;
+    try { sessionStorage.removeItem('progrid_updated_toast'); } catch (_) {}
+
     if (verEl) verEl.textContent = `Upgrading to ${formattedVer}`;
-    try {
-        sessionStorage.setItem('progrid_updated_toast', formattedVer);
-    } catch (e) {}
-    
+    if (actionsEl) actionsEl.style.display = 'none';
+    if (fillEl) {
+        fillEl.style.width = '0%';
+        fillEl.style.background = '';
+    }
     if (splash) {
         splash.style.display = 'flex';
         void splash.offsetWidth;
@@ -5416,56 +5563,52 @@ function launchUpdateSplashScreen(targetVer = 'v0.7.22') {
         if (fillEl) fillEl.style.width = `${percent}%`;
     };
 
-    setStep('Fetching latest update from repository...', 30);
+    setStep('Preparing update package...', 18);
 
-    // Stage 1: Non-destructive service worker refresh.
-    // Never wipe the offline cache before a fresh worker has finished precaching —
-    // doing that on iOS leaves the installed PWA with no navigations shell when offline.
-    const updateReadyPromise = (async () => {
-        if (!('serviceWorker' in navigator)) return;
-        try {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(async reg => {
-                try {
-                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-                    await Promise.race([reg.update(), new Promise(r => setTimeout(r, 1200))]);
-                    if (reg.installing) {
-                        const worker = reg.installing;
-                        await new Promise(resolve => {
-                            const done = () => {
-                                try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
-                                resolve();
-                            };
-                            worker.addEventListener('statechange', () => {
-                                if (worker.state === 'installed' || worker.state === 'activated' || worker.state === 'redundant') done();
-                            });
-                            setTimeout(done, 1400);
-                        });
-                    }
-                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-                } catch (_) {}
-            }));
-            await Promise.race([
-                new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })),
-                new Promise(resolve => setTimeout(resolve, 900))
-            ]);
-        } catch (e) {}
-    })();
+    const retryBtn = document.getElementById('update-splash-retry');
+    const dismissBtn = document.getElementById('update-splash-dismiss');
+    if (retryBtn) retryBtn.onclick = () => launchUpdateSplashScreen(formattedVer);
+    if (dismissBtn) dismissBtn.onclick = hideUpdateSplash;
 
-    // Stage 2: Activate engine
-    setTimeout(() => {
-        setStep(`Installing ${formattedVer} engine...`, 70);
-    }, 500);
-
-    // Stage 3: Guaranteed fresh reload once update & cache purge settle
     setTimeout(async () => {
-        setStep('Restarting ProSpace Workspace...', 95);
-        await Promise.race([updateReadyPromise, new Promise(r => setTimeout(r, 2000))]);
-        if (fillEl) fillEl.style.width = '100%';
+        setStep(`Downloading ${formattedVer} package...`, 34);
+        const result = await applyServiceWorkerUpdate();
+
+        if (!result.ok) {
+            const messages = {
+                network: 'Connection lost. Your current version is safe.',
+                precache: 'Package download was interrupted. Your current version is safe.',
+                timeout: 'The update took too long. Your current version is safe.',
+                'activate-timeout': 'The new engine could not activate. Your current version is safe.',
+                'no-update': 'No installable update was found on the server yet.',
+                registration: 'Update engine is unavailable. Your current version is safe.'
+            };
+            if (stepEl) {
+                stepEl.style.opacity = '1';
+                stepEl.textContent = messages[result.reason] || 'Update could not finish. Your current version is safe.';
+            }
+            if (verEl) verEl.textContent = `Still running v${APP_VERSION}`;
+            if (fillEl) {
+                fillEl.style.width = '100%';
+                fillEl.style.background = 'linear-gradient(90deg, #f59e0b, #fbbf24)';
+            }
+            if (actionsEl) actionsEl.style.display = 'flex';
+            window.__prospaceUpdating = false;
+            return;
+        }
+
+        setStep(`Installing ${formattedVer} engine...`, 82);
         setTimeout(() => {
-            window.location.replace(`${window.location.pathname}?v=${Date.now()}`);
-        }, 180);
-    }, 1050);
+            setStep('Restarting ProSpace Workspace...', 100);
+            try { sessionStorage.setItem('progrid_updated_toast', formattedVer); } catch (_) {}
+            setTimeout(() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('v', APP_VERSION);
+                url.searchParams.set('t', String(Date.now()));
+                window.location.replace(url.toString());
+            }, 240);
+        }, 260);
+    }, 120);
 }
 
 function showUpdateSuccessToast(verStr) {
@@ -5498,10 +5641,10 @@ function setupAboutModal() {
     if (aboutBtn) {
         aboutBtn.addEventListener('click', () => {
             const verBadge = document.getElementById('about-app-version');
-            if (verBadge) verBadge.textContent = 'v0.7.22';
+            if (verBadge) verBadge.textContent = `v${APP_VERSION}`;
             const subTitle = document.getElementById('update-status-sub');
-            if (subTitle && !subTitle.textContent.includes('v0.7.22')) {
-                subTitle.textContent = 'Running official v0.7.22 release';
+            if (subTitle && !subTitle.textContent.includes(`v${APP_VERSION}`)) {
+                subTitle.textContent = `Running official v${APP_VERSION} release`;
             }
             aboutModal.style.display = 'flex';
         });
@@ -5524,7 +5667,7 @@ function setupAboutModal() {
 
             // Only launch splash screen if an actual new update was found and verified
             if (checkUpdateBtn.getAttribute('data-action') === 'apply-update') {
-                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || 'v0.7.22';
+                const targetVer = checkUpdateBtn.getAttribute('data-target-ver') || `v${APP_VERSION}`;
                 aboutModal.style.display = 'none';
                 launchUpdateSplashScreen(targetVer);
                 return;
@@ -5541,7 +5684,7 @@ function setupAboutModal() {
                 if (!navigator.onLine) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'No Internet Connection';
-                    if (updateSub) updateSub.textContent = 'You are offline. Running v0.7.22 locally.';
+                    if (updateSub) updateSub.textContent = `You are offline. Running v${APP_VERSION} locally.`;
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5549,9 +5692,10 @@ function setupAboutModal() {
                 }
 
                 let remoteVersion = null;
-                const currentVersion = '0.7.22';
+                let deployedVersion = null;
+                const currentVersion = APP_VERSION;
 
-                // Check jsDelivr CDN (Cloudflare), GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
+                // Check jsDelivr CDN, GitHub raw, GitHub Releases & same-origin manifest in parallel (6s timeout)
                 const [cdnRes, gitMainRes, releaseRes, localNetRes] = await Promise.allSettled([
                     fetch(`https://cdn.jsdelivr.net/gh/MR-PR0G/ProSpace@main/manifest.json?t=${Date.now()}`, {
                         cache: 'no-store', signal: AbortSignal.timeout(6000)
@@ -5567,7 +5711,16 @@ function setupAboutModal() {
                     })
                 ]);
 
-                for (const resObj of [cdnRes, gitMainRes, localNetRes]) {
+                // Same-origin manifest = the version GitHub Pages can actually install right now.
+                if (localNetRes.status === 'fulfilled' && localNetRes.value && localNetRes.value.ok) {
+                    try {
+                        const deployedData = await localNetRes.value.json();
+                        if (deployedData?.version) deployedVersion = deployedData.version;
+                    } catch (_) {}
+                }
+
+                // Repo manifests describe the newest published source version.
+                for (const resObj of [cdnRes, gitMainRes]) {
                     if (resObj.status === 'fulfilled' && resObj.value && resObj.value.ok) {
                         try {
                             const gitData = await resObj.value.json();
@@ -5590,27 +5743,37 @@ function setupAboutModal() {
                     } catch (_) {}
                 }
 
-                if (!remoteVersion) {
+                if (!remoteVersion && !deployedVersion) {
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'Connection Timeout (Offline)';
-                    if (updateSub) updateSub.textContent = 'Could not reach GitHub. Running standalone v0.7.22.';
+                    if (updateSub) updateSub.textContent = `Could not reach GitHub. Running standalone v${currentVersion}.`;
                     if (btnLabel) btnLabel.textContent = 'Retry Check';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
                     return;
                 }
 
-                if (remoteVersion && isNewerVersion(remoteVersion, currentVersion)) {
+                // Only offer what is already deployed to this origin. This prevents the old
+                // "update reloads into the same cached app" loop while Pages is still publishing.
+                if (deployedVersion && isNewerVersion(deployedVersion, currentVersion)) {
                     if (updateDot) updateDot.className = 'update-indicator-dot update-found';
-                    if (updateTitle) updateTitle.textContent = `New Update v${remoteVersion} Available!`;
-                    if (updateSub) updateSub.textContent = 'A new release is ready on GitHub. Click to upgrade.';
-                    if (btnLabel) btnLabel.textContent = `Update to v${remoteVersion}`;
+                    if (updateTitle) updateTitle.textContent = `New Update v${deployedVersion} Available!`;
+                    if (updateSub) updateSub.textContent = 'A verified release is ready. Click to upgrade automatically.';
+                    if (btnLabel) btnLabel.textContent = `Update to v${deployedVersion}`;
                     checkUpdateBtn.setAttribute('data-action', 'apply-update');
-                    checkUpdateBtn.setAttribute('data-target-ver', `v${remoteVersion}`);
+                    checkUpdateBtn.setAttribute('data-target-ver', `v${deployedVersion}`);
+                } else if (remoteVersion && isNewerVersion(remoteVersion, currentVersion)) {
+                    if (updateDot) updateDot.className = 'update-indicator-dot checking';
+                    if (updateTitle) updateTitle.textContent = `v${remoteVersion} is publishing...`;
+                    if (updateSub) updateSub.textContent = 'GitHub Pages is deploying this release. Try again in a minute.';
+                    if (btnLabel) btnLabel.textContent = 'Check Again';
+                    checkUpdateBtn.setAttribute('data-action', 'check');
+                    checkUpdateBtn.removeAttribute('data-target-ver');
                 } else {
+                    const latest = deployedVersion || currentVersion;
                     if (updateDot) updateDot.className = 'update-indicator-dot';
                     if (updateTitle) updateTitle.textContent = 'System Up to Date';
-                    if (updateSub) updateSub.textContent = `ProSpace v${currentVersion} is the latest verified release.`;
+                    if (updateSub) updateSub.textContent = `ProSpace v${latest} is the latest verified release.`;
                     if (btnLabel) btnLabel.textContent = 'Check Updates';
                     checkUpdateBtn.setAttribute('data-action', 'check');
                     checkUpdateBtn.removeAttribute('data-target-ver');
@@ -5619,7 +5782,7 @@ function setupAboutModal() {
                 console.warn('Update check error:', err);
                 if (updateDot) updateDot.className = 'update-indicator-dot';
                 if (updateTitle) updateTitle.textContent = 'Up to Date (Offline)';
-                if (updateSub) updateSub.textContent = 'Running standalone v0.7.22 release.';
+                if (updateSub) updateSub.textContent = `Running standalone v${APP_VERSION} release.`;
                 if (btnLabel) btnLabel.textContent = 'Check Updates';
                 checkUpdateBtn.setAttribute('data-action', 'check');
                 checkUpdateBtn.removeAttribute('data-target-ver');

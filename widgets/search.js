@@ -119,21 +119,21 @@ const SEARCH_INTERNAL_CSS = `
     /* 1. Capsule Pill (Default) */
     .search-form.shape-pill {
         border-radius: 28px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+        background: rgba(255, 255, 255, 0.10);
+        border: 1px solid rgba(255, 255, 255, 0.17);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.10);
     }
     .search-form.shape-pill:focus-within {
-        border-color: #3b82f6;
-        background: rgba(255, 255, 255, 0.13);
-        box-shadow: 0 0 18px rgba(59, 130, 246, 0.38);
+        border-color: rgba(10, 132, 255, 0.75);
+        background: rgba(255, 255, 255, 0.14);
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     .search-form.shape-pill .search-submit-btn {
         border-radius: 50%;
-        background: #3b82f6;
-        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+        background: #0a84ff;
+        box-shadow: 0 3px 10px rgba(10, 132, 255, 0.28);
     }
-    .search-form.shape-pill .search-submit-btn:hover { background: #2563eb; }
+    .search-form.shape-pill .search-submit-btn:hover { background: #0071e3; }
 
     /* 2. Cyber Glow & Spotlight */
     .search-form.shape-spotlight {
