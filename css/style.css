@@ -1752,10 +1752,9 @@ body.theme-material3.light-mode .widget-content {
 .wallpaper-gallery-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
 .wallpaper-thumb-card {
     flex: 0 0 auto;
-    width: clamp(112px, 24vw, 152px);
-    height: 84px;
-    max-height: 84px;
-    border-radius: 12px;
+    width: clamp(120px, 26vw, 160px);
+    height: clamp(104px, 19vw, 128px);
+    border-radius: 14px;
     overflow: hidden;
     position: relative;
     cursor: pointer;
@@ -3202,12 +3201,13 @@ body.edit-mode .web-install-banner {
     }
     #edit-panel:not(.expanded) .wallpaper-gallery-scroll {
         min-height: 0;
-        align-items: stretch;
+        align-items: center;
     }
     #edit-panel:not(.expanded) .wallpaper-thumb-card {
-        flex: 0 0 clamp(114px, 31vw, 146px);
-        height: 100%;
-        min-height: 76px;
+        flex: 0 0 auto;
+        width: clamp(120px, 26vw, 160px);
+        height: clamp(104px, 19vw, 128px);
+        max-height: none;
     }
 }
 @media (max-width: 400px) {
