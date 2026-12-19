@@ -3890,24 +3890,13 @@ function closeSkinPlusModal() {
 
 function updateWorkspaceDensityUI() {
     const selector = document.getElementById('ws-density-selector');
-    const dimsLabel = document.getElementById('ws-current-dims-label');
     if (!selector) return;
-
     const currentDensity = state.gridDensity || 'standard';
     selector.querySelectorAll('.ws-density-btn').forEach(btn => {
         const d = btn.getAttribute('data-density');
         btn.classList.toggle('active', d === currentDensity);
-        const dimEl = btn.querySelector('.ws-density-dims');
-        if (dimEl && grid.computeMetricsForDensity) {
-            const metrics = grid.computeMetricsForDensity(d);
-            dimEl.textContent = `${metrics.cols}×${metrics.minRows}`;
-        }
     });
 
-    if (dimsLabel) {
-        const names = { dense: 'Dense', compact: 'Compact', standard: 'Standard (Default)', spacious: 'Large' };
-        dimsLabel.textContent = `${names[currentDensity] || 'Standard'} · ${grid.columns}×${grid.rowsCount}`;
-    }
 
     const gapSelector = document.getElementById('ws-gap-selector');
     if (gapSelector) {

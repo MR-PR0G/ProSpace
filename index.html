@@ -307,10 +307,6 @@
             <!-- View 2: Grid Density / Workspace Control -->
             <div class="workspaces-view-container" id="ws-view-layout">
                 <div class="ws-layout-controls-wrap">
-                    <div class="ws-layout-section-head">
-                        <span class="ws-layout-title">Grid Tools</span>
-                        <span class="ws-layout-sub" id="ws-current-dims-label">Standard · 4×6</span>
-                    </div>
                     <div class="ws-layout-section-row">
                         <button type="button" class="ws-tidy-btn" id="ws-tidy-grid-btn" title="Compact all widgets together and shrink empty gaps">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -329,7 +325,6 @@
                                 <rect x="2" y="17" width="5" height="5" rx="1.2"/><rect x="9.5" y="17" width="5" height="5" rx="1.2"/><rect x="17" y="17" width="5" height="5" rx="1.2"/>
                             </svg>
                             <span class="ws-density-name">Dense</span>
-                            <span class="ws-density-dims" data-density-dims="dense">6×10</span>
                         </button>
                         <button type="button" class="ws-density-btn" data-density="compact">
                             <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -337,7 +332,6 @@
                                 <rect x="2" y="13" width="5.5" height="8" rx="1.5"/><rect x="9.25" y="13" width="5.5" height="8" rx="1.5"/><rect x="16.5" y="13" width="5.5" height="8" rx="1.5"/>
                             </svg>
                             <span class="ws-density-name">Compact</span>
-                            <span class="ws-density-dims" data-density-dims="compact">5×8</span>
                         </button>
                         <button type="button" class="ws-density-btn active" data-density="standard">
                             <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -345,7 +339,6 @@
                                 <rect x="2.5" y="13" width="8.5" height="8.5" rx="2"/><rect x="13" y="13" width="8.5" height="8.5" rx="2"/>
                             </svg>
                             <span class="ws-density-name">Standard</span>
-                            <span class="ws-density-dims" data-density-dims="standard">4×6</span>
                         </button>
                         <button type="button" class="ws-density-btn" data-density="spacious">
                             <svg class="ws-density-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -353,7 +346,6 @@
                                 <rect x="2.5" y="13" width="19" height="8" rx="2.2"/>
                             </svg>
                             <span class="ws-density-name">Large</span>
-                            <span class="ws-density-dims" data-density-dims="spacious">3×5</span>
                         </button>
                     </div>
                     <div class="ws-grid-gap-row">
@@ -1099,7 +1091,6 @@
                 </button>
             </div>
 
-            <p class="update-hint" id="update-hint">Opening ProSpace checks for a new release automatically.</p>
 
             <button id="about-close-btn" class="about-close-btn">Done</button>
         </div>
