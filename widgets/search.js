@@ -37,6 +37,114 @@ function clearAllSearchHistory() {
     } catch {}
 }
 
+export const SEARCH_ENGINES = {
+    google: { name: 'Google', base: 'https://www.google.com/search', param: 'q' },
+    bing: { name: 'Bing', base: 'https://www.bing.com/search', param: 'q' },
+    duckduckgo: { name: 'DuckDuckGo', base: 'https://duckduckgo.com/', param: 'q' },
+    brave: { name: 'Brave', base: 'https://search.brave.com/search', param: 'q' },
+    yandex: { name: 'Yandex', base: 'https://yandex.com/search/', param: 'text' },
+    ecosia: { name: 'Ecosia', base: 'https://www.ecosia.org/search', param: 'q' }
+};
+
+export const SEARCH_TARGETS = {
+    default: 'System default browser',
+    safari: 'Safari',
+    chrome: 'Google Chrome',
+    firefox: 'Firefox',
+    edge: 'Microsoft Edge',
+    brave: 'Brave',
+    opera: 'Opera',
+    googleapp: 'Google app',
+    duckduckgo: 'DuckDuckGo app',
+    custom: 'Custom app / browser'
+};
+
+export function getSearchEngineConfig(engine) {
+    return Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine) ? SEARCH_ENGINES[engine] : SEARCH_ENGINES.google;
+}
+
+export function buildEngineSearchUrl(engine, query) {
+    const def = getSearchEngineConfig(engine);
+    return `${def.base}?${def.param}=${encodeURIComponent(String(query == null ? '' : query).trim())}`;
+}
+
+export function detectSearchPlatform(nav = (typeof navigator !== 'undefined' ? navigator : {})) {
+    const ua = String(nav.userAgent || '');
+    if (/Android/i.test(ua)) return 'android';
+    if (/iPad|iPhone|iPod/.test(ua) || (nav.platform === 'MacIntel' && Number(nav.maxTouchPoints) > 1)) return 'ios';
+    return 'desktop';
+}
+
+export function buildSearchDestination({ engine = 'google', query = '', target = 'default', customTemplate = '', platform = 'desktop' } = {}) {
+    const q = String(query == null ? '' : query).trim();
+    const safeTarget = Object.prototype.hasOwnProperty.call(SEARCH_TARGETS, target) ? target : 'default';
+    const engineUrl = buildEngineSearchUrl(engine, q);
+    const encodedQuery = encodeURIComponent(q);
+    const label = SEARCH_TARGETS[safeTarget];
+
+    // Default browser and Safari use a normal https search URL. On iPhone/iPad
+    // this opens the system default browser (Safari unless the user changed it).
+    if (safeTarget === 'default' || safeTarget === 'safari') {
+        return { url: engineUrl, mode: 'browser', nativeForm: true, label };
+    }
+
+    if (safeTarget === 'custom') {
+        const tpl = String(customTemplate || '').trim().slice(0, 500);
+        if (!tpl) return { url: engineUrl, mode: 'browser', nativeForm: true, label };
+        const hasPlaceholder = /\{(query|url)\}/i.test(tpl);
+        let url = tpl
+            .replace(/\{query\}/gi, encodedQuery)
+            .replace(/\{url\}/gi, encodeURIComponent(engineUrl));
+        if (!hasPlaceholder) url += encodedQuery;
+        return { url, mode: /^https?:/i.test(url) ? 'browser' : 'app', nativeForm: false, label };
+    }
+
+    if (platform === 'ios') {
+        let schemeUrl = engineUrl;
+        if (safeTarget === 'chrome') {
+            schemeUrl = engineUrl.replace(/^https:\/\//i, 'googlechromes://').replace(/^http:\/\//i, 'googlechrome://');
+        } else if (safeTarget === 'firefox') {
+            schemeUrl = `firefox://open-url?url=${encodeURIComponent(engineUrl)}`;
+        } else if (safeTarget === 'edge') {
+            schemeUrl = `microsoft-edge-${engineUrl}`;
+        } else if (safeTarget === 'brave') {
+            schemeUrl = `brave://open-url?url=${encodeURIComponent(engineUrl)}`;
+        } else if (safeTarget === 'opera') {
+            schemeUrl = `touch-${engineUrl}`;
+        } else if (safeTarget === 'duckduckgo') {
+            schemeUrl = `ddgQuickLink://${engineUrl.replace(/^https?:\/\//i, '')}`;
+        } else if (safeTarget === 'googleapp') {
+            schemeUrl = `googleapp://search?q=${encodedQuery}`;
+        }
+        return { url: schemeUrl, mode: 'app', nativeForm: false, label };
+    }
+
+    if (platform === 'android') {
+        const packages = {
+            chrome: 'com.android.chrome',
+            firefox: 'org.mozilla.firefox',
+            edge: 'com.microsoft.emmx',
+            brave: 'com.brave.browser',
+            opera: 'com.opera.browser',
+            duckduckgo: 'com.duckduckgo.mobile.android',
+            googleapp: 'com.google.android.googlequicksearchbox'
+        };
+        const pkg = packages[safeTarget];
+        if (pkg) {
+            const targetUrl = safeTarget === 'googleapp'
+                ? `https://www.google.com/search?q=${encodedQuery}`
+                : engineUrl;
+            const u = new URL(targetUrl);
+            const scheme = u.protocol.replace(':', '');
+            const intentUrl = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(engineUrl)};end`;
+            return { url: intentUrl, mode: 'app', nativeForm: false, label };
+        }
+    }
+
+    // Desktop (and any unsupported platform) falls back to the normal search URL.
+    return { url: engineUrl, mode: 'browser', nativeForm: true, label };
+}
+
 let activeJsonpScript = null;
 let jsonpTimeout = null;
 
@@ -682,27 +790,25 @@ export default class SearchWidget extends BaseWidget {
             type: 'search',
             label: 'Search Bar',
             author: 'ProSpace',
-            version: '1.7.1',
-            description: 'Multi-engine web search with live Google autocomplete, search history, RTL support, and 4 aesthetic layouts (Pill, Cyber, Minimal, Liquid).',
+            version: '1.8.0',
+            description: 'Multi-engine web search with live Google autocomplete, search history, RTL support, 4 aesthetic layouts, and choice of target browser/app (including custom URL schemes).',
             icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
             defaultW: 3, defaultH: 1,
             minW: 2, minH: 1, maxW: 8, maxH: 1,
-            defaultConfig: { engine: 'google', placeholder: 'Search...', searchShape: 'pill', showSuggestions: true, openInNewTab: true, bg: '#ffffff' }
+            defaultConfig: { engine: 'google', placeholder: 'Search...', searchShape: 'pill', showSuggestions: true, openInNewTab: true, searchTarget: 'default', searchCustomUrl: '', bg: '#ffffff' }
         };
     }
 
     render() {
         const id = this.config.id || 'search-default';
         const engine = this.config.engine || 'google';
+        const engineDef = getSearchEngineConfig(engine);
+        const engineName = engineDef.name;
         const shape = this.config.searchShape || 'pill';
-
-        let actionUrl = 'https://google.com/search';
-        let engineName = 'Google';
-        if (engine === 'bing') { actionUrl = 'https://bing.com/search'; engineName = 'Bing'; }
-        if (engine === 'duckduckgo') { actionUrl = 'https://duckduckgo.com/'; engineName = 'DuckDuckGo'; }
-        if (engine === 'brave') { actionUrl = 'https://search.brave.com/search'; engineName = 'Brave'; }
-        if (engine === 'yandex') { actionUrl = 'https://yandex.com/search/'; engineName = 'Yandex'; }
-        if (engine === 'ecosia') { actionUrl = 'https://www.ecosia.org/search'; engineName = 'Ecosia'; }
+        const target = Object.prototype.hasOwnProperty.call(SEARCH_TARGETS, this.config.searchTarget)
+            ? this.config.searchTarget
+            : 'default';
+        const targetName = SEARCH_TARGETS[target];
 
         const placeholder = this.config.placeholder && this.config.placeholder !== 'Search...'
             ? this.config.placeholder
@@ -714,14 +820,14 @@ export default class SearchWidget extends BaseWidget {
 
         return `
             <div class="search-widget-container" id="container-${id}">
-                <form class="search-form shape-${shape}" id="form-${id}" action="${actionUrl}" method="get" target="${targetAttr}" autocomplete="off">
-                    <span class="search-leading-icon" title="${engineName}">
+                <form class="search-form shape-${shape}" id="form-${id}" action="${engineDef.base}" method="get" target="${targetAttr}" autocomplete="off" data-search-engine="${engine}" data-search-target="${target}">
+                    <span class="search-leading-icon" title="${engineName} · ${targetName}">
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="11" cy="11" r="8"></circle>
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
                     </span>
-                    <input type="text" name="q" id="input-${id}" class="search-input-field" placeholder="${placeholder}" required autocomplete="off" spellcheck="false" dir="auto">
+                    <input type="text" name="${engineDef.param}" id="input-${id}" class="search-input-field" placeholder="${placeholder}" required autocomplete="off" spellcheck="false" dir="auto">
                     <button type="button" id="clear-${id}" class="search-clear-btn" aria-label="Clear query" style="display: none;" title="Clear">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -750,8 +856,43 @@ export default class SearchWidget extends BaseWidget {
         if (!form || !input || !dropdown) return;
 
         const showSuggestionsEnabled = this.config.showSuggestions !== false;
+        const target = Object.prototype.hasOwnProperty.call(SEARCH_TARGETS, this.config.searchTarget)
+            ? this.config.searchTarget
+            : 'default';
+        const customTemplate = this.config.searchCustomUrl || '';
+        const platform = detectSearchPlatform();
+        const openInNewTab = this.config.openInNewTab !== false;
         let activeIndex = -1;
         let debounceTimer = null;
+
+        const openDestination = (url, targetLabel) => {
+            if (!url) return;
+            if (!/^https?:/i.test(url)) {
+                // App schemes / Android intents need a top-level hand-off.
+                window.location.href = url;
+                return;
+            }
+            if (!openInNewTab) {
+                window.location.href = url;
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        };
+
+        const resolveDestination = (query) => buildSearchDestination({
+            engine: this.config.engine || 'google',
+            query,
+            target,
+            customTemplate,
+            platform
+        });
 
         const executeSearch = (query) => {
             if (!query || !query.trim()) return;
@@ -759,7 +900,14 @@ export default class SearchWidget extends BaseWidget {
             saveSearchHistory(query);
             dropdown.style.display = 'none';
             wrapper.classList.remove('search-focused');
-            form.submit();
+            const dest = resolveDestination(query);
+            if (dest.nativeForm) {
+                // Native form submission preserves the selected engine's query parameter
+                // and lets iOS/Android handle external browser hand-off reliably.
+                HTMLFormElement.prototype.submit.call(form);
+            } else {
+                openDestination(dest.url, dest.label);
+            }
         };
 
         let focusRepositionTimers = [];
@@ -978,10 +1126,17 @@ export default class SearchWidget extends BaseWidget {
             }
         });
 
-        form.addEventListener('submit', () => {
-            saveSearchHistory(input.value);
+        form.addEventListener('submit', (e) => {
+            const query = input.value;
+            saveSearchHistory(query);
             dropdown.style.display = 'none';
             wrapper.classList.remove('search-focused');
+            if (!query || !query.trim()) return;
+            const dest = resolveDestination(query);
+            if (!dest.nativeForm) {
+                e.preventDefault();
+                openDestination(dest.url, dest.label);
+            }
         });
 
         dropdown.addEventListener('pointerdown', (e) => e.stopPropagation());

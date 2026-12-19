@@ -16,7 +16,8 @@ const BASE_DOWNLOADS = {
     finance: 64,
     sessions: 41,
     weather: 42,
-    quote: 29
+    quote: 29,
+    sober: 16
 };
 
 const BASE_LIKES = {
@@ -26,7 +27,8 @@ const BASE_LIKES = {
     finance: 22,
     sessions: 15,
     weather: 18,
-    quote: 8
+    quote: 8,
+    sober: 6
 };
 
 export class WidgetHubEngine {
@@ -365,6 +367,23 @@ export class WidgetHubEngine {
                 verified: true,
                 description: "Curated wisdom quotes with Science, History & Philosophy category filters and language toggle.",
                 scriptUrl: "./widgets/community/quote.js"
+            },
+            {
+                id: "sober",
+                name: "I Am Sober",
+                author: "MR Prog",
+                version: "1.0.0",
+                downloads: this.getDownloads("sober"),
+                category: "lifestyle",
+                defaultW: 2,
+                defaultH: 2,
+                minW: 1,
+                minH: 1,
+                maxW: 4,
+                maxH: 4,
+                verified: true,
+                description: "Minimal multi-streak sobriety tracker with elapsed-day cards, live popup timer, milestones, slip notes and sober-day history.",
+                scriptUrl: "./widgets/community/sober.js"
             }
         ];
     }

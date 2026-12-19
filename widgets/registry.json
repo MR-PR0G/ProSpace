@@ -10,7 +10,7 @@
     "id": "search",
     "name": "Search Bar",
     "isCore": true,
-    "version": "1.7.1",
+    "version": "1.8.0",
     "scriptUrl": "./widgets/search.js"
   },
   {
@@ -169,5 +169,22 @@
     "verified": true,
     "description": "Accurate Solar Hijri (Shamsi) & Gregorian calendar app with dual-date grid, recurring events, and smart same-day & timed notifications.",
     "scriptUrl": "./widgets/community/calendar.js"
+  },
+  {
+    "id": "sober",
+    "name": "I Am Sober",
+    "author": "MR Prog",
+    "version": "1.0.0",
+    "downloads": "16",
+    "category": "lifestyle",
+    "defaultW": 2,
+    "defaultH": 2,
+    "minW": 1,
+    "minH": 1,
+    "maxW": 4,
+    "maxH": 4,
+    "verified": true,
+    "description": "Minimal multi-streak sobriety tracker with elapsed-day cards, live popup timer, milestones, slip notes and sober-day history.",
+    "scriptUrl": "./widgets/community/sober.js"
   }
 ]

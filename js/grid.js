@@ -92,13 +92,22 @@ export class GridEngine {
         return { mode, cols, minRows, cellSize, gap };
     }
 
-    updateMetrics(density = null) {
+    applyGap(gap) {
+        const minGap = 4;
+        const maxGap = 64;
+        const nextGap = Math.round(Number(gap));
+        this.GAP = Number.isFinite(nextGap) ? Math.max(minGap, Math.min(maxGap, nextGap)) : this.GAP;
+        this.syncContainerDimensions();
+    }
+
+    updateMetrics(density = null, gap = null) {
         if (density) this.setDensity(density);
+        if (gap !== null) this.GAP = Math.max(4, Math.min(64, Math.round(gap)));
         const m = this.computeMetricsForDensity(this.density);
         this.cols = m.cols;
         this.minRows = m.minRows;
         this.CELL_SIZE = m.cellSize;
-        this.GAP = m.gap;
+        if (gap === null) this.GAP = m.gap;
         this.rows = this.minRows;
         this.syncContainerDimensions();
     }

@@ -16,28 +16,29 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.23" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.23">
-    <link rel="modulepreload" href="js/grid.js?v=0.7.23">
-    <link rel="modulepreload" href="js/storage.js?v=0.7.23">
-    <link rel="modulepreload" href="js/hub.js?v=0.7.23">
-    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.23">
+    <link rel="preload" href="css/style.css?v=0.7.25" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.25">
+    <link rel="modulepreload" href="js/grid.js?v=0.7.25">
+    <link rel="modulepreload" href="js/storage.js?v=0.7.24">
+    <link rel="modulepreload" href="js/hub.js?v=0.7.24">
+    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.24">
     <link rel="modulepreload" href="js/icon_cache.js">
     <link rel="modulepreload" href="widgets/base.js">
-    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/search.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/folder.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/clock.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/notes.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.23">
-    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.23">
-    <link rel="stylesheet" href="css/style.css?v=0.7.23">
+    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/search.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/folder.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/clock.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/notes.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.24">
+    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.24">
+    <link rel="stylesheet" href="css/style.css?v=0.7.25">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -98,7 +99,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.23', { updateViaCache: 'none' }).then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.25', { updateViaCache: 'none' }).then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -307,8 +308,18 @@
             <div class="workspaces-view-container" id="ws-view-layout">
                 <div class="ws-layout-controls-wrap">
                     <div class="ws-layout-section-head">
-                        <span class="ws-layout-title">Grid Density &amp; Scale</span>
+                        <span class="ws-layout-title">Grid Tools</span>
                         <span class="ws-layout-sub" id="ws-current-dims-label">Standard · 4×6</span>
+                    </div>
+                    <div class="ws-layout-section-row">
+                        <button type="button" class="ws-tidy-btn" id="ws-tidy-grid-btn" title="Compact all widgets together and shrink empty gaps">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                            <span>Tidy Grid Gap</span>
+                        </button>
+                        <button type="button" class="ws-tidy-btn" id="ws-center-grid-btn" title="Center the widget cluster inside the grid">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/></svg>
+                            <span>Center Grid</span>
+                        </button>
                     </div>
                     <div class="ws-density-segmented" id="ws-density-selector" role="radiogroup" aria-label="Grid Density">
                         <button type="button" class="ws-density-btn" data-density="dense">
@@ -345,15 +356,14 @@
                             <span class="ws-density-dims" data-density-dims="spacious">3×5</span>
                         </button>
                     </div>
-                    <div class="ws-layout-quick-actions">
-                        <button type="button" class="ws-quick-tool-btn" id="ws-tidy-grid-btn" title="Pack gaps & compact layout neatly">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-                            <span>Tidy Grid Gaps</span>
-                        </button>
-                        <button type="button" class="ws-quick-tool-btn" id="ws-center-grid-btn" title="Center widget cluster horizontally in the grid">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/></svg>
-                            <span>Center Grid</span>
-                        </button>
+                    <div class="ws-grid-gap-row">
+                        <span class="ws-grid-gap-label">Grid Gap</span>
+                        <div class="ws-gap-segmented" id="ws-gap-selector" role="radiogroup" aria-label="Grid Gap">
+                            <button type="button" class="ws-gap-btn" data-gap="0">0</button>
+                            <button type="button" class="ws-gap-btn" data-gap="8">S</button>
+                            <button type="button" class="ws-gap-btn active" data-gap="16">M</button>
+                            <button type="button" class="ws-gap-btn" data-gap="24">L</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -533,6 +543,31 @@
                     <div class="modal-field cfg-field-col">
                         <label class="cfg-field-label">Placeholder</label>
                         <input type="text" class="modal-input" id="edit-search-placeholder" dir="auto">
+                    </div>
+                    <div class="modal-field cfg-field-col">
+                        <label class="cfg-field-label">Open Searches With</label>
+                        <select class="modal-input" id="edit-search-target">
+                            <option value="default">System default browser</option>
+                            <option value="safari">Safari (iPhone / iPad)</option>
+                            <option value="chrome">Google Chrome</option>
+                            <option value="firefox">Firefox</option>
+                            <option value="edge">Microsoft Edge</option>
+                            <option value="brave">Brave</option>
+                            <option value="opera">Opera</option>
+                            <option value="googleapp">Google app</option>
+                            <option value="duckduckgo">DuckDuckGo app</option>
+                            <option value="custom">Custom app / browser (URL scheme)</option>
+                        </select>
+                        <div style="font-size: 11px; line-height: 1.5; color: var(--text-secondary); margin-top: 5px;">
+                            App choices launch that app on iPhone, iPad &amp; Android. On desktop, or if the app isn’t installed, searches use the default browser. Safari follows your iOS default browser.
+                        </div>
+                    </div>
+                    <div class="modal-field cfg-field-col" id="edit-search-custom-wrap" style="display: none;">
+                        <label class="cfg-field-label">Custom App URL Template</label>
+                        <input type="text" class="modal-input" id="edit-search-custom-url" placeholder="mybrowser://search?q={query}" dir="ltr" spellcheck="false">
+                        <div style="font-size: 11px; line-height: 1.5; color: var(--text-secondary); margin-top: 5px;">
+                            Use <b>{query}</b> for the encoded search terms or <b>{url}</b> for the encoded results URL — e.g. <code>mybrowser://open?url={url}</code>.
+                        </div>
                     </div>
                     <div class="modal-field cfg-field-col">
                         <label class="cfg-field-label">Bar Aesthetic Layout &amp; Theme</label>
@@ -1017,7 +1052,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.23</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.24</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -1051,10 +1086,10 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.23 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.25 release</span>
                     </div>
                 </div>
-                <button id="about-check-update-btn" class="about-update-action-btn">
+                <button id="about-check-update-btn" class="about-update-action-btn" data-update-state="idle">
                     <svg id="update-btn-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="23 4 23 10 17 10"></polyline>
                         <polyline points="1 20 1 14 7 14"></polyline>
@@ -1063,6 +1098,8 @@
                     <span id="update-btn-label">Check Updates</span>
                 </button>
             </div>
+
+            <p class="update-hint" id="update-hint">Opening ProSpace checks for a new release automatically.</p>
 
             <button id="about-close-btn" class="about-close-btn">Done</button>
         </div>
@@ -1316,7 +1353,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.23</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.24</span>
             <div id="update-splash-actions" class="update-splash-actions" style="display: none;">
                 <button type="button" id="update-splash-retry" class="update-splash-btn primary">Retry Update</button>
                 <button type="button" id="update-splash-dismiss" class="update-splash-btn">Close</button>
@@ -1329,7 +1366,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.23 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.24 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1353,7 +1390,7 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.23"></script>
+    <script type="module" src="js/app.js?v=0.7.25"></script>
     <script>
         // Zero-overhead boot recovery watchdog: ONLY runs if ES module boot fails (e.g. partial/stale CDN cache)
         setTimeout(function() {
