@@ -35,19 +35,41 @@ const SOBER_ICONS = [
     '🎮', '🍔', '💊', '🍺', '💉', '🧠', '🏃', '❤️', '🛡️', '🌅',
     '🐣', '📵', '🎵', '🎧', '📚', '🧘', '🫁', '💧', '🥗', '🍏',
     '🥑', '🥛', '🍵', '🍜', '🍕', '🍩', '🧃', '🥤', '💤',
-    '😌', '💪', '🦷', '🩺', '💸', '💼', '🛋️', '🕊️', '🧿', '🏆'
+    '😌', '💪', '🦷', '🩺', '💸', '💼', '🛋️', '🕊️', '🧿', '🏆',
+    '🔥', '💯', '🧲', '📦', '🎁', '🕯️', '🌙', '☀️', '⭐', '🌙',
+    '🏠', '🚗', '🚲', '🧳', '✈️', '🏖️', '⛰️', '🏔️', '🌊', '🌴',
+    '🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🦁', '🐯', '🐨', '🐸',
+    '🦋', '🐝', '🐞', '🦀', '🐙', '🦑', '🦈', '🐳', '🐡', '🦐',
+    '🍓', '🍉', '🍇', '🍑', '🥝', '🍍', '🥥', '🥝', '🥦', '🥬',
+    '🍳', '🥪', '🌮', '🌯', '🥙', '🥗', '🥖', '🥐', '🥯', '🥞',
+    '🍟', '🥨', '🧀', '🥚', '🍦', '🍧', '🍨', '🍩', '🍪', '🍫',
+    '🍿', '🍯', '🥃', '🍾', '🥛', '🍺', '🍻', '🥂', '🥃', '🍷',
+    '🧴', '🧼', '🧽', '🧺', '🧻', '🧦', '👕', '👖', '👗', '👠',
+    '🧢', '👒', '🎩', '🧤', '🧣', '🧥', '🎒', '💼', '👛', '👜',
+    '📷', '📹', '📱', '💻', '⌨️', '🖱️', '🖨️', '📡', '🔋', '🔌',
+    '💻', '🖥️', '📟', '📠', '📺', '🎞️', '🎥', '📽️', '🎬', '📺',
+    '🎮', '🕹️', '🎲', '🧩', '♟️', '♠️', '♥️', '♦️', '♣️', '🃏',
+    '🏀', '⚽', '🏈', '🎾', '🏐', '🏉', '🎱', '🏓', '🏸', '🏒',
+    '🏑', '🥍', '🏏', '🪃', '🥅', '⛳', '🏹', '🎣', '🤿', '🥊',
+    '🥋', '🎽', '🛹', '🛼', '🚲', '🛴', '🛺', '🚓', '🚕', '🚜',
+    '🏍️', '🛵', '🚗', '🚕', '🚙', '🚌', '🚎', '🏎️', '🚓', '🚑',
+    '🚒', '🚐', '🚚', '🚛', '🚜', '🛺', '🏍️', '🛵', '🚲', '🛴'
 ];
 
 const SOBER_ICON_GROUPS = [
-    { id: 'all', label: 'All', match: () => true },
-    { id: 'addictions', label: 'Addictions', match: (ic) => ['🍷', '🚭', '💨', '🌿', '🚫', '🎲', '🍺', '🍕', '🍩', '💊', '🧃'].includes(ic) },
-    { id: 'food', label: 'Food', match: (ic) => ['🍬', '☕', '🍔', '🍕', '🍩', '🍏', '🥑', '🥛', '🍵', '🍜', '🥗', '🧃'].includes(ic) },
-    { id: 'mind', label: 'Mind & Focus', match: (ic) => ['🧠', '📚', '📵', '🎧', '🎵', '🧘', '💤', '😌', '🫁'].includes(ic) },
-    { id: 'body', label: 'Body & Health', match: (ic) => ['🏃', '💪', '🦷', '🩺', '💧', '🥗', '💤'].includes(ic) },
-    { id: 'life', label: 'Life & Goals', match: (ic) => ['📱', '🎮', '💼', '💸', '🏆', '🕊️', '🧿', '🛡️', '🌅', '❤️'].includes(ic) }
+    { id: 'all', label: 'همه', match: () => true },
+    { id: 'addictions', label: 'اعتیادات', match: (ic) => ['🍷', '🚭', '💨', '🌿', '🚫', '🎲', '🍺', '🍕', '🍩', '💊', '🧃'].includes(ic) },
+    { id: 'food', label: 'غذا و آشامیدنی', match: (ic) => ['🍬', '☕', '🍔', '🍕', '🍩', '🍏', '🥑', '🥛', '🍵', '🍜', '🥗', '🧃', '🍓', '🍉', '🍇', '🍑', '🥝', '🍍', '🥥', '🥦', '🥬', '🍳', '🥪', '🌮', '🌯', '🥙', '🥗', '🥖', '🥐', '🥯', '🥞', '🍟', '🥨', '🧀', '🥚', '🍦', '🍧', '🍨', '🍩', '🍪', '🍫', '🍿', '🍯'].includes(ic) },
+    { id: 'mind', label: 'ذهن و تمرکز', match: (ic) => ['🧠', '📚', '📵', '🎧', '🎵', '🧘', '💤', '😌', '🫁'].includes(ic) },
+    { id: 'body', label: 'بدن و سلامت', match: (ic) => ['🏃', '💪', '🦷', '🩺', '💧', '🥗', '💤', '🔥', '🏋️'].includes(ic) },
+    { id: 'life', label: 'زिंदگی و اهداف', match: (ic) => ['📱', '🎮', '💼', '💸', '🏆', '🕊️', '🧿', '🛡️', '🌅', '❤️'].includes(ic) },
+    { id: 'nature', label: ' طبیعت', match: (ic) => ['🌅', '🌙', '☀️', '⭐', '🌴', '🏔️', '🌊', '🌿', '🦋', '🐝'].includes(ic) },
+    { id: 'animals', label: ' جانوران', match: (ic) => ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🦁', '🐯', '🐨', '🐸', '🦈', '🐳', '🐡', '🐙', '🦀', '🐞'].includes(ic) },
+    { id: 'objects', label: ' اشیاء', match: (ic) => ['📱', '💻', '⌨️', '🖱️', '🖥️', '📷', '📺', '🎧', '🔋', '🔌', '🎒', '💼', '🧢'].includes(ic) },
+    { id: 'sports', label: 'ورزش', match: (ic) => ['🏃', '🏀', '⚽', '🏈', '🎾', '🏐', '🏉', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '🪃', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽'].includes(ic) }
 ];
 
-const SOBER_ICON_SEARCH_HINT = 'Search a habit or emoji…';
+const SOBER_ICON_SEARCH_HINT = 'جستجوی ایکون یا استریک…';
 
 function soberFilterIcons(query) {
     const q = String(query || '').trim().toLowerCase();
@@ -63,7 +85,25 @@ const SOBER_ICON_NAMES = [
     'game', 'burger', 'pill', 'beer', 'syringe', 'brain', 'running', 'heart', 'shield', 'sunrise',
     'baby', 'no-phone', 'music', 'headphones', 'book', 'meditate', 'lungs', 'water-drop', 'salad', 'salad',
     'apple', 'avocado', 'milk', 'tea', 'noodle', 'pizza', 'donut', 'juice', 'soda', 'bed',
-    'relaxed', 'flexed-biceps', 'teeth', 'hospital', 'money', 'briefcase', 'couch', 'dove', 'nazar', 'trophy'
+    'relaxed', 'flexed-biceps', 'teeth', 'hospital', 'money', 'briefcase', 'couch', 'dove', 'nazar', 'trophy',
+    'fire', 'hundred', 'magnet', 'package', 'gift', 'candle', 'moon', 'sun', 'star', 'moon',
+    'home', 'car', 'bicycle', 'luggage', 'airplane', 'beach', 'mountain', 'snow', 'ocean', 'palm',
+    'dog', 'cat', 'rabbit', 'fox', 'bear', 'panda', 'lion', 'tiger', 'koala', 'frog',
+    'butterfly', 'bee', 'ladybug', 'crab', 'octopus', 'squid', 'shark', 'whale', 'blowfish', 'shrimp',
+    'strawberry', 'watermelon', 'grapes', 'peach', 'kiwi', 'pineapple', 'coconut', 'kiwi', 'broccoli', 'lettuce',
+    'egg', 'sandwich', 'taco', 'burrito', 'flatbread', 'salad', 'bread', 'croissant', 'bagel', 'pancake',
+    'fries', 'pretzel', 'cheese', 'egg', 'ice-cream', 'shaved-ice', 'ice-cream', 'donut', 'cookie', 'chocolate',
+    'popcorn', 'honey', 'whisky', 'champagne', 'milk', 'beer', 'beer', 'champagne', 'whisky', 'wine',
+    'lotion', 'soap', 'sponge', 'basket', 'toilet-paper', 'socks', 'shirt', 'jeans', 'dress', 'high-heel',
+    'cap', 'hat', 'top-hat', 'gloves', 'scarf', 'coat', 'backpack', 'briefcase', 'purse', 'handbag',
+    'camera', 'video', 'phone', 'laptop', 'keyboard', 'mouse', 'printer', 'satellite', 'battery', 'plug',
+    'laptop', 'desktop', 'pager', 'fax', 'tv', 'film', 'movie', 'projector', 'clapper', 'tv',
+    'game', 'joystick', 'dice', 'puzzle', 'chess', 'spade', 'heart', 'diamond', 'club', 'joker',
+    'basketball', 'soccer', 'football', 'tennis', 'volleyball', 'rugby', '8-ball', 'ping-pong', 'badminton', 'hockey',
+    'field-hockey', 'lacrosse', 'cricket', 'boomerang', 'goal', 'golf', 'bow-and-arrow', 'fishing', 'diving', 'boxing',
+    'martial-arts', 'ballet-shoes', 'roller-skate', 'scooter', 'taxi', 'tractor',
+    'motorcycle', 'scooter', 'car', 'taxi', 'suv', 'bus', 'bus', 'race-car', 'police-car', 'ambulance',
+    'fire-engine', 'van', 'truck', 'articulated-lorry', 'tractor', 'auto-rickshaw', 'motorcycle', 'scooter', 'bicycle', 'scooter'
 ];
 
 let activeSoberInstance = null;
@@ -552,7 +592,7 @@ const SOBER_STYLES_CSS = `
 
     /* Popup modal */
     .sb-modal-overlay {
-        --sb-panel: #1c1c1f;
+        --sb-panel: rgba(28, 28, 31, 0.92);
         --sb-surface: rgba(255, 255, 255, 0.05);
         --sb-surface-2: rgba(255, 255, 255, 0.085);
         --sb-border: rgba(255, 255, 255, 0.085);
@@ -572,8 +612,8 @@ const SOBER_STYLES_CSS = `
         display: flex; align-items: center; justify-content: center;
         padding: 14px; box-sizing: border-box;
         background: rgba(0, 0, 0, 0.56);
-        -webkit-backdrop-filter: blur(16px) saturate(120%);
-        backdrop-filter: blur(16px) saturate(120%);
+        -webkit-backdrop-filter: blur(20px) saturate(130%);
+        backdrop-filter: blur(20px) saturate(130%);
         color: var(--sb-text);
         color-scheme: dark;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
@@ -582,35 +622,35 @@ const SOBER_STYLES_CSS = `
     }
     .sb-modal-overlay.is-open { opacity: 1; }
     .sb-modal-sheet {
-        width: 100%; max-width: 448px; max-height: min(92dvh, 800px);
+        width: 100%; max-width: 448px; max-height: min(92dvh, 820px);
         display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
         background: var(--sb-panel);
         border: 1px solid var(--sb-border);
-        border-radius: 24px;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.46);
-        opacity: 0.88; transform: translateY(12px) scale(0.98);
-        transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+        border-radius: 26px;
+        box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
+        opacity: 1; transform: translateY(10px) scale(0.99);
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
     }
     .sb-modal-overlay.is-open .sb-modal-sheet { opacity: 1; transform: none; }
     body.light-mode .sb-modal-overlay {
-        --sb-panel: #ffffff;
-        --sb-surface: rgba(15, 23, 42, 0.035);
-        --sb-surface-2: rgba(15, 23, 42, 0.06);
-        --sb-border: rgba(15, 23, 42, 0.085);
-        --sb-input-bg: rgba(15, 23, 42, 0.035);
+        --sb-panel: rgba(255, 255, 255, 0.82);
+        --sb-surface: rgba(15, 23, 42, 0.03);
+        --sb-surface-2: rgba(15, 23, 42, 0.05);
+        --sb-border: rgba(15, 23, 42, 0.10);
+        --sb-input-bg: rgba(15, 23, 42, 0.04);
         --sb-text: #1d1d1f;
         --sb-muted: #6e6e73;
         --sb-danger: #d70015;
         --sb-danger-soft: rgba(255, 59, 48, 0.08);
         --sb-danger-line: rgba(255, 59, 48, 0.22);
         --sb-blue: #0071e3;
-        background: rgba(0, 0, 0, 0.30);
+        background: rgba(0, 0, 0, 0.28);
         color-scheme: light;
     }
     body.light-mode .sb-modal-sheet {
         background: var(--sb-panel);
         border-color: var(--sb-border);
-        box-shadow: 0 24px 64px rgba(15, 23, 42, 0.20);
+        box-shadow: 0 28px 72px rgba(15, 23, 42, 0.16);
     }
     .sb-modal-head {
         display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
@@ -810,50 +850,51 @@ const SOBER_STYLES_CSS = `
     .sb-icon-picker-btn:active { transform: scale(0.94); }
     .sb-icon-picker-btn[aria-expanded="true"] { color: var(--sb-text); border-color: var(--sb-line); background: var(--sb-soft); }
     .sb-icon-picker-panel {
-        display: flex; flex-direction: column; gap: 12px;
-        margin: -2px 0 12px; padding: 12px;
-        border: 1px solid var(--sb-border); border-radius: 16px;
-        background: var(--sb-surface);
+        display: flex; flex-direction: column; gap: 10px;
+        margin: -2px 0 10px; padding: 14px 14px 10px;
+        border: 1px solid var(--sb-border); border-radius: 18px;
+        background: var(--sb-surface-2);
         box-sizing: border-box;
         animation: sb-pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
-    @keyframes sb-pop-in { from { opacity: 0; transform: translateY(-6px) scale(0.99); } to { opacity: 1; transform: none; } }
-    .sb-icon-search-row { display: flex; align-items: center; gap: 6px; position: relative; }
-    .sb-icon-search-icon { position: absolute; left: 11px; color: var(--sb-muted); pointer-events: none; }
-    .sb-icon-search { padding-left: 30px; height: 36px; font-size: 12px; }
+    @keyframes sb-pop-in { from { opacity: 0; transform: translateY(-8px) scale(0.97); } to { opacity: 1; transform: none; } }
+    .sb-icon-search-row { display: flex; align-items: center; gap: 8px; position: relative; margin-bottom: 4px; }
+    .sb-icon-search-icon { position: absolute; left: 12px; color: var(--sb-muted); pointer-events: none; }
+    .sb-icon-search { padding-left: 34px; height: 40px; font-size: 13px; flex: 1; min-width: 0; }
     .sb-icon-clear-btn {
-        flex: 0 0 auto; width: 26px; height: 26px; padding: 0;
+        flex: 0 0 auto; width: 30px; height: 30px; padding: 0;
         border-radius: 50%; border: 1px solid var(--sb-border);
         background: var(--sb-surface); color: var(--sb-muted);
-        font-size: 14px; line-height: 1; cursor: pointer;
+        font-size: 15px; line-height: 1; cursor: pointer;
         display: inline-flex; align-items: center; justify-content: center;
     }
     .sb-icon-clear-btn:hover { color: var(--sb-text); background: var(--sb-surface-2); }
-    .sb-icon-group-tabs { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
+    .sb-icon-group-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
     .sb-icon-group-tabs::-webkit-scrollbar { display: none; }
     .sb-icon-group-tab {
-        flex: 0 0 auto; padding: 5px 9px; border-radius: 999px;
+        flex: 0 0 auto; padding: 6px 12px; border-radius: 999px;
         border: 1px solid var(--sb-border); background: transparent;
         color: var(--sb-muted); font-family: inherit;
-        font-size: 9.5px; font-weight: 700; cursor: pointer;
+        font-size: 10px; font-weight: 700; cursor: pointer;
         white-space: nowrap; transition: all 0.15s ease;
     }
     .sb-icon-group-tab:hover { color: var(--sb-text); background: var(--sb-surface-2); }
     .sb-icon-group-tab.is-active { background: var(--sb-soft); border-color: var(--sb-line); color: var(--sb-text); }
-    .sb-icon-picker { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+    .sb-icon-picker { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
     .sb-icon-picker-scrollable {
-        max-height: 150px; overflow-y: auto; overscroll-behavior: contain;
-        padding: 6px; border-radius: 12px;
+        max-height: 260px; overflow-y: auto; overscroll-behavior: contain;
+        padding: 8px; border-radius: 14px;
         background: var(--sb-input-bg);
         scrollbar-width: thin; scrollbar-color: var(--sb-line) transparent;
     }
-    .sb-icon-picker-scrollable::-webkit-scrollbar { width: 6px; }
+    .sb-icon-picker-scrollable::-webkit-scrollbar { width: 7px; }
     .sb-icon-picker-scrollable::-webkit-scrollbar-thumb { background: var(--sb-line); border-radius: 999px; }
-    .sb-icon-empty { font-size: 10px; font-weight: 500; color: var(--sb-muted); text-align: center; padding: 10px 6px; line-height: 1.4; }
-    .sb-icon-picker { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+    .sb-icon-empty { font-size: 11px; font-weight: 500; color: var(--sb-muted); text-align: center; padding: 14px 8px; line-height: 1.5; }
+    .sb-icon-picker { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
     .sb-icon-opt {
-        height: 34px; padding: 0; border-radius: 10px; border: 1px solid transparent;
-        background: var(--sb-surface); font-size: 16px; line-height: 1; cursor: pointer;
+        height: 42px; padding: 0; border-radius: 12px; border: 1px solid transparent;
+        background: var(--sb-surface); font-size: 20px; line-height: 1; cursor: pointer;
         display: inline-flex; align-items: center; justify-content: center;
         transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
         -webkit-tap-highlight-color: transparent;
@@ -1375,11 +1416,6 @@ export default class SoberWidget extends BaseWidget {
             if (!actionEl || !overlay.contains(actionEl)) return;
             this.handleAction(actionEl.getAttribute('data-action'), actionEl, e);
         });
-        overlay.addEventListener('change', (e) => {
-            if (e.target && e.target.id === 'sb-form-preset') {
-                this.applyPresetToForm(e.target.value, overlay);
-            }
-        });
         overlay.addEventListener('input', (e) => {
             const target = e.target;
             if (!target || !target.classList) return;
@@ -1603,19 +1639,6 @@ export default class SoberWidget extends BaseWidget {
             if (this._formEditId) this.deleteHabit(this._formEditId);
             return;
         }
-    }
-
-    applyPresetToForm(value, overlay) {
-        const preset = SOBER_PRESETS.find(p => p.id === value);
-        if (!preset) return;
-        const nameEl = overlay.querySelector('#sb-form-name');
-        if (nameEl) nameEl.value = preset.name;
-        overlay.querySelectorAll('.sb-icon-opt').forEach(btn => {
-            btn.classList.toggle('is-active', btn.getAttribute('data-icon') === preset.icon);
-        });
-        overlay.querySelectorAll('.sb-color-opt').forEach(btn => {
-            btn.classList.toggle('is-active', btn.getAttribute('data-color') === preset.color);
-        });
     }
 
     setIconQuery(query, overlay) {
@@ -2001,60 +2024,55 @@ export default class SoberWidget extends BaseWidget {
         const reason = editHabit ? editHabit.reason : '';
         const todayDate = toDateInputValue(now);
         const colors = SOBER_COLORS.includes(color) ? SOBER_COLORS : [color, ...SOBER_COLORS];
-        const presetOptions = `<option value="">Start from a template…</option>${SOBER_PRESETS.map(p => `<option value="${p.id}">${p.icon} ${escapeHtml(p.name)}</option>`).join('')}`;
-        const iconButtons = SOBER_ICONS.map(ic => `<button type="button" class="sb-icon-opt ${ic === icon ? 'is-active' : ''}" data-action="pick-icon" data-icon="${escapeHtml(ic)}" aria-label="Icon ${escapeHtml(ic)}">${escapeHtml(ic)}</button>`).join('');
+        const iconButtons = SOBER_ICONS.map(ic => `<button type="button" class="sb-icon-opt ${ic === icon ? 'is-active' : ''}" data-action="pick-icon" data-icon="${escapeHtml(ic)}" aria-label="ایکون ${escapeHtml(ic)}">${escapeHtml(ic)}</button>`).join('');
         const colorButtons = colors.map(c => `<button type="button" class="sb-color-opt ${c === color ? 'is-active' : ''}" data-action="pick-color" data-color="${c}" aria-label="Color ${c}" style="background-color:${c}"></button>`).join('');
 
         return `
             <form class="sb-form" id="sb-form" autocomplete="off">
-                <div class="sb-field">
-                    <label class="sb-label" for="sb-form-preset">Template</label>
-                    <select class="sb-input sb-select" id="sb-form-preset">${presetOptions}</select>
-                </div>
                 <div class="sb-field sb-field-habit">
-                    <label class="sb-label" for="sb-form-name">Habit</label>
+                    <label class="sb-label" for="sb-form-name">استریک</label>
                     <div class="sb-habit-row">
-                        <input class="sb-input sb-habit-input" id="sb-form-name" type="text" maxlength="32" placeholder="e.g. Alcohol, Smoking, Sugar…" value="${escapeHtml(name)}" required>
-                        <button type="button" class="sb-icon-picker-btn" data-action="toggle-icon-picker" aria-expanded="false" aria-controls="sb-icon-picker-panel" title="Choose icon & colour">
+                        <input class="sb-input sb-habit-input" id="sb-form-name" type="text" maxlength="40" placeholder="استریک نیم…" value="${escapeHtml(name)}" required>
+                        <button type="button" class="sb-icon-picker-btn" data-action="toggle-icon-picker" aria-expanded="false" aria-controls="sb-icon-picker-panel" title="انتخاب ایکون و رنگ">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
                         </button>
                     </div>
                 </div>
                 <div class="sb-icon-picker-panel" id="sb-icon-picker-panel" hidden>
                     <div class="sb-field">
-                        <label class="sb-label" for="sb-form-icon-search">Icon <span class="sb-label-optional">${SOBER_ICONS.length} choices</span></label>
+                        <label class="sb-label" for="sb-form-icon-search">ایکون <span class="sb-label-optional">${SOBER_ICONS.length} انتخاب</span></label>
                         <div class="sb-icon-search-row">
                             <svg class="sb-icon-search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
                             <input class="sb-input sb-icon-search" id="sb-form-icon-search" type="text" placeholder="${SOBER_ICON_SEARCH_HINT}" autocomplete="off">
-                            <button type="button" class="sb-icon-clear-btn" data-action="clear-icon-search" aria-label="Clear icon search" hidden>×</button>
+                            <button type="button" class="sb-icon-clear-btn" data-action="clear-icon-search" aria-label="پاک‌سازی جستجو" hidden>×</button>
                         </div>
-                        <div class="sb-icon-group-tabs" role="tablist" aria-label="Icon categories">
+                        <div class="sb-icon-group-tabs" role="tablist" aria-label="دسته‌بندی ایکون">
                             ${SOBER_ICON_GROUPS.map(g => `<button type="button" class="sb-icon-group-tab ${g.id === 'all' ? 'is-active' : ''}" data-action="icon-group" data-group="${g.id}" role="tab" aria-selected="${g.id === 'all'}">${g.label}</button>`).join('')}
                         </div>
                         <div class="sb-icon-picker sb-icon-picker-scrollable" id="sb-icon-picker" role="listbox">${iconButtons}</div>
-                        <div class="sb-icon-empty" id="sb-icon-empty" hidden>No icons match your search. Try “coffee”, “gaming” or “water”.</div>
+                        <div class="sb-icon-empty" id="sb-icon-empty" hidden>ی ایکون پیدا نشد. تلاش کنید “کاپی”, “بازی” یا “آب”.</div>
                     </div>
                     <div class="sb-field">
-                        <label class="sb-label">Colour</label>
+                        <label class="sb-label">رنگ</label>
                         <div class="sb-color-row">${colorButtons}</div>
                     </div>
                 </div>
                 <div class="sb-field">
-                    <label class="sb-label">Sober since</label>
+                    <label class="sb-label">از تاریخ</label>
                     <div class="sb-date-row">
                         <input class="sb-input" id="sb-form-date" type="date" value="${toDateInputValue(startAt)}" max="${todayDate}">
                         <input class="sb-input" id="sb-form-time" type="time" value="${toTimeInputValue(startAt)}">
                     </div>
-                    <div class="sb-hint">Already on a streak? Set the date and time you last used or decided to quit.</div>
+                    <div class="sb-hint">اگر استریک دارید، تاریخ و زمان آخرین استفاده یا اتمام را تعیین کنید.</div>
                 </div>
                 <div class="sb-field">
-                    <label class="sb-label" for="sb-form-reason">My why <span>(optional)</span></label>
-                    <textarea class="sb-input sb-textarea" id="sb-form-reason" maxlength="140" rows="2" placeholder="What keeps you going?">${escapeHtml(reason)}</textarea>
+                    <label class="sb-label" for="sb-form-reason">چرا است <span>(اختیاری)</span></label>
+                    <textarea class="sb-input sb-textarea" id="sb-form-reason" maxlength="140" rows="2" placeholder="چه چیزی شما را ادامه می‌دهد؟">${escapeHtml(reason)}</textarea>
                 </div>
-                ${editing ? `<button type="button" class="sb-delete-link" data-action="ask-delete">Delete this streak</button>` : ''}
+                ${editing ? `<button type="button" class="sb-delete-link" data-action="ask-delete">حذف این استریک</button>` : ''}
                 <div class="sb-form-actions">
-                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-form">Cancel</button>
-                    <button type="submit" class="sb-btn sb-btn-primary">${editing ? 'Save Changes' : 'Start Streak'}</button>
+                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-form">لغو</button>
+                    <button type="submit" class="sb-btn sb-btn-primary">${editing ? 'ذخیره تغییرات' : 'شروع استریک'}</button>
                 </div>
             </form>`;
     }

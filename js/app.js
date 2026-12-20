@@ -3960,68 +3960,10 @@ function setupWorkspacesUI() {
         });
     }
 
-    const tidyBtn = document.getElementById('ws-tidy-grid-btn');
-    if (tidyBtn) {
-        tidyBtn.addEventListener('click', () => {
-            if (!Array.isArray(state.widgets) || state.widgets.length === 0) return;
-            const cols = grid.columns;
-            const maxRows = grid.rowsCount;
-            const occ = grid._createOcc(maxRows);
-            state.widgets.filter(w => !w.isHidden).forEach(w => {
-                const safeW = Math.min(w.w || 1, cols);
-                const safeH = Math.max(1, Math.min(w.h || 1, maxRows));
-                if (grid._canPlaceOcc(occ, w.x || 0, w.y || 0, safeW, safeH, maxRows)) return;
-                let placed = false;
-                for (let r = 0; r <= maxRows - safeH && !placed; r++) {
-                    for (let c = 0; c <= cols - safeW && !placed; c++) {
-                        if (grid._canPlaceOcc(occ, c, r, safeW, safeH, maxRows)) {
-                            w.x = c;
-                            w.y = r;
-                            grid._markOcc(occ, c, r, safeW, safeH, 1, maxRows);
-                            placed = true;
-                        }
-                    }
-                }
-            });
-            grid.resolveAllFinalOverlaps(state.widgets);
-            StorageEngine.save(state);
-            renderGrid();
-            if (window.showToast) window.showToast('Packed & tidied workspace layout');
-            if (navigator.vibrate) navigator.vibrate(25);
-        });
-    }
-
     const gapSelector = document.getElementById('ws-gap-selector');
     if (gapSelector) {
         gapSelector.querySelectorAll('.ws-gap-btn').forEach(btn => {
             btn.addEventListener('click', () => applyGridGap(btn.getAttribute('data-gap')));
-        });
-    }
-
-    const centerGridBtn = document.getElementById('ws-center-grid-btn');
-    if (centerGridBtn) {
-        centerGridBtn.addEventListener('click', () => {
-            const vis = (state.widgets || []).filter(w => !w.isHidden);
-            if (vis.length === 0) return;
-            grid.updateMetrics(state.gridDensity, state.gridGap ?? grid.gap);
-            const minX = Math.min(...vis.map(w => w.x || 0));
-            const maxX = Math.max(...vis.map(w => (w.x || 0) + Math.min(w.w || 1, grid.columns)));
-            const spanW = maxX - minX;
-            const desiredStart = Math.max(0, Math.floor((grid.columns - spanW) / 2));
-            const shiftX = desiredStart - minX;
-            if (shiftX !== 0) {
-                vis.forEach(w => {
-                    const safeW = Math.min(w.w || 1, grid.columns);
-                    w.x = Math.max(0, Math.min((w.x || 0) + shiftX, grid.columns - safeW));
-                });
-                grid.resolveAllFinalOverlaps(state.widgets);
-                StorageEngine.save(state);
-                renderGrid();
-                if (window.showToast) window.showToast('Centered workspace cluster horizontally');
-            } else if (window.showToast) {
-                window.showToast('Workspace is already balanced & centered');
-            }
-            if (navigator.vibrate) navigator.vibrate(25);
         });
     }
 

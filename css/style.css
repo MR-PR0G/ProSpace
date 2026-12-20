@@ -3604,58 +3604,6 @@ body.light-mode #prospace-toast {
     padding: 2px 2px 0 2px;
     box-sizing: border-box;
 }
-.ws-layout-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 0 2px;
-    flex-shrink: 0;
-}
-.ws-layout-section-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    flex-shrink: 0;
-}
-.ws-tidy-btn {
-    flex: 1;
-    height: 34px;
-    padding: 0 12px;
-    border-radius: 11px;
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: var(--text-primary);
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    white-space: nowrap;
-    transition: all 0.16s ease;
-}
-.ws-tidy-btn:hover {
-    background: linear-gradient(155deg, rgba(59, 130, 246, 0.24), rgba(59, 130, 246, 0.12));
-    border-color: rgba(96, 165, 250, 0.5);
-}
-.ws-tidy-btn:active {
-    transform: scale(0.97);
-}
-.ws-tidy-btn svg {
-    flex: 0 0 auto;
-    opacity: 0.85;
-}
-body.light-mode .ws-tidy-btn {
-    background: rgba(0, 0, 0, 0.04);
-    border-color: rgba(0, 0, 0, 0.1);
-}
-body.light-mode .ws-tidy-btn:hover {
-    background: rgba(37, 99, 235, 0.12);
-    border-color: rgba(37, 99, 235, 0.4);
-}
 .ws-grid-gap-row {
     display: flex;
     align-items: center;
