@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'prospace-cache-';
-const CACHE_NAME = 'prospace-cache-v0.9.36';
+const CACHE_NAME = 'prospace-cache-v0.9.37';
 
 // Core shell + every ES module statically imported by js/app.js.
 // These MUST all be present in CacheStorage before a new SW activation is allowed,

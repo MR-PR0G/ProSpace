@@ -20,7 +20,7 @@ import '../widgets/community/news.js?v=0.7.24';
 import '../widgets/community/calendar.js?v=0.7.24';
 import '../widgets/community/sober.js?v=0.7.24';
 
-const APP_VERSION = '0.7.25';
+const APP_VERSION = '0.7.26';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', widgets: [] };
