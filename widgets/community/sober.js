@@ -7,7 +7,6 @@ const MAX_HABITS = 12;
 
 const MILESTONES = [1, 3, 7, 14, 30, 60, 90, 180, 365, 730, 1095, 1825, 3650];
 const MILESTONE_CHIPS = [1, 7, 30, 90, 365];
-const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const SOBER_PRESETS = [
     { id: 'alcohol', name: 'Alcohol', icon: '🍷', color: '#ff9f0a' },
@@ -56,55 +55,233 @@ const SOBER_ICONS = [
     '🚒', '🚐', '🚚', '🚛', '🚜', '🛺', '🏍️', '🛵', '🚲', '🛴'
 ];
 
-const SOBER_ICON_GROUPS = [
-    { id: 'all', label: 'همه', match: () => true },
-    { id: 'addictions', label: 'اعتیادات', match: (ic) => ['🍷', '🚭', '💨', '🌿', '🚫', '🎲', '🍺', '🍕', '🍩', '💊', '🧃'].includes(ic) },
-    { id: 'food', label: 'غذا و آشامیدنی', match: (ic) => ['🍬', '☕', '🍔', '🍕', '🍩', '🍏', '🥑', '🥛', '🍵', '🍜', '🥗', '🧃', '🍓', '🍉', '🍇', '🍑', '🥝', '🍍', '🥥', '🥦', '🥬', '🍳', '🥪', '🌮', '🌯', '🥙', '🥗', '🥖', '🥐', '🥯', '🥞', '🍟', '🥨', '🧀', '🥚', '🍦', '🍧', '🍨', '🍩', '🍪', '🍫', '🍿', '🍯'].includes(ic) },
-    { id: 'mind', label: 'ذهن و تمرکز', match: (ic) => ['🧠', '📚', '📵', '🎧', '🎵', '🧘', '💤', '😌', '🫁'].includes(ic) },
-    { id: 'body', label: 'بدن و سلامت', match: (ic) => ['🏃', '💪', '🦷', '🩺', '💧', '🥗', '💤', '🔥', '🏋️'].includes(ic) },
-    { id: 'life', label: 'زिंदگی و اهداف', match: (ic) => ['📱', '🎮', '💼', '💸', '🏆', '🕊️', '🧿', '🛡️', '🌅', '❤️'].includes(ic) },
-    { id: 'nature', label: ' طبیعت', match: (ic) => ['🌅', '🌙', '☀️', '⭐', '🌴', '🏔️', '🌊', '🌿', '🦋', '🐝'].includes(ic) },
-    { id: 'animals', label: ' جانوران', match: (ic) => ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🦁', '🐯', '🐨', '🐸', '🦈', '🐳', '🐡', '🐙', '🦀', '🐞'].includes(ic) },
-    { id: 'objects', label: ' اشیاء', match: (ic) => ['📱', '💻', '⌨️', '🖱️', '🖥️', '📷', '📺', '🎧', '🔋', '🔌', '🎒', '💼', '🧢'].includes(ic) },
-    { id: 'sports', label: 'ورزش', match: (ic) => ['🏃', '🏀', '⚽', '🏈', '🎾', '🏐', '🏉', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '🪃', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽'].includes(ic) }
-];
+const SOBER_I18N = {
+    en: {
+        brand: 'I Am Sober',
+        brandShort: 'Sober',
+        emptyRowTitle: 'I Am Sober',
+        emptyRowSub: 'Tap to start your first streak',
+        emptySub: 'Tap to start your sober journey',
+        emptyStateTitle: 'Start your sobriety journey',
+        emptyStateText: 'Track one or more habits, watch every sober day add up, and revisit your progress on a calendar. Everything stays on this device.',
+        addFirst: '＋ Add your first streak',
+        ariaEmpty: 'I Am Sober. Tap to add your first streak.',
+        ariaStreak: '{name}: {days} {unit} sober. Open live timer and history.',
+        freshStartToday: 'Fresh start today',
+        soberSince: 'Sober since {date}',
+        day: 'day',
+        days: 'days',
+        soberStreak: 'Sober streak',
+        sober: 'sober',
+        more: '+{n} more',
+        tapLive: 'Tap for live timer & calendar',
+        nextMilestone: 'Next milestone',
+        nextMilestoneLabel: 'Next milestone · {label}',
+        allReached: 'Every milestone reached',
+        legend: 'Legend',
+        toGo: '{days} {unit} to go',
+        leftTo: '{remaining} {unit} left to {mark} mark',
+        markDay: '{d}-day',
+        markYear: '{n}-year',
+        formatYearOne: '1 year',
+        formatYears: '{n} years',
+        formatDay: '{d} day',
+        formatDays: '{d} days',
+        liveTimer: 'Live sobriety timer',
+        hrs: 'hrs',
+        min: 'min',
+        sec: 'sec',
+        myWhy: 'My why',
+        bestStreakSummary: '{n} best streak',
+        soberDaysSummary: '{n} sober {unit}',
+        freshStartsSummary: '{n} fresh {unit}',
+        freshStart: 'fresh start',
+        freshStarts: 'fresh starts',
+        history: 'History',
+        iSlipped: 'I Slipped',
+        add: 'Add',
+        soberCalendar: 'Sober Calendar',
+        activeStreaks: '{n} active streak',
+        activeStreaksPlural: '{n} active streaks',
+        startJourney: 'Start your journey',
+        editStreak: 'Edit Streak',
+        newStreak: 'New Streak',
+        editSub: 'Update your counter & why',
+        newSub: 'Choose a habit and sober date',
+        logSlip: 'Log a Slip',
+        deleteStreakTitle: 'Delete Streak',
+        back: 'Back',
+        close: 'Close',
+        startJourneyAria: 'I Am Sober — open tracker',
+        addStreakLabel: 'Streak name',
+        addStreakPlaceholder: 'e.g. Alcohol-free…',
+        iconColorTitle: 'Choose icon & color',
+        iconLabel: 'Icon',
+        iconCount: '{n} options',
+        colorLabel: 'Color',
+        sinceLabel: 'Sober since',
+        sinceHint: 'If you already have a streak, set the date and time your last use ended.',
+        whyLabel: 'My why',
+        optional: '(optional)',
+        whyPlaceholder: 'What keeps you going?',
+        deleteThisStreak: 'Delete this streak',
+        cancel: 'Cancel',
+        saveChanges: 'Save Changes',
+        startStreak: 'Start Streak',
+        nameRequired: 'Please enter a name for this streak',
+        streakUpdated: 'Streak updated',
+        streakLimit: 'You can track up to {n} streaks at once',
+        streakStarted: 'Streak started — every second counts',
+        restartedToast: '{name} restarted at 0 — a fresh start begins now',
+        removedToast: '{name} removed',
+        slipQuestion: 'Log a slip for {name}?',
+        slipText: 'It happens — this restarts the counter at zero while keeping every past sober day saved in History.',
+        slipNoteLabel: 'A note for yourself',
+        slipNotePlaceholder: 'What led to this, and what helps next time?',
+        keepGoing: 'Keep going',
+        restartAtZero: 'Restart at 0',
+        deleteQuestion: 'Delete {name}?',
+        deleteText: 'This removes its live counter and all saved history from this widget. This action can’t be undone.',
+        keepIt: 'Keep it',
+        deleteStreakBtn: 'Delete streak',
+        currentStreak: 'Current streak',
+        bestStreak: 'Best streak',
+        totalSoberDays: 'Total sober days',
+        soberDay: 'Sober day',
+        slip: 'Slip',
+        today: 'Today',
+        tapDayDetail: 'Tap a day to see its record.',
+        slipLogged: 'Slip logged',
+        noRecord: 'No record',
+        slipNotes: 'Slip notes',
+        previousMonth: 'Previous month',
+        nextMonth: 'Next month',
+        months: 'January,February,March,April,May,June,July,August,September,October,November,December',
+        weekdays: 'Sun,Mon,Tue,Wed,Thu,Fri,Sat',
+        currentMeta: '{n} {unit} current · {resets} {resetUnit}'
+    },
+    fa: {
+        brand: 'من هوشیارم',
+        brandShort: 'پاک',
+        emptyRowTitle: 'من هوشیارم',
+        emptyRowSub: 'برای شروع اولین استریک ضربه بزنید',
+        emptySub: 'برای شروع سفر پاکی ضربه بزنید',
+        emptyStateTitle: 'سفر پاکی را شروع کنید',
+        emptyStateText: 'یک یا چند عادت را دنبال کنید، روزهای پاک را ببینید و پیشرفت خود را در تقویم مرور کنید. همه چیز روی همین دستگاه می‌ماند.',
+        addFirst: '＋ افزودن اولین استریک',
+        ariaEmpty: 'من هوشیارم. برای افزودن اولین استریک ضربه بزنید.',
+        ariaStreak: '{name}: {days} {unit} پاک. باز کردن تایمر زنده و تاریخچه.',
+        freshStartToday: 'شروع تازه از امروز',
+        soberSince: 'پاک از {date}',
+        day: 'روز',
+        days: 'روز',
+        soberStreak: 'استریک پاکی',
+        sober: 'پاک',
+        more: '+{n} مورد دیگر',
+        tapLive: 'برای تایمر زنده و تقویم ضربه بزنید',
+        nextMilestone: 'نشانه بعدی',
+        nextMilestoneLabel: 'نشانه بعدی · {label}',
+        allReached: 'همه نشانه‌ها رسیده شد',
+        legend: 'افسانه',
+        toGo: '{days} {unit} مانده',
+        leftTo: '{remaining} {unit} تا نشانه {mark}',
+        markDay: '{d} روزه',
+        markYear: '{n} ساله',
+        formatYearOne: '۱ سال',
+        formatYears: '{n} سال',
+        formatDay: '{d} روز',
+        formatDays: '{d} روز',
+        liveTimer: 'تایمر زنده پاکی',
+        hrs: 'ساعت',
+        min: 'دقیقه',
+        sec: 'ثانیه',
+        myWhy: 'چرایی من',
+        bestStreakSummary: '{n} بهترین استریک',
+        soberDaysSummary: '{n} روز پاک',
+        freshStartsSummary: '{n} شروع تازه',
+        freshStart: 'شروع تازه',
+        freshStarts: 'شروع تازه',
+        history: 'تاریخچه',
+        iSlipped: 'لغزش کردم',
+        add: 'افزودن',
+        soberCalendar: 'تقویم پاکی',
+        activeStreaks: '{n} استریک فعال',
+        activeStreaksPlural: '{n} استریک فعال',
+        startJourney: 'شروع سفر',
+        editStreak: 'ویرایش استریک',
+        newStreak: 'استریک جدید',
+        editSub: 'شمارنده و چرایی را به‌روز کنید',
+        newSub: 'عادت و تاریخ شروع را انتخاب کنید',
+        logSlip: 'ثبت لغزش',
+        deleteStreakTitle: 'حذف استریک',
+        back: 'بازگشت',
+        close: 'بستن',
+        startJourneyAria: 'من هوشیارم — باز کردن ردیاب',
+        addStreakLabel: 'نام استریک',
+        addStreakPlaceholder: 'مثلاً ترک قند…',
+        iconColorTitle: 'انتخاب ایکون و رنگ',
+        iconLabel: 'ایکون',
+        iconCount: '{n} گزینه',
+        colorLabel: 'رنگ',
+        sinceLabel: 'پاک از تاریخ',
+        sinceHint: 'اگر از قبل استریک دارید، تاریخ و زمان پایان آخرین استفاده را مشخص کنید.',
+        whyLabel: 'چرایی من',
+        optional: '(اختیاری)',
+        whyPlaceholder: 'چه چیزی شما را ادامه می‌دهد؟',
+        deleteThisStreak: 'حذف این استریک',
+        cancel: 'لغو',
+        saveChanges: 'ذخیره تغییرات',
+        startStreak: 'شروع استریک',
+        nameRequired: 'لطفاً نامی برای این استریک وارد کنید',
+        streakUpdated: 'استریک به‌روز شد',
+        streakLimit: 'حداکثر می‌توانید {n} استریک را هم‌زمان دنبال کنید',
+        streakStarted: 'استریک شروع شد — هر ثانیه مهم است',
+        restartedToast: '{name} از صفر شروع شد — یک شروع تازه از همین حالا',
+        removedToast: '{name} حذف شد',
+        slipQuestion: 'ثبت لغزش برای {name}؟',
+        slipText: 'پیش می‌آید — شمارنده از صفر شروع می‌شود اما همه روزهای پاک گذشته در تاریخچه می‌ماند.',
+        slipNoteLabel: 'یادداشتی برای خودت',
+        slipNotePlaceholder: 'چه چیزی باعث شد و چه چیز دفعه بعد کمک می‌کند؟',
+        keepGoing: 'ادامه می‌دهم',
+        restartAtZero: 'شروع از صفر',
+        deleteQuestion: '{name} حذف شود؟',
+        deleteText: 'شمارنده زنده و تمام تاریخچه ذخیره‌شده از این ویجت حذف می‌شود. این کار قابل بازگشت نیست.',
+        keepIt: 'نگهش دار',
+        deleteStreakBtn: 'حذف استریک',
+        currentStreak: 'استریک فعلی',
+        bestStreak: 'بهترین استریک',
+        totalSoberDays: 'کل روزهای پاک',
+        soberDay: 'روز پاک',
+        slip: 'لغزش',
+        today: 'امروز',
+        tapDayDetail: 'برای دیدن روز، روی آن ضربه بزنید.',
+        slipLogged: 'لغزش ثبت شد',
+        noRecord: 'بدون ثبت',
+        slipNotes: 'یادداشت‌های لغزش',
+        previousMonth: 'ماه قبل',
+        nextMonth: 'ماه بعد',
+        months: 'ژانویه,فوریه,مارس,آپریل,مه,ژوئن,ژوئیه,اوت,سپتامبر,اکتبر,نوامبر,دسامبر',
+        weekdays: 'یکشنبه,دوشنبه,سه‌شنبه,چهارشنبه,پنجشنبه,جمعه,شنبه',
+        currentMeta: '{n} {unit} فعلی · {resets} {resetUnit}'
+    }
+};
 
-const SOBER_ICON_SEARCH_HINT = 'جستجوی ایکون یا استریک…';
-
-function soberFilterIcons(query) {
-    const q = String(query || '').trim().toLowerCase();
-    if (!q) return SOBER_ICONS.slice();
-    return SOBER_ICONS.filter((ic, idx) => {
-        const name = SOBER_ICON_NAMES[idx] || '';
-        return name.toLowerCase().includes(q) || String(idx).padStart(2, '0') === q;
-    });
+function tr(lang, key, vars) {
+    const dict = SOBER_I18N[lang] || SOBER_I18N.en;
+    let str = dict[key] !== undefined ? dict[key] : (SOBER_I18N.en[key] !== undefined ? SOBER_I18N.en[key] : key);
+    if (vars) {
+        str = str.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''));
+    }
+    return str;
 }
 
-const SOBER_ICON_NAMES = [
-    'sparkle', 'wine', 'cigarette', 'vape', 'herb', 'prohibited', 'dice', 'candy', 'coffee', 'phone',
-    'game', 'burger', 'pill', 'beer', 'syringe', 'brain', 'running', 'heart', 'shield', 'sunrise',
-    'baby', 'no-phone', 'music', 'headphones', 'book', 'meditate', 'lungs', 'water-drop', 'salad', 'salad',
-    'apple', 'avocado', 'milk', 'tea', 'noodle', 'pizza', 'donut', 'juice', 'soda', 'bed',
-    'relaxed', 'flexed-biceps', 'teeth', 'hospital', 'money', 'briefcase', 'couch', 'dove', 'nazar', 'trophy',
-    'fire', 'hundred', 'magnet', 'package', 'gift', 'candle', 'moon', 'sun', 'star', 'moon',
-    'home', 'car', 'bicycle', 'luggage', 'airplane', 'beach', 'mountain', 'snow', 'ocean', 'palm',
-    'dog', 'cat', 'rabbit', 'fox', 'bear', 'panda', 'lion', 'tiger', 'koala', 'frog',
-    'butterfly', 'bee', 'ladybug', 'crab', 'octopus', 'squid', 'shark', 'whale', 'blowfish', 'shrimp',
-    'strawberry', 'watermelon', 'grapes', 'peach', 'kiwi', 'pineapple', 'coconut', 'kiwi', 'broccoli', 'lettuce',
-    'egg', 'sandwich', 'taco', 'burrito', 'flatbread', 'salad', 'bread', 'croissant', 'bagel', 'pancake',
-    'fries', 'pretzel', 'cheese', 'egg', 'ice-cream', 'shaved-ice', 'ice-cream', 'donut', 'cookie', 'chocolate',
-    'popcorn', 'honey', 'whisky', 'champagne', 'milk', 'beer', 'beer', 'champagne', 'whisky', 'wine',
-    'lotion', 'soap', 'sponge', 'basket', 'toilet-paper', 'socks', 'shirt', 'jeans', 'dress', 'high-heel',
-    'cap', 'hat', 'top-hat', 'gloves', 'scarf', 'coat', 'backpack', 'briefcase', 'purse', 'handbag',
-    'camera', 'video', 'phone', 'laptop', 'keyboard', 'mouse', 'printer', 'satellite', 'battery', 'plug',
-    'laptop', 'desktop', 'pager', 'fax', 'tv', 'film', 'movie', 'projector', 'clapper', 'tv',
-    'game', 'joystick', 'dice', 'puzzle', 'chess', 'spade', 'heart', 'diamond', 'club', 'joker',
-    'basketball', 'soccer', 'football', 'tennis', 'volleyball', 'rugby', '8-ball', 'ping-pong', 'badminton', 'hockey',
-    'field-hockey', 'lacrosse', 'cricket', 'boomerang', 'goal', 'golf', 'bow-and-arrow', 'fishing', 'diving', 'boxing',
-    'martial-arts', 'ballet-shoes', 'roller-skate', 'scooter', 'taxi', 'tractor',
-    'motorcycle', 'scooter', 'car', 'taxi', 'suv', 'bus', 'bus', 'race-car', 'police-car', 'ambulance',
-    'fire-engine', 'van', 'truck', 'articulated-lorry', 'tractor', 'auto-rickshaw', 'motorcycle', 'scooter', 'bicycle', 'scooter'
-];
+function soberLocale(lang) {
+    return lang === 'fa' ? 'fa-IR-u-ca-gregory' : 'en-US';
+}
+
+function soberWeekdays(lang) {
+    return tr(lang, 'weekdays').split(',');
+}
 
 let activeSoberInstance = null;
 
@@ -134,8 +311,8 @@ function pad2(n) {
     return String(n).padStart(2, '0');
 }
 
-function formatNumber(n) {
-    return Number(n || 0).toLocaleString('en-US');
+function formatNumber(n, lang = 'en') {
+    return Number(n || 0).toLocaleString(soberLocale(lang));
 }
 
 function dateKeyFromDate(d) {
@@ -158,18 +335,18 @@ function addDaysDate(date, days) {
     return d;
 }
 
-function formatDateTime(ts) {
+function formatDateTime(ts, lang = 'en') {
     const d = new Date(ts);
     if (Number.isNaN(d.getTime())) return '';
-    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const date = d.toLocaleDateString(soberLocale(lang), { month: 'short', day: 'numeric', year: 'numeric' });
+    const time = d.toLocaleTimeString(soberLocale(lang), { hour: 'numeric', minute: '2-digit' });
     return `${date} · ${time}`;
 }
 
-function formatShortDate(ts) {
+function formatShortDate(ts, lang = 'en') {
     const d = new Date(ts);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return d.toLocaleDateString(soberLocale(lang), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function toDateInputValue(ts) {
@@ -191,23 +368,22 @@ function splitElapsed(ms) {
     return { days, hours, minutes, seconds };
 }
 
-function formatMilestone(days) {
+function formatMilestone(days, lang = 'en') {
     if (days >= 365 && days % 365 === 0) {
         const years = days / 365;
-        return years === 1 ? '1 year' : `${years} years`;
+        return years === 1 ? tr(lang, 'formatYearOne') : tr(lang, 'formatYears', { n: years });
     }
-    return `${days} day${days === 1 ? '' : 's'}`;
+    return days === 1 ? tr(lang, 'formatDay', { d: days }) : tr(lang, 'formatDays', { d: days });
 }
 
-function formatMilestoneMark(days) {
+function formatMilestoneMark(days, lang = 'en') {
     if (days >= 365 && days % 365 === 0) {
-        const years = days / 365;
-        return years === 1 ? '1-year' : `${years}-year`;
+        return tr(lang, 'markYear', { n: days / 365 });
     }
-    return `${days}-day`;
+    return tr(lang, 'markDay', { d: days });
 }
 
-function getMilestoneInfo(elapsedMs) {
+function getMilestoneInfo(elapsedMs, lang = 'en') {
     const totalMs = Math.max(0, elapsedMs);
     let prevDays = 0;
     let nextDays = null;
@@ -218,7 +394,7 @@ function getMilestoneInfo(elapsedMs) {
     if (nextDays === null) {
         return {
             prevDays, nextDays: null, progress: 1, remainingDays: 0,
-            nextLabel: 'Legend', remainingLabel: 'Every milestone reached'
+            nextLabel: tr(lang, 'legend'), remainingLabel: tr(lang, 'allReached')
         };
     }
     const range = (nextDays - prevDays) * DAY_MS;
@@ -226,8 +402,12 @@ function getMilestoneInfo(elapsedMs) {
     const remainingDays = Math.max(1, Math.ceil((nextDays * DAY_MS - totalMs) / DAY_MS));
     return {
         prevDays, nextDays, progress, remainingDays,
-        nextLabel: formatMilestone(nextDays),
-        remainingLabel: `${remainingDays} day${remainingDays === 1 ? '' : 's'} left to ${formatMilestoneMark(nextDays)} mark`
+        nextLabel: formatMilestone(nextDays, lang),
+        remainingLabel: tr(lang, 'leftTo', {
+            remaining: remainingDays,
+            unit: remainingDays === 1 ? tr(lang, 'day') : tr(lang, 'days'),
+            mark: formatMilestoneMark(nextDays, lang)
+        })
     };
 }
 
@@ -1030,6 +1210,229 @@ const SOBER_STYLES_CSS = `
         .sb-modal-overlay, .sb-modal-sheet, .sb-progress-fill,
         .sb-habit-tab, .sb-action-btn, .sb-btn, .sb-icon-opt, .sb-color-opt, .sb-cal-day { transition: none !important; animation: none !important; }
     }
+
+    /* =========================================================
+       v0.7.27 Minimal Material 3 + Web Skin refresh
+       Clean, vivid, high-contrast surfaces; uncluttered popup;
+       single-row horizontally scrollable emoji strip.
+       ========================================================= */
+    .sb-box {
+        padding: 14px 15px;
+        background:
+            radial-gradient(110% 90% at 100% 0%, var(--sb-soft) 0%, transparent 55%),
+            linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+    }
+    body.light-mode .sb-box {
+        background:
+            radial-gradient(110% 90% at 100% 0%, var(--sb-soft) 0%, transparent 58%),
+            linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.42));
+    }
+    .sb-box .sb-icon-chip,
+    .sb-hero-icon,
+    .sb-brand-icon,
+    .sb-history-icon {
+        border-radius: 12px;
+        background: var(--sb-soft-2);
+        border: 1px solid var(--sb-line);
+        box-shadow: none;
+    }
+    .sb-box .sb-progress-track { height: 5px; background: rgba(255, 255, 255, 0.09); }
+    body.light-mode .sb-box .sb-progress-track { background: rgba(15, 23, 42, 0.08); }
+    .sb-progress-fill { transition: width 0.35s ease; }
+    .sb-box .sb-live-days-num,
+    .sb-box .sb-hero-num,
+    .sb-box .sb-micro-num,
+    .sb-box .sb-row-num,
+    .sb-box .sb-col-num { letter-spacing: -0.055em; }
+
+    /* Popup surface — clean solid M3 sheet */
+    .sb-modal-overlay {
+        --sb-panel: #17181b;
+        --sb-surface: rgba(255, 255, 255, 0.065);
+        --sb-surface-2: rgba(255, 255, 255, 0.11);
+        --sb-border: rgba(255, 255, 255, 0.085);
+        --sb-input-bg: rgba(255, 255, 255, 0.07);
+        --sb-text: #f4f5f7;
+        --sb-muted: #9ba1ab;
+        --sb-danger: #ff5a52;
+        --sb-danger-soft: rgba(255, 90, 82, 0.13);
+        --sb-danger-line: rgba(255, 90, 82, 0.26);
+        --sb-blue: #30d158;
+        background: rgba(8, 9, 12, 0.62);
+        -webkit-backdrop-filter: blur(14px) saturate(120%);
+        backdrop-filter: blur(14px) saturate(120%);
+    }
+    body.light-mode .sb-modal-overlay {
+        --sb-panel: #ffffff;
+        --sb-surface: #f4f6f8;
+        --sb-surface-2: #e9edf1;
+        --sb-border: rgba(15, 23, 42, 0.075);
+        --sb-input-bg: #f4f6f8;
+        --sb-text: #111827;
+        --sb-muted: #667085;
+        --sb-danger: #dc2626;
+        --sb-danger-soft: rgba(220, 38, 38, 0.08);
+        --sb-danger-line: rgba(220, 38, 38, 0.22);
+        --sb-blue: #16a34a;
+        background: rgba(15, 23, 42, 0.34);
+    }
+    .sb-modal-sheet {
+        background: var(--sb-panel);
+        border: 1px solid var(--sb-border);
+        border-radius: 28px;
+        box-shadow: 0 32px 80px rgba(0, 0, 0, 0.45);
+    }
+    .sb-modal-head {
+        padding: 18px 20px 14px;
+        border-bottom: 1px solid var(--sb-border);
+    }
+    .sb-modal-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .sb-modal-subtitle { font-size: 10.5px; margin-top: 2px; }
+    .sb-brand-icon { width: 36px; height: 36px; border-radius: 13px; font-size: 19px; }
+    .sb-icon-btn { width: 34px; height: 34px; border-color: transparent; background: var(--sb-surface); }
+    .sb-icon-btn:hover { background: var(--sb-surface-2); }
+    .sb-modal-body { padding: 16px 18px 20px; }
+
+    /* Habit switcher — compact M3 pills */
+    .sb-habit-tabs { gap: 6px; margin-bottom: 14px; padding-bottom: 3px; }
+    .sb-habit-tab {
+        padding: 8px 12px; border-radius: 999px;
+        background: transparent; color: var(--sb-muted);
+        font-size: 11px; font-weight: 650;
+    }
+    .sb-habit-tab.is-active {
+        background: var(--sb-surface-2);
+        border-color: transparent;
+        color: var(--sb-text);
+        font-weight: 750;
+    }
+    .sb-add-tab { background: var(--sb-surface); border-color: transparent; }
+    .sb-tab-days { font-size: 9px; opacity: 0.72; }
+    .sb-habit-tab.is-active .sb-tab-days { color: var(--sb-accent); opacity: 1; }
+
+    /* Main hero — flat clean surface, no visual noise */
+    .sb-hero {
+        padding: 18px 16px 16px;
+        border-radius: 24px;
+        background: var(--sb-surface);
+        border-color: var(--sb-border);
+    }
+    .sb-hero-head { gap: 12px; }
+    .sb-hero-identity { gap: 11px; }
+    .sb-hero-icon { width: 40px; height: 40px; font-size: 21px; }
+    .sb-hero-name { font-size: 16px; font-weight: 800; }
+    .sb-hero-since { font-size: 10.5px; }
+    .sb-hero-edit { width: 36px; height: 36px; border-color: transparent; background: var(--sb-surface-2); }
+    .sb-hero-edit svg { width: 15px; height: 15px; }
+    .sb-live-wrap { margin-top: 16px; gap: 12px; align-items: center; }
+    .sb-live-days-num { font-size: clamp(44px, 11vw, 56px); font-weight: 850; }
+    .sb-live-days-label { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; }
+    .sb-live-clock {
+        padding: 9px 11px; gap: 4px; border-radius: 14px;
+        background: var(--sb-input-bg); border-color: transparent;
+    }
+    .sb-live-unit { min-width: 30px; }
+    .sb-live-num { font-size: 17px; font-weight: 800; }
+    .sb-live-unit small { font-size: 7px; margin-top: 3px; }
+    .sb-reason {
+        margin-top: 14px; padding: 10px 12px;
+        border: 0; border-radius: 14px;
+        background: var(--sb-input-bg);
+    }
+    .sb-reason-label { color: var(--sb-accent); font-weight: 800; }
+    .sb-reason-text { font-size: 11.5px; }
+
+    /* Inline goal block (replaces separate milestone card) */
+    .sb-goal {
+        margin-top: 16px; padding-top: 14px;
+        border-top: 1px solid var(--sb-border);
+        display: flex; flex-direction: column; gap: 8px;
+    }
+    .sb-goal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sb-goal-label { font-size: 11px; font-weight: 700; color: var(--sb-text); letter-spacing: 0.005em; }
+    .sb-goal-pct { font-size: 11px; font-weight: 800; color: var(--sb-accent); font-variant-numeric: tabular-nums; }
+    .sb-goal .sb-progress-track { height: 6px; }
+    .sb-goal-sub { font-size: 10px; font-weight: 500; color: var(--sb-muted); line-height: 1.35; }
+    .sb-summary-line {
+        justify-content: flex-start; gap: 0; margin-top: 13px;
+        font-size: 10.5px; color: var(--sb-muted);
+    }
+    .sb-summary-line strong { font-size: 11.5px; font-weight: 800; color: var(--sb-text); }
+    .sb-actions { gap: 10px; margin-top: 14px; }
+    .sb-action-btn {
+        padding: 13px 10px; border-radius: 16px;
+        font-size: 12px; font-weight: 750; gap: 7px;
+        background: var(--sb-surface);
+        border: 1px solid transparent;
+    }
+    .sb-action-history { background: var(--sb-surface); border-color: transparent; }
+    .sb-action-history svg { color: var(--sb-accent); }
+    .sb-action-reset { background: var(--sb-danger-soft); border-color: transparent; color: var(--sb-danger); }
+
+    /* Buttons & fields — M3 shapes, crisp contrast */
+    .sb-btn { padding: 12px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
+    .sb-btn-primary { background: var(--sb-accent); color: #07130a; }
+    body.light-mode .sb-btn-primary { color: #04140a; }
+    .sb-btn-danger { background: var(--sb-danger); color: #fff; }
+    .sb-btn-ghost { background: var(--sb-surface); border-color: transparent; }
+    .sb-type, .sb-label { font-size: 9px; font-weight: 750; letter-spacing: 0.07em; color: var(--sb-muted); }
+    .sb-input {
+        padding: 12px 13px; border-radius: 14px; font-size: 13.5px;
+        background: var(--sb-input-bg); border-color: transparent;
+    }
+    .sb-input:focus { border-color: var(--sb-accent); box-shadow: 0 0 0 3px var(--sb-soft-2); }
+    .sb-textarea { min-height: 70px; }
+    .sb-hint { font-size: 10px; }
+    .sb-icon-picker-btn { width: 46px; height: 46px; border-radius: 14px; border-color: transparent; background: var(--sb-input-bg); color: var(--sb-text); }
+    .sb-icon-picker-btn[aria-expanded="true"] { background: var(--sb-soft-2); border-color: var(--sb-line); }
+    .sb-icon-picker-preview { font-size: 22px; line-height: 1; }
+    .sb-icon-picker-panel {
+        margin: -2px 0 14px; padding: 14px;
+        border: 1px solid var(--sb-border); border-radius: 20px;
+        background: var(--sb-surface); box-shadow: none; gap: 12px;
+    }
+    .sb-icon-picker-panel[hidden] { display: none !important; }
+    .sb-icon-picker-panel .sb-field { margin-bottom: 0; gap: 8px; }
+
+    /* Single-line emoji strip (right/left horizontally scrollable) */
+    .sb-icon-picker.sb-icon-strip {
+        display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+        width: 100%; max-height: 46px; height: 46px;
+        overflow-x: auto; overflow-y: hidden;
+        padding: 2px 1px;
+        border-radius: 12px;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain; touch-action: pan-x;
+        scroll-snap-type: x proximity;
+    }
+    .sb-icon-picker.sb-icon-strip::-webkit-scrollbar { display: none; }
+    .sb-icon-opt {
+        flex: 0 0 auto; width: 40px; height: 40px;
+        border-radius: 50%; font-size: 21px;
+        background: var(--sb-input-bg); border: 1.5px solid transparent;
+        scroll-snap-align: center;
+    }
+    .sb-icon-opt.is-active { background: var(--sb-soft-2); border-color: var(--sb-accent); }
+    .sb-color-row {
+        flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        gap: 9px; padding: 3px 2px; scrollbar-width: none;
+        touch-action: pan-x; overscroll-behavior-x: contain;
+    }
+    .sb-color-row::-webkit-scrollbar { display: none; }
+    .sb-color-opt { flex: 0 0 auto; width: 27px; height: 27px; }
+    .sb-color-opt.is-active { border-color: var(--sb-text); box-shadow: 0 0 0 2px var(--sb-panel); }
+    .sb-form-actions { gap: 9px; }
+    .sb-delete-link { margin-top: 0; }
+
+    /* History & confirm polish */
+    .sb-stat, .sb-day-detail, .sb-note-card { border-color: var(--sb-border); background: var(--sb-surface); }
+    .sb-stat { border-radius: 16px; padding: 12px 10px; }
+    .sb-stat-value { font-size: 18px; font-weight: 800; color: var(--sb-text); }
+    .sb-cal-day { border-radius: 50%; height: 38px; }
+    .sb-cal-day.is-sober { background: var(--sb-soft-2); }
+    .sb-confirm-title { font-size: 18px; }
+    .sb-empty-art { border-radius: 20px; background: var(--sb-soft-2); border-color: var(--sb-line); }
+    .sb-empty-state .sb-btn-primary { background: var(--sb-accent); color: #07130a; }
 `;
 
 function ensureSoberStyles() {
@@ -1057,8 +1460,16 @@ export default class SoberWidget extends BaseWidget {
             version: '1.0.0',
             downloads: '16',
             description: 'Minimal multi-streak sobriety tracker with elapsed-day cards, live popup timer, milestones, slip notes, and sober-day history.',
-            defaultConfig: { habits: [], activeHabitId: null, bg: '#ffffff' }
+            defaultConfig: { habits: [], activeHabitId: null, bg: '#ffffff', language: 'en' }
         };
+    }
+
+    getLang() {
+        return this.config && this.config.language === 'fa' ? 'fa' : 'en';
+    }
+
+    t(key, vars) {
+        return tr(this.getLang(), key, vars);
     }
 
     getHabits() {
@@ -1097,9 +1508,13 @@ export default class SoberWidget extends BaseWidget {
     }
 
     getAriaLabel(active) {
-        if (!active) return 'I Am Sober. Tap to add your first streak.';
+        if (!active) return this.t('ariaEmpty');
         const days = Math.floor(Math.max(0, Date.now() - active.startAt) / DAY_MS);
-        return `${active.name}: ${days} ${days === 1 ? 'day' : 'days'} sober. Open live timer and history.`;
+        return this.t('ariaStreak', {
+            name: active.name,
+            days,
+            unit: days === 1 ? this.t('day') : this.t('days')
+        });
     }
 
     render() {
@@ -1110,7 +1525,7 @@ export default class SoberWidget extends BaseWidget {
         const habits = this.getHabits();
         const active = this.getActiveHabit(habits);
         const layout = this.getLayoutClass(w, h);
-        return `<div class="sb-box ${layout}" id="sb-box-${escapeHtml(id)}" data-sb-id="${escapeHtml(id)}" tabindex="0" role="button" aria-label="${escapeHtml(this.getAriaLabel(active))}" style="${this.buildAccentVars(active ? active.color : '#30d158')}">${this.getBoxInner(habits, active, w, h)}</div>`;
+        return `<div class="sb-box ${layout}" id="sb-box-${escapeHtml(id)}" data-sb-id="${escapeHtml(id)}" data-lang="${this.getLang()}" dir="${this.getLang() === 'fa' ? 'rtl' : 'ltr'}" tabindex="0" role="button" aria-label="${escapeHtml(this.getAriaLabel(active))}" style="${this.buildAccentVars(active ? active.color : '#30d158')}">${this.getBoxInner(habits, active, w, h)}</div>`;
     }
 
     renderEmptyCard(w, h) {
@@ -1119,8 +1534,8 @@ export default class SoberWidget extends BaseWidget {
                 <div class="sb-empty sb-empty-row">
                     <span class="sb-empty-icon">🌱</span>
                     <div class="sb-empty-copy">
-                        <span class="sb-empty-title">I Am Sober</span>
-                        <span class="sb-empty-sub">Tap to start your first streak</span>
+                        <span class="sb-empty-title">${escapeHtml(this.t('emptyRowTitle'))}</span>
+                        <span class="sb-empty-sub">${escapeHtml(this.t('emptyRowSub'))}</span>
                     </div>
                     <span class="sb-empty-plus">+</span>
                 </div>`;
@@ -1129,29 +1544,31 @@ export default class SoberWidget extends BaseWidget {
             return `
                 <div class="sb-empty sb-empty-micro">
                     <span class="sb-empty-icon">🌱</span>
-                    <span class="sb-empty-title">Sober</span>
+                    <span class="sb-empty-title">${escapeHtml(this.t('brandShort'))}</span>
                     <span class="sb-empty-plus">+</span>
                 </div>`;
         }
         return `
             <div class="sb-empty">
                 <span class="sb-empty-icon">🌱</span>
-                <span class="sb-empty-title">I Am Sober</span>
-                <span class="sb-empty-sub">Tap to start your sober journey</span>
+                <span class="sb-empty-title">${escapeHtml(this.t('brand'))}</span>
+                <span class="sb-empty-sub">${escapeHtml(this.t('emptySub'))}</span>
                 <span class="sb-empty-plus">+</span>
             </div>`;
     }
 
     getBoxInner(habits, active, w, h) {
         if (!habits.length || !active) return this.renderEmptyCard(w, h);
+        const lang = this.getLang();
         const now = Date.now();
         const elapsed = Math.max(0, now - active.startAt);
         const days = Math.floor(elapsed / DAY_MS);
-        const next = getMilestoneInfo(elapsed);
+        const next = getMilestoneInfo(elapsed, lang);
         const layout = this.getLayoutClass(w, h);
+        const unitLabel = days === 1 ? this.t('day') : this.t('days');
 
         if (w <= 1 && h <= 1) {
-            const numStr = formatNumber(days);
+            const numStr = formatNumber(days, lang);
             const len = numStr.length;
             const numClass = len >= 7 ? 'is-tiny-num' : len >= 5 ? 'is-xwide-num' : len >= 4 ? 'is-wide-num' : len === 3 ? 'is-3num' : '';
             const othersCount = habits.length - 1;
@@ -1163,32 +1580,32 @@ export default class SoberWidget extends BaseWidget {
                     </div>
                     <div class="sb-micro-days">
                         <span class="sb-micro-num">${numStr}</span>
-                        <span class="sb-micro-unit">${days === 1 ? 'day' : 'days'}</span>
+                        <span class="sb-micro-unit">${escapeHtml(unitLabel)}</span>
                     </div>
                     <div class="sb-micro-name">${escapeHtml(active.name)}</div>
                 </div>`;
         }
 
         if (h === 1 && w >= 2) {
-            const status = days === 0 ? 'Fresh start today' : 'Sober streak';
-            const rowNum = formatNumber(days);
+            const status = days === 0 ? this.t('freshStartToday') : this.t('soberStreak');
+            const rowNum = formatNumber(days, lang);
             const numLenClass = rowNum.length >= 5 ? 'is-xlong-num' : rowNum.length === 4 ? 'is-long-num' : '';
             return `
                 <div class="sb-row ${numLenClass}">
                     <span class="sb-icon-chip">${escapeHtml(active.icon)}</span>
                     <div class="sb-row-info">
                         <span class="sb-row-name">${escapeHtml(active.name)}</span>
-                        <span class="sb-row-sub">${status}</span>
+                        <span class="sb-row-sub">${escapeHtml(status)}</span>
                     </div>
                     <div class="sb-row-day">
                         <span class="sb-row-num">${rowNum}</span>
-                        <span class="sb-row-unit">${days === 1 ? 'day' : 'days'}</span>
+                        <span class="sb-row-unit">${escapeHtml(unitLabel)}</span>
                     </div>
                 </div>`;
         }
 
         if (w === 1 && h >= 2) {
-            const colNum = formatNumber(days);
+            const colNum = formatNumber(days, lang);
             const colNumClass = colNum.length >= 6 ? 'is-xwide-num' : colNum.length >= 4 ? 'is-wide-num' : '';
             const others = habits.filter(habit => habit.id !== active.id);
             let extra = '';
@@ -1196,12 +1613,12 @@ export default class SoberWidget extends BaseWidget {
                 const shown = others.slice(0, h >= 4 ? 3 : 2);
                 extra = `<div class="sb-col-others">${shown.map(habit => {
                     const otherDays = Math.floor(Math.max(0, now - habit.startAt) / DAY_MS);
-                    return `<div class="sb-col-other"><span class="sb-col-other-dot" style="background:${habit.color}"></span><span class="sb-col-other-name">${escapeHtml(habit.name)}</span><span class="sb-col-other-days">${formatNumber(otherDays)}d</span></div>`;
+                    return `<div class="sb-col-other"><span class="sb-col-other-dot" style="background:${habit.color}"></span><span class="sb-col-other-name">${escapeHtml(habit.name)}</span><span class="sb-col-other-days">${formatNumber(otherDays, lang)}${lang === 'fa' ? ' روز' : 'd'}</span></div>`;
                 }).join('')}</div>`;
             } else if (others.length > 0) {
-                extra = `<span class="sb-col-more">+${others.length} more</span>`;
+                extra = `<span class="sb-col-more">${escapeHtml(this.t('more', { n: others.length }))}</span>`;
             } else if (h >= 3) {
-                extra = `<div class="sb-col-reason">${escapeHtml(active.reason || 'Tap for live timer')}</div>`;
+                extra = `<div class="sb-col-reason">${escapeHtml(active.reason || this.t('tapLive'))}</div>`;
             }
             return `
                 <div class="sb-col">
@@ -1211,12 +1628,12 @@ export default class SoberWidget extends BaseWidget {
                     </div>
                     <div class="sb-col-hero">
                         <span class="sb-col-num ${colNumClass}">${colNum}</span>
-                        <span class="sb-col-unit">${days === 1 ? 'day' : 'days'}</span>
-                        <span class="sb-col-sober">sober</span>
+                        <span class="sb-col-unit">${escapeHtml(unitLabel)}</span>
+                        <span class="sb-col-sober">${escapeHtml(this.t('sober'))}</span>
                     </div>
                     <div class="sb-col-progress">
                         <div class="sb-progress-track"><div class="sb-progress-fill" style="width:${Math.round(next.progress * 100)}%"></div></div>
-                        <span class="sb-col-next">${next.nextDays ? `${next.remainingDays}d to ${next.nextLabel}` : 'Legend'}</span>
+                        <span class="sb-col-next">${next.nextDays ? `${next.remainingDays}d · ${escapeHtml(next.nextLabel)}` : escapeHtml(this.t('legend'))}</span>
                     </div>
                     ${h >= 2 && active.reason && others.length > 0 ? `<div class="sb-col-reason">${escapeHtml(active.reason)}</div>` : ''}
                     ${extra}
@@ -1228,13 +1645,13 @@ export default class SoberWidget extends BaseWidget {
         const showSide = w >= 3;
         const others = habits.filter(habit => habit.id !== active.id);
         const showOthers = others.length > 0 && rich;
-        const numStr = formatNumber(days);
+        const numStr = formatNumber(days, lang);
         const heroNumClass = numStr.length >= 7 ? 'is-wide-num is-xwide-num' : numStr.length > 4 ? 'is-wide-num' : '';
         const heroSide = showSide ? `
             <div class="sb-hero-side">
-                <span class="sb-side-label">Next milestone</span>
-                <span class="sb-side-value">${next.nextDays ? next.nextLabel : 'Legend'}</span>
-                <span class="sb-side-sub">${next.nextDays ? `${next.remainingDays} ${next.remainingDays === 1 ? 'day' : 'days'} to go` : 'All reached'}</span>
+                <span class="sb-side-label">${escapeHtml(this.t('nextMilestone'))}</span>
+                <span class="sb-side-value">${next.nextDays ? escapeHtml(next.nextLabel) : escapeHtml(this.t('legend'))}</span>
+                <span class="sb-side-sub">${next.nextDays ? escapeHtml(this.t('toGo', { days: next.remainingDays, unit: next.remainingDays === 1 ? this.t('day') : this.t('days') })) : escapeHtml(this.t('allReached'))}</span>
             </div>` : '';
         const chips = rich ? `<div class="sb-ms-chips">${MILESTONE_CHIPS.map(d => `<span class="sb-ms-chip ${elapsed >= d * DAY_MS ? 'is-reached' : ''}">${d === 365 ? '1y' : `${d}d`}</span>`).join('')}</div>` : '';
         let footer = '';
@@ -1243,36 +1660,36 @@ export default class SoberWidget extends BaseWidget {
             const shown = others.slice(0, limit);
             footer = `<div class="sb-others">${shown.map(habit => {
                 const otherDays = Math.floor(Math.max(0, now - habit.startAt) / DAY_MS);
-                return `<div class="sb-other-chip"><span class="sb-other-dot" style="background:${habit.color}"></span><span class="sb-other-icon">${escapeHtml(habit.icon)}</span><span class="sb-other-name">${escapeHtml(habit.name)}</span><span class="sb-other-days">${formatNumber(otherDays)}d</span></div>`;
+                return `<div class="sb-other-chip"><span class="sb-other-dot" style="background:${habit.color}"></span><span class="sb-other-icon">${escapeHtml(habit.icon)}</span><span class="sb-other-name">${escapeHtml(habit.name)}</span><span class="sb-other-days">${formatNumber(otherDays, lang)}${lang === 'fa' ? ' روز' : 'd'}</span></div>`;
             }).join('')}${others.length > shown.length ? `<span class="sb-other-more">+${others.length - shown.length}</span>` : ''}</div>`;
         } else if (active.reason && h >= 3) {
             footer = `<div class="sb-grid-reason">${escapeHtml(active.reason)}</div>`;
         } else {
-            footer = `<div class="sb-grid-hint">Tap for live timer & calendar</div>`;
+            footer = `<div class="sb-grid-hint">${escapeHtml(this.t('tapLive'))}</div>`;
         }
         return `
-            <div class="sb-grid ${rich ? 'sb-rich' : ''}">
+            <div class="sb-grid ${rich ? 'sb-rich' : ''}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}">
                 <div class="sb-grid-head">
                     <div class="sb-grid-id">
                         <span class="sb-icon-chip">${escapeHtml(active.icon)}</span>
                         <div class="sb-grid-names">
                             <span class="sb-name">${escapeHtml(active.name)}</span>
-                            <span class="sb-since">${days === 0 ? 'Fresh start today' : `Sober since ${formatShortDate(active.startAt)}`}</span>
+                            <span class="sb-since">${days === 0 ? escapeHtml(this.t('freshStartToday')) : escapeHtml(this.t('soberSince', { date: formatShortDate(active.startAt, lang) }))}</span>
                         </div>
                     </div>
-                    ${w >= 3 ? `<div class="sb-grid-head-right"><span class="sb-sober-pill"><span class="sb-sober-dot"></span>Sober</span></div>` : ''}
+                    ${w >= 3 ? `<div class="sb-grid-head-right"><span class="sb-sober-pill"><span class="sb-sober-dot"></span>${escapeHtml(this.t('sober'))}</span></div>` : ''}
                 </div>
                 <div class="sb-grid-hero">
                     <div class="sb-hero-days ${heroNumClass}">
                         <span class="sb-hero-num">${numStr}</span>
-                        <span class="sb-hero-unit">${days === 1 ? 'day' : 'days'}</span>
+                        <span class="sb-hero-unit">${escapeHtml(unitLabel)}</span>
                     </div>
                     ${heroSide}
                 </div>
                 <div class="sb-grid-progress">
                     <div class="sb-progress-track"><div class="sb-progress-fill" style="width:${Math.round(next.progress * 100)}%"></div></div>
                     <div class="sb-progress-meta">
-                        <span>${next.nextDays ? next.remainingLabel : 'Every milestone reached'}</span>
+                        <span>${next.nextDays ? escapeHtml(next.remainingLabel) : escapeHtml(this.t('allReached'))}</span>
                         <span>${Math.round(next.progress * 100)}%</span>
                     </div>
                     ${chips}
@@ -1317,6 +1734,8 @@ export default class SoberWidget extends BaseWidget {
         const active = this.getActiveHabit(habits);
         box.className = `sb-box ${this.getLayoutClass(width, height)}`;
         box.setAttribute('style', this.buildAccentVars(active ? active.color : '#30d158'));
+        box.setAttribute('data-lang', this.getLang());
+        box.setAttribute('dir', this.getLang() === 'fa' ? 'rtl' : 'ltr');
         box.setAttribute('aria-label', this.getAriaLabel(active));
         box.innerHTML = this.getBoxInner(habits, active, width, height);
         this._box = box;
@@ -1332,6 +1751,8 @@ export default class SoberWidget extends BaseWidget {
         const active = this.getActiveHabit(habits);
         box.className = `sb-box ${this.getLayoutClass(w, h)}`;
         box.setAttribute('style', this.buildAccentVars(active ? active.color : '#30d158'));
+        box.setAttribute('data-lang', this.getLang());
+        box.setAttribute('dir', this.getLang() === 'fa' ? 'rtl' : 'ltr');
         box.setAttribute('aria-label', this.getAriaLabel(active));
         box.innerHTML = this.getBoxInner(habits, active, w, h);
         this._box = box;
@@ -1416,13 +1837,6 @@ export default class SoberWidget extends BaseWidget {
             if (!actionEl || !overlay.contains(actionEl)) return;
             this.handleAction(actionEl.getAttribute('data-action'), actionEl, e);
         });
-        overlay.addEventListener('input', (e) => {
-            const target = e.target;
-            if (!target || !target.classList) return;
-            if (target.id === 'sb-form-icon-search') {
-                this.setIconQuery(target.value, this._modal);
-            }
-        });
         overlay.addEventListener('submit', (e) => {
             if (e.target && e.target.id === 'sb-form') {
                 e.preventDefault();
@@ -1451,28 +1865,31 @@ export default class SoberWidget extends BaseWidget {
     }
 
     buildModalShell(habits, active) {
-        return `<div class="sb-modal-sheet" role="document">${this.buildModalHeader(habits, active)}<div class="sb-modal-body">${this.buildModalBody(habits, active)}</div></div>`;
+        const dir = this.getLang() === 'fa' ? 'rtl' : 'ltr';
+        return `<div class="sb-modal-sheet" dir="${dir}" data-lang="${this.getLang()}" role="document">${this.buildModalHeader(habits, active)}<div class="sb-modal-body">${this.buildModalBody(habits, active)}</div></div>`;
     }
 
     buildModalHeader(habits, active) {
         const view = this._view || 'main';
-        let title = 'I Am Sober';
-        let subtitle = habits.length ? `${habits.length} active streak${habits.length === 1 ? '' : 's'}` : 'Start your journey';
+        let title = this.t('brand');
+        let subtitle = habits.length
+            ? (habits.length === 1 ? this.t('activeStreaks', { n: habits.length }) : this.t('activeStreaksPlural', { n: habits.length }))
+            : this.t('startJourney');
         if (view === 'history') {
-            title = 'Sober Calendar';
+            title = this.t('soberCalendar');
             subtitle = active ? `${active.icon} ${active.name}` : '';
         } else if (view === 'form') {
-            title = this._formMode === 'edit' ? 'Edit Streak' : 'New Streak';
-            subtitle = this._formMode === 'edit' ? 'Update your counter & why' : 'Choose a habit and sober date';
+            title = this._formMode === 'edit' ? this.t('editStreak') : this.t('newStreak');
+            subtitle = this._formMode === 'edit' ? this.t('editSub') : this.t('newSub');
         } else if (view === 'confirm-reset') {
-            title = 'Log a Slip';
+            title = this.t('logSlip');
             subtitle = active ? active.name : '';
         } else if (view === 'confirm-delete') {
-            title = 'Delete Streak';
+            title = this.t('deleteStreakTitle');
             subtitle = active ? active.name : '';
         }
         const left = view !== 'main'
-            ? `<button type="button" class="sb-icon-btn" data-action="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>`
+            ? `<button type="button" class="sb-icon-btn" data-action="back" aria-label="${escapeHtml(this.t('back'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>`
             : `<div class="sb-brand-icon">🌱</div>`;
         return `
             <div class="sb-modal-head">
@@ -1481,7 +1898,7 @@ export default class SoberWidget extends BaseWidget {
                     <div class="sb-modal-title">${escapeHtml(title)}</div>
                     <div class="sb-modal-subtitle">${escapeHtml(subtitle)}</div>
                 </div>
-                <button type="button" class="sb-icon-btn sb-close-btn" data-action="close" aria-label="Close">×</button>
+                <button type="button" class="sb-icon-btn sb-close-btn" data-action="close" aria-label="${escapeHtml(this.t('close'))}">×</button>
             </div>`;
     }
 
@@ -1584,31 +2001,6 @@ export default class SoberWidget extends BaseWidget {
             const open = panel.hidden;
             panel.hidden = !open;
             btn.setAttribute('aria-expanded', String(open));
-            if (open) {
-                this._formPreviewIcon = modal.querySelector('.sb-icon-opt.is-active')?.getAttribute('data-icon') || '✨';
-                this.setIconQuery(modal.querySelector('#sb-form-icon-search')?.value || '', modal);
-                const search = modal.querySelector('#sb-form-icon-search');
-                if (search) { search.value = ''; this.setIconQuery('', modal); }
-            }
-            return;
-        }
-        if (action === 'clear-icon-search') {
-            const modal = this._modal;
-            if (!modal) return;
-            const search = modal.querySelector('#sb-form-icon-search');
-            if (search) search.value = '';
-            this.setIconGroup(modal.querySelector('.sb-icon-group-tab.is-active')?.getAttribute('data-group') || 'all', modal);
-            return;
-        }
-        if (action === 'icon-group') {
-            const modal = this._modal;
-            if (!modal) return;
-            modal.querySelectorAll('.sb-icon-group-tab').forEach(b => {
-                const active = b === el;
-                b.classList.toggle('is-active', active);
-                b.setAttribute('aria-selected', String(active));
-            });
-            this.setIconGroup(el.getAttribute('data-group'), modal);
             return;
         }
         if (action === 'pick-color') {
@@ -1641,127 +2033,100 @@ export default class SoberWidget extends BaseWidget {
         }
     }
 
-    setIconQuery(query, overlay) {
-        const q = String(query || '').trim().toLowerCase();
-        const picker = overlay.querySelector('#sb-icon-picker');
-        if (!picker) return;
-        picker.innerHTML = soberFilterIcons(q).map(ic => `<button type="button" class="sb-icon-opt ${ic === this._formPreviewIcon ? 'is-active' : ''}" data-action="pick-icon" data-icon="${escapeHtml(ic)}" role="option" aria-label="Icon ${escapeHtml(ic)}">${escapeHtml(ic)}</button>`).join('');
-        const empty = overlay.querySelector('#sb-icon-empty');
-        if (empty) empty.hidden = soberFilterIcons(q).length > 0;
-        const clear = overlay.querySelector('[data-action="clear-icon-search"]');
-        if (clear) clear.hidden = !q;
-    }
-
-    setIconGroup(groupId, overlay) {
-        const q = String((overlay.querySelector('#sb-form-icon-search') || {}).value || '').trim();
-        let icons = SOBER_ICONS;
-        if (groupId !== 'all') {
-            const group = SOBER_ICON_GROUPS.find(g => g.id === groupId);
-            icons = group ? SOBER_ICONS.filter(group.match) : SOBER_ICONS;
-        }
-        const picker = overlay.querySelector('#sb-icon-picker');
-        if (!picker) return;
-        const filtered = q ? soberFilterIcons(q).filter(ic => icons.includes(ic)) : icons;
-        picker.innerHTML = filtered.map(ic => `<button type="button" class="sb-icon-opt ${ic === this._formPreviewIcon ? 'is-active' : ''}" data-action="pick-icon" data-icon="${escapeHtml(ic)}" role="option" aria-label="Icon ${escapeHtml(ic)}">${escapeHtml(ic)}</button>`).join('');
-        const empty = overlay.querySelector('#sb-icon-empty');
-        if (empty) empty.hidden = filtered.length > 0;
-        const clear = overlay.querySelector('[data-action="clear-icon-search"]');
-        if (clear) clear.hidden = !q;
-    }
-
     setFormPreviewIcon(icon) {
         this._formPreviewIcon = icon;
+        const preview = this._modal ? this._modal.querySelector('.sb-icon-picker-preview') : null;
+        if (preview) preview.textContent = icon;
     }
 
     buildMainBody(habits, active) {
+        const lang = this.getLang();
         if (!habits.length) {
             return `
                 <div class="sb-empty-state">
                     <div class="sb-empty-art">🌱</div>
-                    <div class="sb-empty-title-lg">Start your sobriety journey</div>
-                    <div class="sb-empty-text">Track one or more habits, watch every sober day add up, and revisit your progress on a calendar. Everything stays on this device.</div>
-                    <button type="button" class="sb-btn sb-btn-primary" data-action="open-add">＋ Add your first streak</button>
+                    <div class="sb-empty-title-lg">${escapeHtml(this.t('emptyStateTitle'))}</div>
+                    <div class="sb-empty-text">${escapeHtml(this.t('emptyStateText'))}</div>
+                    <button type="button" class="sb-btn sb-btn-primary" data-action="open-add">${escapeHtml(this.t('addFirst'))}</button>
                 </div>`;
         }
         const now = Date.now();
         const activeHabit = active || habits[0];
         const elapsed = Math.max(0, now - activeHabit.startAt);
         const parts = splitElapsed(elapsed);
-        const next = getMilestoneInfo(elapsed);
+        const next = getMilestoneInfo(elapsed, lang);
         const history = buildHistory(activeHabit, now);
         const stats = history.stats;
+        const dayUnit = parts.days === 1 ? this.t('day') : this.t('days');
 
         const tabs = habits.map(habit => {
             const d = Math.floor(Math.max(0, now - habit.startAt) / DAY_MS);
             return `<button type="button" class="sb-habit-tab ${habit.id === activeHabit.id ? 'is-active' : ''}" data-action="select-habit" data-id="${escapeHtml(habit.id)}">
                 <span class="sb-tab-icon">${escapeHtml(habit.icon)}</span>
                 <span class="sb-tab-name">${escapeHtml(habit.name)}</span>
-                <span class="sb-tab-days">${formatNumber(d)}d</span>
+                <span class="sb-tab-days">${formatNumber(d, lang)}${lang === 'fa' ? ' روز' : 'd'}</span>
             </button>`;
         }).join('');
         const addTab = habits.length < MAX_HABITS
-            ? `<button type="button" class="sb-habit-tab sb-add-tab" data-action="open-add"><span class="sb-tab-plus">＋</span><span>Add</span></button>`
+            ? `<button type="button" class="sb-habit-tab sb-add-tab" data-action="open-add"><span class="sb-tab-plus">＋</span><span>${escapeHtml(this.t('add'))}</span></button>`
             : '';
 
         const progressPct = Math.round(next.progress * 100);
         const reasonHtml = activeHabit.reason
-            ? `<div class="sb-reason"><span class="sb-reason-label">My why</span><span class="sb-reason-text">“${escapeHtml(activeHabit.reason)}”</span></div>`
+            ? `<div class="sb-reason"><span class="sb-reason-label">${escapeHtml(this.t('myWhy'))}</span><span class="sb-reason-text">“${escapeHtml(activeHabit.reason)}”</span></div>`
             : '';
-        const summaryParts = [
-            `<span><strong>${formatNumber(stats.best)}</strong> best streak</span>`,
-            `<span><strong>${formatNumber(stats.totalDays)}</strong> sober ${stats.totalDays === 1 ? 'day' : 'days'}</span>`
-        ];
-        if (stats.resets > 0) {
-            summaryParts.push(`<span><strong>${formatNumber(stats.resets)}</strong> fresh ${stats.resets === 1 ? 'start' : 'starts'}</span>`);
+        const summaryParts = [];
+        if (stats.best > 0) {
+            summaryParts.push(`<span><strong>${formatNumber(stats.best, lang)}</strong> ${escapeHtml(this.t('bestStreak'))}</span>`);
         }
 
         return `
-            <div class="sb-habit-tabs">${tabs}${addTab}</div>
-            <div class="sb-hero">
+            <div class="sb-habit-tabs" role="tablist">${tabs}${addTab}</div>
+            <section class="sb-hero">
                 <div class="sb-hero-head">
                     <div class="sb-hero-identity">
                         <span class="sb-hero-icon">${escapeHtml(activeHabit.icon)}</span>
                         <div class="sb-hero-names">
                             <div class="sb-hero-name">${escapeHtml(activeHabit.name)}</div>
-                            <div class="sb-hero-since">Sober since ${escapeHtml(formatDateTime(activeHabit.startAt))}</div>
+                            <div class="sb-hero-since">${escapeHtml(this.t('soberSince', { date: formatDateTime(activeHabit.startAt, lang) }))}</div>
                         </div>
                     </div>
-                    <button type="button" class="sb-hero-edit" data-action="open-edit" aria-label="Edit ${escapeHtml(activeHabit.name)}">
+                    <button type="button" class="sb-hero-edit" data-action="open-edit" aria-label="${escapeHtml(this.t('editStreak'))}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                     </button>
                 </div>
                 <div class="sb-live-wrap">
                     <div class="sb-live-days">
-                        <span class="sb-live-days-num" id="sb-live-d">${formatNumber(parts.days)}</span>
-                        <span class="sb-live-days-label" id="sb-live-d-label">${parts.days === 1 ? 'day' : 'days'}</span>
+                        <span class="sb-live-days-num" id="sb-live-d">${formatNumber(parts.days, lang)}</span>
+                        <span class="sb-live-days-label" id="sb-live-d-label">${escapeHtml(dayUnit)}</span>
                     </div>
-                    <div class="sb-live-clock" aria-label="Live sobriety timer">
-                        <span class="sb-live-unit"><span class="sb-live-num" id="sb-live-h">${pad2(parts.hours)}</span><small>hrs</small></span>
+                    <div class="sb-live-clock" aria-label="${escapeHtml(this.t('liveTimer'))}">
+                        <span class="sb-live-unit"><span class="sb-live-num" id="sb-live-h">${pad2(parts.hours)}</span><small>${escapeHtml(this.t('hrs'))}</small></span>
                         <span class="sb-live-sep">:</span>
-                        <span class="sb-live-unit"><span class="sb-live-num" id="sb-live-m">${pad2(parts.minutes)}</span><small>min</small></span>
+                        <span class="sb-live-unit"><span class="sb-live-num" id="sb-live-m">${pad2(parts.minutes)}</span><small>${escapeHtml(this.t('min'))}</small></span>
                         <span class="sb-live-sep">:</span>
-                        <span class="sb-live-unit"><span class="sb-live-num" id="sb-live-s">${pad2(parts.seconds)}</span><small>sec</small></span>
+                        <span class="sb-live-unit"><span class="sb-live-num" id="sb-live-s">${pad2(parts.seconds)}</span><small>${escapeHtml(this.t('sec'))}</small></span>
                     </div>
+                </div>
+                <div class="sb-goal">
+                    <div class="sb-goal-top">
+                        <span class="sb-goal-label">${next.nextDays ? escapeHtml(this.t('nextMilestoneLabel', { label: next.nextLabel })) : escapeHtml(this.t('allReached'))}</span>
+                        <span class="sb-goal-pct" id="sb-live-pct">${progressPct}%</span>
+                    </div>
+                    <div class="sb-progress-track"><div class="sb-progress-fill" id="sb-live-progress" style="width:${progressPct}%"></div></div>
+                    <div class="sb-goal-sub" id="sb-live-remaining">${escapeHtml(next.nextDays ? next.remainingLabel : this.t('allReached'))}</div>
                 </div>
                 ${reasonHtml}
-            </div>
-            <div class="sb-milestone-card">
-                <div class="sb-milestone-top">
-                    <span class="sb-milestone-label">${next.nextDays ? `Next milestone · ${escapeHtml(next.nextLabel)}` : 'Every milestone reached'}</span>
-                    <span class="sb-milestone-pct" id="sb-live-pct">${progressPct}%</span>
-                </div>
-                <div class="sb-progress-track"><div class="sb-progress-fill" id="sb-live-progress" style="width:${progressPct}%"></div></div>
-                <div class="sb-milestone-bottom" id="sb-live-remaining">${escapeHtml(next.remainingLabel)}</div>
-            </div>
-            <div class="sb-summary-line">${summaryParts.join('<span class="sb-summary-sep">·</span>')}</div>
+                ${summaryParts.length ? `<div class="sb-summary-line">${summaryParts.join('')}</div>` : ''}
+            </section>
             <div class="sb-actions">
                 <button type="button" class="sb-action-btn sb-action-history" data-action="open-history">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                    <span>History</span>
+                    <span>${escapeHtml(this.t('history'))}</span>
                 </button>
                 <button type="button" class="sb-action-btn sb-action-reset" data-action="ask-reset">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-                    <span>I Slipped</span>
+                    <span>${escapeHtml(this.t('iSlipped'))}</span>
                 </button>
             </div>`;
     }
@@ -1796,9 +2161,9 @@ export default class SoberWidget extends BaseWidget {
             const now = Date.now();
             const elapsed = Math.max(0, now - startAt);
             const parts = splitElapsed(elapsed);
-            const next = getMilestoneInfo(elapsed);
-            setText(nodes.days, formatNumber(parts.days));
-            setText(nodes.label, parts.days === 1 ? 'day' : 'days');
+            const next = getMilestoneInfo(elapsed, this.getLang());
+            setText(nodes.days, formatNumber(parts.days, this.getLang()));
+            setText(nodes.label, parts.days === 1 ? this.t('day') : this.t('days'));
             setText(nodes.hours, pad2(parts.hours));
             setText(nodes.minutes, pad2(parts.minutes));
             setText(nodes.seconds, pad2(parts.seconds));
@@ -1806,7 +2171,7 @@ export default class SoberWidget extends BaseWidget {
             if (pct !== lastPct) {
                 lastPct = pct;
                 setText(nodes.pct, `${pct}%`);
-                setText(nodes.remaining, next.nextDays ? next.remainingLabel : 'Every milestone reached');
+                setText(nodes.remaining, next.nextDays ? next.remainingLabel : this.t('allReached'));
                 if (nodes.fill) nodes.fill.style.width = `${pct}%`;
             }
             this._liveTimer = setTimeout(tick, 1000 - (Date.now() % 1000) + 18);
@@ -1834,7 +2199,7 @@ export default class SoberWidget extends BaseWidget {
         this.refreshCard();
         this._view = 'main';
         this.renderModal();
-        if (window.showToast) window.showToast(`${active.name} restarted at 0 — a fresh start begins now`);
+        if (window.showToast) window.showToast(this.t('restartedToast', { name: active.name }));
     }
 
     deleteHabit(id) {
@@ -1850,7 +2215,7 @@ export default class SoberWidget extends BaseWidget {
         this._formMode = 'add';
         this._formEditId = null;
         this.renderModal();
-        if (window.showToast) window.showToast(`${removed.name} removed`);
+        if (window.showToast) window.showToast(this.t('removedToast', { name: removed.name }));
     }
 
     buildResetConfirm(active) {
@@ -1859,32 +2224,32 @@ export default class SoberWidget extends BaseWidget {
                 <div class="sb-confirm-icon">
                     <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
                 </div>
-                <div class="sb-confirm-title">Log a slip for ${escapeHtml(active.name)}?</div>
-                <div class="sb-confirm-text">It happens — this restarts the counter at zero while keeping every past sober day saved in History.</div>
+                <div class="sb-confirm-title">${escapeHtml(this.t('slipQuestion', { name: active.name }))}</div>
+                <div class="sb-confirm-text">${escapeHtml(this.t('slipText'))}</div>
                 <div class="sb-field">
-                    <label class="sb-label" for="sb-reset-note">A note for yourself <span>(optional)</span></label>
-                    <textarea id="sb-reset-note" class="sb-input sb-textarea" maxlength="180" placeholder="What led to this, and what helps next time?"></textarea>
+                    <label class="sb-label" for="sb-reset-note">${escapeHtml(this.t('slipNoteLabel'))} <span>${escapeHtml(this.t('optional'))}</span></label>
+                    <textarea id="sb-reset-note" class="sb-input sb-textarea" maxlength="180" placeholder="${escapeHtml(this.t('slipNotePlaceholder'))}"></textarea>
                 </div>
                 <div class="sb-confirm-actions">
-                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-reset">Keep going</button>
-                    <button type="button" class="sb-btn sb-btn-danger" data-action="confirm-reset">Restart at 0</button>
+                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-reset">${escapeHtml(this.t('keepGoing'))}</button>
+                    <button type="button" class="sb-btn sb-btn-danger" data-action="confirm-reset">${escapeHtml(this.t('restartAtZero'))}</button>
                 </div>
             </div>`;
     }
 
     buildDeleteConfirm(habits, active) {
         const target = habits.find(h => h.id === this._formEditId) || active;
-        const name = target ? target.name : 'this streak';
+        const name = target ? target.name : '';
         return `
             <div class="sb-confirm">
                 <div class="sb-confirm-icon">
                     <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
                 </div>
-                <div class="sb-confirm-title">Delete ${escapeHtml(name)}?</div>
-                <div class="sb-confirm-text">This removes its live counter and all saved history from this widget. This action can’t be undone.</div>
+                <div class="sb-confirm-title">${escapeHtml(this.t('deleteQuestion', { name }))}</div>
+                <div class="sb-confirm-text">${escapeHtml(this.t('deleteText'))}</div>
                 <div class="sb-confirm-actions">
-                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-delete">Keep it</button>
-                    <button type="button" class="sb-btn sb-btn-danger" data-action="confirm-delete">Delete streak</button>
+                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-delete">${escapeHtml(this.t('keepIt'))}</button>
+                    <button type="button" class="sb-btn sb-btn-danger" data-action="confirm-delete">${escapeHtml(this.t('deleteStreakBtn'))}</button>
                 </div>
             </div>`;
     }
@@ -1907,6 +2272,8 @@ export default class SoberWidget extends BaseWidget {
     }
 
     buildHistoryBody(habits, active) {
+        const lang = this.getLang();
+        const locale = soberLocale(lang);
         const nowMs = Date.now();
         const now = new Date(nowMs);
         const history = buildHistory(active, nowMs);
@@ -1914,10 +2281,13 @@ export default class SoberWidget extends BaseWidget {
         const year = Number.isFinite(this._calYear) ? this._calYear : now.getFullYear();
         const month = Number.isFinite(this._calMonth) ? this._calMonth : now.getMonth();
         const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
-        const monthLabel = new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        const monthLabel = new Date(year, month, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
         const first = new Date(year, month, 1);
         const gridStart = addDaysDate(first, -first.getDay());
         const todayKey = dateKeyFromDate(now);
+        const dow = soberWeekdays(lang);
+        const currentUnit = stats.current === 1 ? this.t('day') : this.t('days');
+        const resetUnit = stats.resets === 1 ? this.t('freshStart') : this.t('freshStarts');
 
         let cells = '';
         for (let i = 0; i < 42; i++) {
@@ -1938,7 +2308,9 @@ export default class SoberWidget extends BaseWidget {
             else if (isSober) classes.push('is-sober');
             if (key === todayKey) classes.push('is-today');
             if (key === this._selectedDayKey) classes.push('is-selected');
-            const label = `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${isRelapse ? ', slip logged' : isSober ? ', sober day' : ', no record'}`;
+            const dateLong = d.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            const stateLabel = isRelapse ? this.t('slip') : isSober ? this.t('soberDay') : this.t('noRecord');
+            const label = `${dateLong}, ${stateLabel}`;
             if (future) {
                 cells += `<span class="${classes.join(' ')}" aria-label="${escapeHtml(label)}">${d.getDate()}</span>`;
             } else {
@@ -1946,21 +2318,21 @@ export default class SoberWidget extends BaseWidget {
             }
         }
 
-        let detail = 'Tap a day to see its record.';
+        let detail = escapeHtml(this.t('tapDayDetail'));
         if (this._selectedDayKey) {
             const selDate = parseDateKey(this._selectedDayKey);
             const dateLabel = Number.isNaN(selDate.getTime())
                 ? this._selectedDayKey
-                : selDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                : selDate.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
             if (history.relapseMap.has(this._selectedDayKey)) {
                 const r = history.relapseMap.get(this._selectedDayKey);
-                const timeStr = r.at ? ` at ${new Date(r.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : '';
+                const timeStr = r.at ? ` · ${new Date(r.at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}` : '';
                 const noteStr = r.note ? `<br><span class="sb-detail-note">“${escapeHtml(r.note)}”</span>` : '';
-                detail = `<strong>${escapeHtml(dateLabel)}</strong> · Slip logged${escapeHtml(timeStr)}${noteStr}`;
+                detail = `<strong>${escapeHtml(dateLabel)}</strong> · ${escapeHtml(this.t('slipLogged'))}${escapeHtml(timeStr)}${noteStr}`;
             } else if (history.soberDays.has(this._selectedDayKey)) {
-                detail = `<strong>${escapeHtml(dateLabel)}</strong> · Sober day <span class="sb-detail-check">✓</span>`;
+                detail = `<strong>${escapeHtml(dateLabel)}</strong> · ${escapeHtml(this.t('soberDay'))} <span class="sb-detail-check">✓</span>`;
             } else {
-                detail = `<strong>${escapeHtml(dateLabel)}</strong> · No record`;
+                detail = `<strong>${escapeHtml(dateLabel)}</strong> · ${escapeHtml(this.t('noRecord'))}`;
             }
         }
 
@@ -1972,11 +2344,11 @@ export default class SoberWidget extends BaseWidget {
         let notesHtml = '';
         if (whyText || slipNotes.length) {
             const whyBlock = whyText
-                ? `<div class="sb-note-card is-why"><span class="sb-note-label">My why</span><div class="sb-note-why">${escapeHtml(whyText)}</div></div>`
+                ? `<div class="sb-note-card is-why"><span class="sb-note-label">${escapeHtml(this.t('myWhy'))}</span><div class="sb-note-why">${escapeHtml(whyText)}</div></div>`
                 : '';
             const slipBlock = slipNotes.length
-                ? `<div class="sb-note-card is-slips"><span class="sb-note-label">Slip notes</span><div class="sb-slip-notes">${slipNotes.map(n => {
-                    const dateStr = new Date(n.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                ? `<div class="sb-note-card is-slips"><span class="sb-note-label">${escapeHtml(this.t('slipNotes'))}</span><div class="sb-slip-notes">${slipNotes.map(n => {
+                    const dateStr = new Date(n.at).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
                     return `<div class="sb-slip-note-row"><span class="sb-slip-note-date">${escapeHtml(dateStr)}</span><span class="sb-slip-note-text">${escapeHtml(n.note)}</span></div>`;
                 }).join('')}</div></div>`
                 : '';
@@ -1988,25 +2360,25 @@ export default class SoberWidget extends BaseWidget {
                 <span class="sb-history-icon">${escapeHtml(active.icon)}</span>
                 <div>
                     <div class="sb-history-name">${escapeHtml(active.name)}</div>
-                    <div class="sb-history-meta">${formatNumber(stats.current)} ${stats.current === 1 ? 'day' : 'days'} current · ${formatNumber(stats.resets)} ${stats.resets === 1 ? 'fresh start' : 'fresh starts'}</div>
+                    <div class="sb-history-meta">${escapeHtml(this.t('currentMeta', { n: formatNumber(stats.current, lang), unit: currentUnit, resets: formatNumber(stats.resets, lang), resetUnit }))}</div>
                 </div>
             </div>
             <div class="sb-cal-nav">
-                <button type="button" class="sb-cal-nav-btn" data-action="cal-prev" aria-label="Previous month">‹</button>
+                <button type="button" class="sb-cal-nav-btn" data-action="cal-prev" aria-label="${escapeHtml(this.t('previousMonth'))}">‹</button>
                 <div class="sb-cal-month">${escapeHtml(monthLabel)}</div>
-                <button type="button" class="sb-cal-nav-btn" data-action="cal-next" aria-label="Next month" ${isCurrentMonth ? 'disabled' : ''}>›</button>
+                <button type="button" class="sb-cal-nav-btn" data-action="cal-next" aria-label="${escapeHtml(this.t('nextMonth'))}" ${isCurrentMonth ? 'disabled' : ''}>›</button>
             </div>
-            <div class="sb-cal-dow">${WEEKDAYS_SHORT.map(day => `<span>${day}</span>`).join('')}</div>
+            <div class="sb-cal-dow">${dow.map(day => `<span>${escapeHtml(day)}</span>`).join('')}</div>
             <div class="sb-cal-grid">${cells}</div>
             <div class="sb-cal-legend">
-                <span class="sb-cal-legend-item"><i class="sb-legend-dot is-sober"></i>Sober day</span>
-                <span class="sb-cal-legend-item"><i class="sb-legend-dot is-relapse"></i>Slip</span>
-                <span class="sb-cal-legend-item"><i class="sb-legend-dot is-today"></i>Today</span>
+                <span class="sb-cal-legend-item"><i class="sb-legend-dot is-sober"></i>${escapeHtml(this.t('soberDay'))}</span>
+                <span class="sb-cal-legend-item"><i class="sb-legend-dot is-relapse"></i>${escapeHtml(this.t('slip'))}</span>
+                <span class="sb-cal-legend-item"><i class="sb-legend-dot is-today"></i>${escapeHtml(this.t('today'))}</span>
             </div>
             <div class="sb-cal-stats">
-                <div class="sb-stat"><span class="sb-stat-value">${formatNumber(stats.current)}</span><span class="sb-stat-label">Current streak</span></div>
-                <div class="sb-stat"><span class="sb-stat-value">${formatNumber(stats.best)}</span><span class="sb-stat-label">Best streak</span></div>
-                <div class="sb-stat"><span class="sb-stat-value">${formatNumber(stats.totalDays)}</span><span class="sb-stat-label">Total sober days</span></div>
+                <div class="sb-stat"><span class="sb-stat-value">${formatNumber(stats.current, lang)}</span><span class="sb-stat-label">${escapeHtml(this.t('currentStreak'))}</span></div>
+                <div class="sb-stat"><span class="sb-stat-value">${formatNumber(stats.best, lang)}</span><span class="sb-stat-label">${escapeHtml(this.t('bestStreak'))}</span></div>
+                <div class="sb-stat"><span class="sb-stat-value">${formatNumber(stats.totalDays, lang)}</span><span class="sb-stat-label">${escapeHtml(this.t('totalSoberDays'))}</span></div>
             </div>
             <div class="sb-day-detail">${detail}</div>
             ${notesHtml}`;
@@ -2024,55 +2396,47 @@ export default class SoberWidget extends BaseWidget {
         const reason = editHabit ? editHabit.reason : '';
         const todayDate = toDateInputValue(now);
         const colors = SOBER_COLORS.includes(color) ? SOBER_COLORS : [color, ...SOBER_COLORS];
-        const iconButtons = SOBER_ICONS.map(ic => `<button type="button" class="sb-icon-opt ${ic === icon ? 'is-active' : ''}" data-action="pick-icon" data-icon="${escapeHtml(ic)}" aria-label="ایکون ${escapeHtml(ic)}">${escapeHtml(ic)}</button>`).join('');
-        const colorButtons = colors.map(c => `<button type="button" class="sb-color-opt ${c === color ? 'is-active' : ''}" data-action="pick-color" data-color="${c}" aria-label="Color ${c}" style="background-color:${c}"></button>`).join('');
+        const iconLabel = this.t('iconLabel');
+        const iconButtons = SOBER_ICONS.map(ic => `<button type="button" class="sb-icon-opt ${ic === icon ? 'is-active' : ''}" data-action="pick-icon" data-icon="${escapeHtml(ic)}" aria-label="${escapeHtml(iconLabel)} ${escapeHtml(ic)}">${escapeHtml(ic)}</button>`).join('');
+        const colorButtons = colors.map(c => `<button type="button" class="sb-color-opt ${c === color ? 'is-active' : ''}" data-action="pick-color" data-color="${c}" aria-label="${escapeHtml(this.t('colorLabel'))} ${c}" style="background-color:${c}"></button>`).join('');
 
         return `
             <form class="sb-form" id="sb-form" autocomplete="off">
                 <div class="sb-field sb-field-habit">
-                    <label class="sb-label" for="sb-form-name">استریک</label>
+                    <label class="sb-label" for="sb-form-name">${escapeHtml(this.t('addStreakLabel'))}</label>
                     <div class="sb-habit-row">
-                        <input class="sb-input sb-habit-input" id="sb-form-name" type="text" maxlength="40" placeholder="استریک نیم…" value="${escapeHtml(name)}" required>
-                        <button type="button" class="sb-icon-picker-btn" data-action="toggle-icon-picker" aria-expanded="false" aria-controls="sb-icon-picker-panel" title="انتخاب ایکون و رنگ">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+                        <input class="sb-input sb-habit-input" id="sb-form-name" type="text" maxlength="40" placeholder="${escapeHtml(this.t('addStreakPlaceholder'))}" value="${escapeHtml(name)}" required>
+                        <button type="button" class="sb-icon-picker-btn" data-action="toggle-icon-picker" aria-expanded="false" aria-controls="sb-icon-picker-panel" title="${escapeHtml(this.t('iconColorTitle'))}" aria-label="${escapeHtml(this.t('iconColorTitle'))}">
+                            <span class="sb-icon-picker-preview">${escapeHtml(icon)}</span>
                         </button>
                     </div>
                 </div>
                 <div class="sb-icon-picker-panel" id="sb-icon-picker-panel" hidden>
                     <div class="sb-field">
-                        <label class="sb-label" for="sb-form-icon-search">ایکون <span class="sb-label-optional">${SOBER_ICONS.length} انتخاب</span></label>
-                        <div class="sb-icon-search-row">
-                            <svg class="sb-icon-search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-                            <input class="sb-input sb-icon-search" id="sb-form-icon-search" type="text" placeholder="${SOBER_ICON_SEARCH_HINT}" autocomplete="off">
-                            <button type="button" class="sb-icon-clear-btn" data-action="clear-icon-search" aria-label="پاک‌سازی جستجو" hidden>×</button>
-                        </div>
-                        <div class="sb-icon-group-tabs" role="tablist" aria-label="دسته‌بندی ایکون">
-                            ${SOBER_ICON_GROUPS.map(g => `<button type="button" class="sb-icon-group-tab ${g.id === 'all' ? 'is-active' : ''}" data-action="icon-group" data-group="${g.id}" role="tab" aria-selected="${g.id === 'all'}">${g.label}</button>`).join('')}
-                        </div>
-                        <div class="sb-icon-picker sb-icon-picker-scrollable" id="sb-icon-picker" role="listbox">${iconButtons}</div>
-                        <div class="sb-icon-empty" id="sb-icon-empty" hidden>ی ایکون پیدا نشد. تلاش کنید “کاپی”, “بازی” یا “آب”.</div>
+                        <label class="sb-label">${escapeHtml(iconLabel)} <span class="sb-label-optional">${escapeHtml(this.t('iconCount', { n: SOBER_ICONS.length }))}</span></label>
+                        <div class="sb-icon-picker sb-icon-strip" id="sb-icon-picker" role="listbox" aria-label="${escapeHtml(iconLabel)}">${iconButtons}</div>
                     </div>
                     <div class="sb-field">
-                        <label class="sb-label">رنگ</label>
+                        <label class="sb-label">${escapeHtml(this.t('colorLabel'))}</label>
                         <div class="sb-color-row">${colorButtons}</div>
                     </div>
                 </div>
                 <div class="sb-field">
-                    <label class="sb-label">از تاریخ</label>
+                    <label class="sb-label" for="sb-form-date">${escapeHtml(this.t('sinceLabel'))}</label>
                     <div class="sb-date-row">
                         <input class="sb-input" id="sb-form-date" type="date" value="${toDateInputValue(startAt)}" max="${todayDate}">
                         <input class="sb-input" id="sb-form-time" type="time" value="${toTimeInputValue(startAt)}">
                     </div>
-                    <div class="sb-hint">اگر استریک دارید، تاریخ و زمان آخرین استفاده یا اتمام را تعیین کنید.</div>
+                    <div class="sb-hint">${escapeHtml(this.t('sinceHint'))}</div>
                 </div>
                 <div class="sb-field">
-                    <label class="sb-label" for="sb-form-reason">چرا است <span>(اختیاری)</span></label>
-                    <textarea class="sb-input sb-textarea" id="sb-form-reason" maxlength="140" rows="2" placeholder="چه چیزی شما را ادامه می‌دهد؟">${escapeHtml(reason)}</textarea>
+                    <label class="sb-label" for="sb-form-reason">${escapeHtml(this.t('whyLabel'))} <span>${escapeHtml(this.t('optional'))}</span></label>
+                    <textarea class="sb-input sb-textarea" id="sb-form-reason" maxlength="140" rows="2" placeholder="${escapeHtml(this.t('whyPlaceholder'))}">${escapeHtml(reason)}</textarea>
                 </div>
-                ${editing ? `<button type="button" class="sb-delete-link" data-action="ask-delete">حذف این استریک</button>` : ''}
+                ${editing ? `<button type="button" class="sb-delete-link" data-action="ask-delete">${escapeHtml(this.t('deleteThisStreak'))}</button>` : ''}
                 <div class="sb-form-actions">
-                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-form">لغو</button>
-                    <button type="submit" class="sb-btn sb-btn-primary">${editing ? 'ذخیره تغییرات' : 'شروع استریک'}</button>
+                    <button type="button" class="sb-btn sb-btn-ghost" data-action="cancel-form">${escapeHtml(this.t('cancel'))}</button>
+                    <button type="submit" class="sb-btn sb-btn-primary">${escapeHtml(editing ? this.t('saveChanges') : this.t('startStreak'))}</button>
                 </div>
             </form>`;
     }
@@ -2084,7 +2448,7 @@ export default class SoberWidget extends BaseWidget {
         const name = (nameEl ? nameEl.value : '').trim().slice(0, 40);
         if (!name) {
             if (nameEl) nameEl.focus();
-            if (window.showToast) window.showToast('Please enter a name for this streak');
+            if (window.showToast) window.showToast(this.t('nameRequired'));
             return;
         }
         const iconEl = overlay.querySelector('.sb-icon-opt.is-active');
@@ -2128,12 +2492,12 @@ export default class SoberWidget extends BaseWidget {
             this._formMode = 'add';
             this._formEditId = null;
             this.renderModal();
-            if (window.showToast) window.showToast('Streak updated');
+            if (window.showToast) window.showToast(this.t('streakUpdated'));
             return;
         }
 
         if (habits.length >= MAX_HABITS) {
-            if (window.showToast) window.showToast(`You can track up to ${MAX_HABITS} streaks at once`);
+            if (window.showToast) window.showToast(this.t('streakLimit', { n: MAX_HABITS }));
             return;
         }
         const newHabit = {
@@ -2152,7 +2516,7 @@ export default class SoberWidget extends BaseWidget {
         this._formMode = 'add';
         this._formEditId = null;
         this.renderModal();
-        if (window.showToast) window.showToast('Streak started — every second counts');
+        if (window.showToast) window.showToast(this.t('streakStarted'));
     }
 }
 

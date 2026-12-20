@@ -155,11 +155,6 @@ body.edit-mode #grid-scale-wrapper {
 body.light-mode .grid-cell-visual { background: rgba(0, 0, 0, 0.012); border-color: rgba(15, 23, 42, 0.10); }
 body.edit-mode .grid-cell-visual { display: block; }
 
-@keyframes widgetJiggle {
-    0% { transform: translate3d(-0.35px, 0, 0) rotate(-0.36deg); }
-    50% { transform: translate3d(0.35px, -0.22px, 0) rotate(0.08deg); }
-    100% { transform: translate3d(-0.08px, 0.22px, 0) rotate(0.36deg); }
-}
 
 .widget-wrapper {
     position: absolute;
@@ -177,7 +172,6 @@ body.edit-mode .grid-cell-visual { display: block; }
 
 body.edit-mode .widget-wrapper {
     touch-action: none;
-    will-change: transform;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     box-shadow: 0 11px 26px rgba(0, 0, 0, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
@@ -191,16 +185,15 @@ body.light-mode.edit-mode .widget-wrapper {
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Gentle iPhone-style wiggle lives on the inner content so sibling shift transforms
-   and drag transforms never freeze or fight the animation. */
-body.edit-mode .widget-wrapper:not(.dragging):not(.resizing):not(.is-settling) > .widget-content {
-    animation: widgetJiggle 0.34s ease-in-out infinite alternate;
+/* Interaction fast-path: drop expensive per-layer backdrop blur & animations while dragging/resizing.
+   Keeps edit-mode interaction smooth and cool on low-end phones. */
+body.is-interacting .widget-wrapper {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
-body.edit-mode .widget-wrapper:nth-child(3n):not(.dragging):not(.resizing):not(.is-settling) > .widget-content {
-    animation-delay: -0.11s;
-}
-body.edit-mode .widget-wrapper:nth-child(3n + 1):not(.dragging):not(.resizing):not(.is-settling) > .widget-content {
-    animation-delay: -0.21s;
+body.is-interacting .widget-content * {
+    animation: none !important;
+    transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1753,7 +1746,7 @@ body.theme-material3.light-mode .widget-content {
 .wallpaper-thumb-card {
     flex: 0 0 auto;
     width: clamp(120px, 26vw, 160px);
-    height: clamp(104px, 19vw, 128px);
+    height: clamp(99px, 19vw, 123px);
     border-radius: 14px;
     overflow: hidden;
     position: relative;
@@ -3206,7 +3199,7 @@ body.edit-mode .web-install-banner {
     #edit-panel:not(.expanded) .wallpaper-thumb-card {
         flex: 0 0 auto;
         width: clamp(120px, 26vw, 160px);
-        height: clamp(104px, 19vw, 128px);
+        height: clamp(99px, 19vw, 123px);
         max-height: none;
     }
 }

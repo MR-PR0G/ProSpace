@@ -24,7 +24,11 @@ export class StorageEngine {
             theme: state.theme || 'dark',
             designTheme: state.designTheme || 'frosted-glass',
             customBg: inlineBg,
-            gridDensity: state.gridDensity || 'standard'
+            gridDensity: state.gridDensity || 'standard',
+            gridGap: (() => {
+                const g = state.gridGap === null || state.gridGap === undefined ? NaN : Number(state.gridGap);
+                return [0, 8, 16, 24].includes(g) ? g : 16;
+            })()
         };
         this._safeSet(this.APPEARANCE_KEY, JSON.stringify(appearance));
         return appearance;
@@ -73,6 +77,7 @@ export class StorageEngine {
             if (!data.presetBg) data.presetBg = appLock.presetBg;
             if (typeof data.blurValue !== 'number') data.blurValue = appLock.blurValue;
             if (!data.gridDensity) data.gridDensity = appLock.gridDensity;
+            if (data.gridGap === undefined && appLock.gridGap !== undefined) data.gridGap = appLock.gridGap;
             if (!data.customBg && appLock.customBg) data.customBg = appLock.customBg;
         }
 

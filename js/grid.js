@@ -13,6 +13,7 @@ export class GridEngine {
         this.BASE_GAP = 16;
         this.CELL_SIZE = 96;
         this.GAP = 16;
+        this.customGap = 16;
         this.cols = 4;
         this.rows = 4;
         this.minRows = 4;
@@ -24,9 +25,11 @@ export class GridEngine {
         return this.density;
     }
 
-    computeMetricsForDensity(density = this.density, width = (typeof window !== 'undefined' ? window.innerWidth : 375), height = (typeof window !== 'undefined' ? window.innerHeight : 667)) {
+    computeMetricsForDensity(density = this.density, width = (typeof window !== 'undefined' ? window.innerWidth : 375), height = (typeof window !== 'undefined' ? window.innerHeight : 667), gapOverride = null) {
         const mode = GRID_DENSITY_LEVELS.includes(density) ? density : 'standard';
         const isMobile = width < 640;
+        const hasOverride = gapOverride !== null && gapOverride !== undefined && Number.isFinite(Number(gapOverride));
+        const overrideGap = hasOverride ? Math.max(0, Math.min(64, Math.round(Number(gapOverride)))) : null;
 
         if (isMobile) {
             const availableW = Math.max(280, width - 24);
@@ -53,9 +56,10 @@ export class GridEngine {
                 minCell = 82;
                 maxCell = 98;
             }
+            if (overrideGap !== null) gap = overrideGap;
 
             const calculatedCell = Math.floor((availableW - ((cols - 1) * gap)) / cols);
-            const cellSize = Math.max(minCell, Math.min(maxCell, calculatedCell));
+            const cellSize = Math.max(Math.min(minCell, Math.max(36, calculatedCell)), Math.min(maxCell, calculatedCell));
             const minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + gap) / (cellSize + gap)));
             return { mode, cols, minRows, cellSize, gap };
         }
@@ -70,7 +74,8 @@ export class GridEngine {
 
         const availableW = width * 0.85;
         const availableH = height - 40;
-        const baseGap = Math.max(10, Math.round(16 * factor));
+        let baseGap = Math.max(10, Math.round(16 * factor));
+        if (overrideGap !== null) baseGap = overrideGap;
         const baseCell = Math.max(66, Math.round(96 * factor));
 
         let calculatedCols = Math.floor((availableW + baseGap) / (baseCell + baseGap));
@@ -81,6 +86,14 @@ export class GridEngine {
 
         const targetGridW = cols * baseCell + (cols - 1) * baseGap;
         const targetGridH = minRows * baseCell + (minRows - 1) * baseGap;
+
+        if (overrideGap !== null) {
+            // Custom grid gap stays exact (0/8/16/24) and the cell size absorbs any fit adjustment.
+            const fitW = Math.floor((availableW - (cols - 1) * baseGap) / cols);
+            const fitH = Math.floor((availableH - (minRows - 1) * baseGap) / minRows);
+            const cellSize = Math.max(40, Math.min(baseCell, fitW, fitH));
+            return { mode, cols, minRows, cellSize, gap: baseGap };
+        }
 
         let scale = 1;
         if (targetGridW > availableW || targetGridH > availableH) {
@@ -93,21 +106,27 @@ export class GridEngine {
     }
 
     applyGap(gap) {
-        const minGap = 4;
+        const minGap = 0;
         const maxGap = 64;
         const nextGap = Math.round(Number(gap));
-        this.GAP = Number.isFinite(nextGap) ? Math.max(minGap, Math.min(maxGap, nextGap)) : this.GAP;
+        if (Number.isFinite(nextGap)) {
+            this.customGap = Math.max(minGap, Math.min(maxGap, nextGap));
+            this.GAP = this.customGap;
+        }
         this.syncContainerDimensions();
     }
 
     updateMetrics(density = null, gap = null) {
         if (density) this.setDensity(density);
-        if (gap !== null) this.GAP = Math.max(4, Math.min(64, Math.round(gap)));
-        const m = this.computeMetricsForDensity(this.density);
+        if (gap !== null && gap !== undefined) {
+            const nextGap = Math.round(Number(gap));
+            if (Number.isFinite(nextGap)) this.customGap = Math.max(0, Math.min(64, nextGap));
+        }
+        const m = this.computeMetricsForDensity(this.density, undefined, undefined, this.customGap);
         this.cols = m.cols;
         this.minRows = m.minRows;
         this.CELL_SIZE = m.cellSize;
-        if (gap === null) this.GAP = m.gap;
+        this.GAP = this.customGap !== null ? this.customGap : m.gap;
         this.rows = this.minRows;
         this.syncContainerDimensions();
     }
