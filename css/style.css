@@ -199,6 +199,12 @@ body.is-interacting .widget-content * {
     body.edit-mode .widget-wrapper > .widget-content {
         animation: none !important;
     }
+    /* Keep motion light and calm for users who prefer reduced animation */
+    #update-splash-screen *,
+    #update-success-toast {
+        animation: none !important;
+        transition: opacity 0.12s linear !important;
+    }
 }
 
 .widget-content {

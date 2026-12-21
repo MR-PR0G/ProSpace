@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.29';
-import { StorageEngine } from './storage.js?v=0.7.29';
-import { widgetHub } from './hub.js?v=0.7.29';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.29';
+import { GridEngine } from './grid.js?v=0.7.30';
+import { StorageEngine } from './storage.js?v=0.7.30';
+import { widgetHub } from './hub.js?v=0.7.30';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.30';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.29';
-import '../widgets/shortcut.js?v=0.7.29';
-import '../widgets/search.js?v=0.7.29';
-import '../widgets/checklist.js?v=0.7.29';
-import '../widgets/folder.js?v=0.7.29';
-import '../widgets/clock.js?v=0.7.29';
-import '../widgets/notes.js?v=0.7.29';
-import '../widgets/community/finance.js?v=0.7.29';
-import '../widgets/community/sessions.js?v=0.7.29';
-import '../widgets/community/pomodoro.js?v=0.7.29';
-import '../widgets/community/quote.js?v=0.7.29';
-import '../widgets/community/weather.js?v=0.7.29';
-import '../widgets/community/news.js?v=0.7.29';
-import '../widgets/community/calendar.js?v=0.7.29';
-import '../widgets/community/sober.js?v=0.7.29';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.30';
+import '../widgets/shortcut.js?v=0.7.30';
+import '../widgets/search.js?v=0.7.30';
+import '../widgets/checklist.js?v=0.7.30';
+import '../widgets/folder.js?v=0.7.30';
+import '../widgets/clock.js?v=0.7.30';
+import '../widgets/notes.js?v=0.7.30';
+import '../widgets/community/finance.js?v=0.7.30';
+import '../widgets/community/sessions.js?v=0.7.30';
+import '../widgets/community/pomodoro.js?v=0.7.30';
+import '../widgets/community/quote.js?v=0.7.30';
+import '../widgets/community/weather.js?v=0.7.30';
+import '../widgets/community/news.js?v=0.7.30';
+import '../widgets/community/calendar.js?v=0.7.30';
+import '../widgets/community/sober.js?v=0.7.30';
 
-const APP_VERSION = '0.7.29';
+const APP_VERSION = '0.7.30';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -5696,37 +5696,50 @@ async function applyServiceWorkerUpdate() {
         controllerChanged = true;
         if (resolveController) resolveController(true);
     };
-
-    if (!oldController) {
-        resolveController(true);
-    } else if (sw.controller !== oldController) {
-        controllerChanged = true;
-        resolveController(true);
-    } else {
+    if (oldController) {
         sw.addEventListener('controllerchange', onControllerChange, { once: true });
-        setTimeout(() => { if (resolveController) resolveController(false); }, 7000);
+    } else {
+        resolveController(true);
     }
+    const cleanup = () => sw.removeEventListener('controllerchange', onControllerChange);
 
-    try {
-        await Promise.race([
-            reg.update(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('update-timeout')), 10000))
-        ]);
-    } catch (_) {
-        if (!reg.installing && !reg.waiting && !controllerChanged) {
-            sw.removeEventListener('controllerchange', onControllerChange);
-            return { ok: false, reason: 'network' };
+    // Poll for the installing/waiting worker: reg.update() can resolve before the
+    // new worker is visible on slow devices, which previously produced a false
+    // "no installable update on the server" result.
+    const waitForCandidate = async (timeoutMs) => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < timeoutMs) {
+            const c = reg.installing || reg.waiting;
+            if (c) return c;
+            if (controllerChanged) return null;
+            await new Promise(r => setTimeout(r, 200));
         }
+        return reg.installing || reg.waiting || null;
+    };
+
+    const tryUpdate = async ({ forceFreshScript = false } = {}) => {
+        try {
+            if (forceFreshScript) {
+                // A brand-new script URL guarantees a fresh network fetch of sw.js,
+                // bypassing any stale HTTP/SW-script cache on the device.
+                reg = await sw.register(`sw.js?v=${Date.now()}`, { updateViaCache: 'none' });
+            } else {
+                await Promise.race([
+                    reg.update(),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('update-timeout')), 10000))
+                ]);
+            }
+        } catch (_) { /* fall through to polling */ }
+        return waitForCandidate(8000);
+    };
+
+    let candidate = await tryUpdate();
+    if (!candidate && !controllerChanged) {
+        candidate = await tryUpdate({ forceFreshScript: true });
     }
 
-    let candidate = reg.installing || reg.waiting;
     if (!candidate && !controllerChanged) {
-        await new Promise(r => setTimeout(r, 300));
-        candidate = reg.installing || reg.waiting;
-    }
-
-    if (!candidate && !controllerChanged) {
-        sw.removeEventListener('controllerchange', onControllerChange);
+        cleanup();
         return { ok: false, reason: 'no-update' };
     }
 
@@ -5734,8 +5747,17 @@ async function applyServiceWorkerUpdate() {
         if (candidate.state === 'installing') {
             const installed = await waitForServiceWorkerState(candidate, ['installed', 'activated'], SW_UPDATE_TIMEOUT_MS);
             if (!installed) {
-                sw.removeEventListener('controllerchange', onControllerChange);
-                return { ok: false, reason: candidate.state === 'redundant' ? 'precache' : 'timeout' };
+                // One retry with a fresh script fetch covers transient precache failures.
+                const retry = await tryUpdate({ forceFreshScript: true });
+                if (!retry || retry.state === 'redundant') {
+                    cleanup();
+                    return { ok: false, reason: 'precache' };
+                }
+                candidate = retry;
+                if (candidate.state === 'installing') {
+                    const ok2 = await waitForServiceWorkerState(candidate, ['installed', 'activated'], SW_UPDATE_TIMEOUT_MS);
+                    if (!ok2) { cleanup(); return { ok: false, reason: 'precache' }; }
+                }
             }
         }
         try { candidate.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
@@ -5746,14 +5768,17 @@ async function applyServiceWorkerUpdate() {
     }
 
     if (oldController) {
-        const changed = await controllerPromise;
-        if (!changed) {
-            sw.removeEventListener('controllerchange', onControllerChange);
+        const changed = await Promise.race([
+            controllerPromise,
+            new Promise(r => setTimeout(() => r(controllerChanged), 8000))
+        ]);
+        if (!changed && !controllerChanged) {
+            cleanup();
             return { ok: false, reason: 'activate-timeout' };
         }
     }
 
-    sw.removeEventListener('controllerchange', onControllerChange);
+    cleanup();
     return { ok: true };
 }
 
