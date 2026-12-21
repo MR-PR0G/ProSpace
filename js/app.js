@@ -1693,10 +1693,162 @@ function setupGlobalLongPressSensor() {
             window.toggleEditMode(false);
         }
     });
-    window.addEventListener('popstate', () => {
+    // PWA standalone: intercept back button with a confirmation dialog.
+    // We push a history entry on boot so the back button never goes straight to about:blank.
+    let pwaExitConfirmShowing = false;
+    let pwaExitConfirmListenersAttached = false;
+
+    const showPWAExitConfirm = () => {
+        pwaExitConfirmShowing = true;
+        const el = document.getElementById('pwa-exit-confirm');
+        if (!el) return;
+        // Push a state so the dialog itself becomes a history slot (cancels the back)
+        history.pushState({pwaConfirmOpen: true}, '');
+        el.style.display = 'flex';
+        requestAnimationFrame(() => {
+            if (!pwaExitConfirmShowing) return;
+            el.classList.add('active');
+        });
+        // Re-attach button listeners in case they were removed
+        const cancelBtn = document.getElementById('pwa-exit-cancel');
+        const confirmBtn = document.getElementById('pwa-exit-confirm-btn');
+        if (cancelBtn) {
+            cancelBtn.onclick = () => {
+                pwaExitConfirmShowing = false;
+                el.classList.remove('active');
+                // Pop our dialog-state back (keeps us alive)
+                history.back();
+                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180);
+            };
+        }
+        if (confirmBtn) {
+            confirmBtn.onclick = () => {
+                pwaExitConfirmShowing = false;
+                el.classList.remove('active');
+                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180);
+                // Pop our entry so the next back closes the app
+                history.back();
+                setTimeout(() => {
+                    if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: minimal-ui)').matches) {
+                        // PWA: close the standalone window
+                        window.close();
+                        setTimeout(() => {
+                            // If close() failed (popup/permission), fall back to navigating away
+                            location.href = 'about:blank';
+                        }, 100);
+                    } else {
+                        // Browser tab: just stay
+                        history.pushState(null, '');
+                    }
+                }, 80);
+            };
+        }
+    };
+
+    const hidePWAExitConfirm = () => {
+        if (!pwaExitConfirmShowing) return;
+        pwaExitConfirmShowing = false;
+        const el = document.getElementById('pwa-exit-confirm');
+        if (el) { el.classList.remove('active'); setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180); }
+    };
+
+    // On boot: push an initial history entry so the first back-press is intercepted
+    if (window.history.pushState) {
+        history.pushState(null, '');
+    }
+
+    window.addEventListener('popstate', (e) => {
         lastNavResumeTime = Date.now();
         cancelGlobalLongPress();
         suppressNextClick = false;
+
+        // Don't show exit confirm if another state (like our dialog) is being popped
+        if (e.state && e.state.pwaConfirmOpen) return;
+
+        // Close edit mode on back
+        if (state.editMode) {
+            window.toggleEditMode(false);
+            history.pushState(null, '');
+            return;
+        }
+
+        // Close any open widget modal before showing exit confirm.
+        // Use a broad scan: any fixed/absolute overlay with is-open / active / display:flex
+        const openOverlay = [
+            document.querySelector('.sb-modal-overlay.is-open'),
+            document.getElementById('wtr-detail-modal'),
+            document.querySelector('.cal-modal-overlay'),
+            document.querySelector('.news-modal-overlay'),
+            document.querySelector('.pomo-m3-overlay.active'),
+            document.querySelector('[id$="-modal"][style*="display: flex"]'),
+            document.querySelector('[class*="modal-overlay"][class*="is-open"]'),
+        ].find(Boolean);
+        if (openOverlay) {
+            try {
+                // Try widget instance close first (sober)
+                if (openOverlay._widgetInstance) openOverlay._widgetInstance.closeModal(true);
+                // Then brute-force close based on element type
+                else if (openOverlay.id && openOverlay.id.includes('modal')) openOverlay.remove();
+                else if (openOverlay.classList) {
+                    if (openOverlay.classList.contains('is-open')) openOverlay.classList.remove('is-open');
+                    if (openOverlay.classList.contains('active')) openOverlay.classList.remove('active');
+                    setTimeout(() => { if (openOverlay.isConnected) openOverlay.remove(); }, 200);
+                }
+            } catch (_) {}
+            history.pushState(null, '');
+            return;
+        }
+        const folderOv = document.getElementById('folder-overlay-view');
+        if (folderOv && folderOv.classList.contains('active')) {
+            window.closeFolderPopup();
+            history.pushState(null, '');
+            return;
+        }
+        const aboutModal = document.getElementById('about-modal');
+        if (aboutModal && aboutModal.style.display === 'flex') {
+            aboutModal.style.display = 'none';
+            history.pushState(null, '');
+            return;
+        }
+        const skinBackup = document.getElementById('skin-backup-modal');
+        if (skinBackup && skinBackup.style.display === 'flex') {
+            skinBackup.style.display = 'none';
+            history.pushState(null, '');
+            return;
+        }
+        const skinPlus = document.getElementById('skin-plus-modal');
+        if (skinPlus && skinPlus.style.display === 'flex') {
+            skinPlus.style.display = 'none';
+            history.pushState(null, '');
+            return;
+        }
+        const modalOverlay = document.getElementById('modal-overlay');
+        if (modalOverlay && modalOverlay.style.display === 'flex') {
+            modalOverlay.style.display = 'none';
+            history.pushState(null, '');
+            return;
+        }
+        const infoModal = document.getElementById('widget-info-modal');
+        if (infoModal && infoModal.classList.contains('active')) {
+            try { closeWidgetInfo(); } catch (_) { infoModal.classList.remove('active'); infoModal.style.display = 'none'; }
+            history.pushState(null, '');
+            return;
+        }
+        const quickMenu = document.getElementById('widget-quick-menu');
+        if (quickMenu && quickMenu.style.display === 'flex') {
+            quickMenu.style.display = 'none';
+            history.pushState(null, '');
+            return;
+        }
+        const pwaInstallModal = document.getElementById('pwa-install-modal');
+        if (pwaInstallModal && pwaInstallModal.style.display === 'flex') {
+            pwaInstallModal.style.display = 'none';
+            history.pushState(null, '');
+            return;
+        }
+
+        // Nothing open: show exit confirmation
+        showPWAExitConfirm();
     });
     document.addEventListener('visibilitychange', () => {
         cancelGlobalLongPress();

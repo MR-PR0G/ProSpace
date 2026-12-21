@@ -2990,6 +2990,19 @@ body.edit-mode .web-install-banner {
 .update-splash-btn:active {
     transform: scale(0.96);
 }
+/* PWA Exit Confirm Dialog */
+#pwa-exit-confirm {
+    opacity: 1;
+}
+#pwa-exit-confirm.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+#pwa-exit-confirm.active > div {
+    transform: scale(1);
+    opacity: 1;
+}
+
 .update-success-toast {
     position: fixed;
     top: max(20px, calc(env(safe-area-inset-top, 0px) + 16px));

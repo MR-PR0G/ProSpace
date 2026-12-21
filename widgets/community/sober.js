@@ -1815,6 +1815,7 @@ export default class SoberWidget extends BaseWidget {
             if (this._modal === overlay && overlay.isConnected) overlay.classList.add('is-open');
         }, 100);
         activeSoberInstance = this;
+        if (this._modal) this._modal._widgetInstance = this;
     }
 
     closeModal(immediate = false) {
@@ -1824,6 +1825,7 @@ export default class SoberWidget extends BaseWidget {
             this._keyHandler = null;
         }
         if (activeSoberInstance === this) activeSoberInstance = null;
+        if (this._modal) this._modal._widgetInstance = null;
         const modal = this._modal;
         this._modal = null;
         if (!modal) return;
