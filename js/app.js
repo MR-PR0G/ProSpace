@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.33';
-import { StorageEngine } from './storage.js?v=0.7.33';
-import { widgetHub } from './hub.js?v=0.7.33';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.33';
+import { GridEngine } from './grid.js?v=0.7.34';
+import { StorageEngine } from './storage.js?v=0.7.34';
+import { widgetHub } from './hub.js?v=0.7.34';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.34';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.33';
-import '../widgets/shortcut.js?v=0.7.33';
-import '../widgets/search.js?v=0.7.33';
-import '../widgets/checklist.js?v=0.7.33';
-import '../widgets/folder.js?v=0.7.33';
-import '../widgets/clock.js?v=0.7.33';
-import '../widgets/notes.js?v=0.7.33';
-import '../widgets/community/finance.js?v=0.7.33';
-import '../widgets/community/sessions.js?v=0.7.33';
-import '../widgets/community/pomodoro.js?v=0.7.33';
-import '../widgets/community/quote.js?v=0.7.33';
-import '../widgets/community/weather.js?v=0.7.33';
-import '../widgets/community/news.js?v=0.7.33';
-import '../widgets/community/calendar.js?v=0.7.33';
-import '../widgets/community/sober.js?v=0.7.33';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.34';
+import '../widgets/shortcut.js?v=0.7.34';
+import '../widgets/search.js?v=0.7.34';
+import '../widgets/checklist.js?v=0.7.34';
+import '../widgets/folder.js?v=0.7.34';
+import '../widgets/clock.js?v=0.7.34';
+import '../widgets/notes.js?v=0.7.34';
+import '../widgets/community/finance.js?v=0.7.34';
+import '../widgets/community/sessions.js?v=0.7.34';
+import '../widgets/community/pomodoro.js?v=0.7.34';
+import '../widgets/community/quote.js?v=0.7.34';
+import '../widgets/community/weather.js?v=0.7.34';
+import '../widgets/community/news.js?v=0.7.34';
+import '../widgets/community/calendar.js?v=0.7.34';
+import '../widgets/community/sober.js?v=0.7.34';
 
-const APP_VERSION = '0.7.33';
+const APP_VERSION = '0.7.34';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -4102,48 +4102,13 @@ function updateWorkspaceDensityUI() {
     }
 }
 
-function refreshGridLayout() {
-    // Lightweight re-layouter: update only geometry (position/size of each widget wrapper),
-    // no DOM rebuild. Fires onResize for widgets that need it.
-    if (!container) return;
-    const visible = (state.widgets || []).filter(w => !w.isHidden);
-    for (const w of visible) {
-        const el = document.getElementById(w.id);
-        if (!el) { renderGrid(); return; } // fallback if widget node missing
-        const coords = grid.getRenderCoords(w);
-        const oldW = parseInt(el.getAttribute('data-w') || w.w);
-        const oldH = parseInt(el.getAttribute('data-h') || w.h);
-        w.w = coords.w; w.h = coords.h;
-        el.setAttribute('data-w', coords.w);
-        el.setAttribute('data-h', coords.h);
-        el.classList.toggle('is-h1', coords.h === 1);
-        el.style.width  = `${coords.w * grid.cellSize + (coords.w - 1) * grid.gap}px`;
-        el.style.height = `${coords.h * grid.cellSize + (coords.h - 1) * grid.gap}px`;
-        el.style.left    = `${coords.x * (grid.cellSize + grid.gap)}px`;
-        el.style.top     = `${coords.y * (grid.cellSize + grid.gap)}px`;
-        // Fire onResize only when cell footprint (w×h) changes
-        if (coords.w !== oldW || coords.h !== oldH) {
-            const inst = el._widgetInstance;
-            if (inst) {
-                inst.config = inst.config || {};
-                inst.config.w = coords.w; inst.config.h = coords.h;
-                if (typeof inst.onResize === 'function') {
-                    try { inst.onResize(coords.w, coords.h, el); } catch (e) {}
-                }
-            }
-        }
-    }
-    if (state.editMode) updateEditModeScale();
-}
-
 function applyGridDensity(density) {
     const valid = ['dense', 'compact', 'standard', 'spacious'].includes(density) ? density : 'standard';
     state.gridDensity = grid.setDensity(valid);
     grid.updateMetrics(state.gridDensity, state.gridGap);
-    // resolve overlaps with new cell size (no full DOM rebuild needed)
-    grid.resolveAllFinalOverlaps(state.widgets);
     StorageEngine.save(state);
-    refreshGridLayout();
+    renderGrid();
+    if (state.editMode) updateEditModeScale();
     updateWorkspaceDensityUI();
     if (navigator.vibrate) navigator.vibrate(25);
 }
@@ -4161,10 +4126,8 @@ function applyGridGap(gap) {
     grid.setDensity(state.gridDensity || 'standard');
     grid.updateMetrics(state.gridDensity, validGap);
     state.gridGap = validGap;
-    // resolve overlaps with new gap (no full DOM rebuild needed)
-    grid.resolveAllFinalOverlaps(state.widgets);
     StorageEngine.save(state);
-    refreshGridLayout();
+    renderGrid();
     updateWorkspaceDensityUI();
     if (navigator.vibrate) navigator.vibrate(25);
 }
