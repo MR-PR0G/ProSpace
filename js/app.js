@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.30';
-import { StorageEngine } from './storage.js?v=0.7.30';
-import { widgetHub } from './hub.js?v=0.7.30';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.30';
+import { GridEngine } from './grid.js?v=0.7.31';
+import { StorageEngine } from './storage.js?v=0.7.31';
+import { widgetHub } from './hub.js?v=0.7.31';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.31';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.30';
-import '../widgets/shortcut.js?v=0.7.30';
-import '../widgets/search.js?v=0.7.30';
-import '../widgets/checklist.js?v=0.7.30';
-import '../widgets/folder.js?v=0.7.30';
-import '../widgets/clock.js?v=0.7.30';
-import '../widgets/notes.js?v=0.7.30';
-import '../widgets/community/finance.js?v=0.7.30';
-import '../widgets/community/sessions.js?v=0.7.30';
-import '../widgets/community/pomodoro.js?v=0.7.30';
-import '../widgets/community/quote.js?v=0.7.30';
-import '../widgets/community/weather.js?v=0.7.30';
-import '../widgets/community/news.js?v=0.7.30';
-import '../widgets/community/calendar.js?v=0.7.30';
-import '../widgets/community/sober.js?v=0.7.30';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.31';
+import '../widgets/shortcut.js?v=0.7.31';
+import '../widgets/search.js?v=0.7.31';
+import '../widgets/checklist.js?v=0.7.31';
+import '../widgets/folder.js?v=0.7.31';
+import '../widgets/clock.js?v=0.7.31';
+import '../widgets/notes.js?v=0.7.31';
+import '../widgets/community/finance.js?v=0.7.31';
+import '../widgets/community/sessions.js?v=0.7.31';
+import '../widgets/community/pomodoro.js?v=0.7.31';
+import '../widgets/community/quote.js?v=0.7.31';
+import '../widgets/community/weather.js?v=0.7.31';
+import '../widgets/community/news.js?v=0.7.31';
+import '../widgets/community/calendar.js?v=0.7.31';
+import '../widgets/community/sober.js?v=0.7.31';
 
-const APP_VERSION = '0.7.30';
+const APP_VERSION = '0.7.31';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -547,7 +547,9 @@ function syncAllWidgetsDomWithoutRebuild() {
     return false;
 }
 
-const DRAG_SPRING_TRANSITION = 'transform 0.3s cubic-bezier(0.22, 1.1, 0.36, 1)';
+// Shorter than the drop/settle springs: siblings must track the pointer closely
+// during an active drag instead of trailing ~300ms behind it.
+const DRAG_SPRING_TRANSITION = 'transform 0.18s cubic-bezier(0.22, 1.1, 0.36, 1)';
 const DROP_SPRING_TRANSITION = 'transform 0.34s cubic-bezier(0.22, 1.12, 0.36, 1)';
 const REJECT_SPRING_TRANSITION = 'transform 0.32s cubic-bezier(0.22, 1.08, 0.36, 1)';
 
@@ -1009,6 +1011,10 @@ function attachInteractionEngine(el, w, instance) {
     let lastTargetRow = -1;
     let lastGridW = -1;
     let lastGridH = -1;
+    // Always read the newest pointer position inside rAF (see onGlobalPointerMove):
+    // the event that scheduled the frame can be several frames stale on slow devices.
+    let latestPointerX = 0;
+    let latestPointerY = 0;
 
     const meta = window.WidgetGlobals.getMetadata(w.type) || { minW: 1, minH: 1, maxW: 4, maxH: 4 };
     if (w.type === 'search') {
@@ -1080,6 +1086,8 @@ function attachInteractionEngine(el, w, instance) {
 
     const onGlobalPointerMove = (e) => {
         if (!state.editMode) return;
+        latestPointerX = e.clientX;
+        latestPointerY = e.clientY;
 
         const moveDist = Math.hypot(e.clientX - initialPointerX, e.clientY - initialPointerY);
         if (!isDragging && !isResizing) {
@@ -1113,8 +1121,8 @@ function attachInteractionEngine(el, w, instance) {
             const step = grid.cellSize + grid.gap;
 
             if (isDragging) {
-                const dx = (e.clientX - initialPointerX) / scale;
-                const dy = (e.clientY - initialPointerY) / scale;
+                const dx = (latestPointerX - initialPointerX) / scale;
+                const dy = (latestPointerY - initialPointerY) / scale;
                 const targetLeft = startLeft + dx;
                 const targetTop = startTop + dy;
 
@@ -1125,10 +1133,10 @@ function attachInteractionEngine(el, w, instance) {
                 if (cachedDeleteZoneRect) {
                     const fuzz = 22;
                     isOverDelete = (
-                        e.clientX >= (cachedDeleteZoneRect.left - fuzz) &&
-                        e.clientX <= (cachedDeleteZoneRect.right + fuzz) &&
-                        e.clientY >= (cachedDeleteZoneRect.top - fuzz) &&
-                        e.clientY <= (cachedDeleteZoneRect.bottom + fuzz)
+                        latestPointerX >= (cachedDeleteZoneRect.left - fuzz) &&
+                        latestPointerX <= (cachedDeleteZoneRect.right + fuzz) &&
+                        latestPointerY >= (cachedDeleteZoneRect.top - fuzz) &&
+                        latestPointerY <= (cachedDeleteZoneRect.bottom + fuzz)
                     );
                 }
 
@@ -1159,7 +1167,7 @@ function attachInteractionEngine(el, w, instance) {
                 if (w.type === 'shortcut' && cachedMergeTargets.length > 0) {
                     for (let i = 0; i < cachedMergeTargets.length; i++) {
                         const mt = cachedMergeTargets[i];
-                        if (e.clientX > mt.rect.left && e.clientX < mt.rect.right && e.clientY > mt.rect.top && e.clientY < mt.rect.bottom) {
+                        if (latestPointerX > mt.rect.left && latestPointerX < mt.rect.right && latestPointerY > mt.rect.top && latestPointerY < mt.rect.bottom) {
                             potentialMergeTargetId = mt.id;
                             mt.el.classList.add('folder-merge-glow');
                         } else {
@@ -1208,8 +1216,8 @@ function attachInteractionEngine(el, w, instance) {
                     updateGhost({ id: w.id, x: targetCol, y: targetRow, w: effW, h: effH });
                 }
             } else if (isResizing) {
-                const deltaX = (e.clientX - initialPointerX) / scale;
-                const deltaY = (e.clientY - initialPointerY) / scale;
+                const deltaX = (latestPointerX - initialPointerX) / scale;
+                const deltaY = (latestPointerY - initialPointerY) / scale;
 
                 let rawW = startW + deltaX;
                 let rawH = startH + deltaY;
@@ -2601,6 +2609,8 @@ window.toggleEditMode = function(forceState = null) {
 };
 
 let currentDrawerSearch = '';
+let _marketRenderCache = { query: null, at: 0 };
+let _marketSearchDebounce = null;
 let activeDrawerSubtab = 'installed';
 
 function addWidgetDirectly(type) {
@@ -2798,7 +2808,7 @@ function renderInstalledDrawerList() {
             }
 
             renderInstalledDrawerList();
-            renderMarketplaceDrawerList();
+            renderMarketplaceDrawerList(true);
             if (navigator.vibrate) navigator.vibrate([20, 30, 20]);
         });
     });
@@ -2830,12 +2840,20 @@ function syncStoreOnlineBadge() {
     badge.classList.toggle('offline', !isOnline);
 }
 
-async function renderMarketplaceDrawerList() {
+async function renderMarketplaceDrawerList(force = false) {
     const listEl = document.getElementById('store-marketplace-list');
     if (!listEl) return;
 
     syncStoreOnlineBadge();
     const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+    // Re-rendering the marketplace refetches the registry and rebuilds every card;
+    // skip it when the same query was rendered moments ago (tab re-clicks, typing).
+    if (!force && isOnline && _marketRenderCache.query === currentDrawerSearch
+        && (Date.now() - _marketRenderCache.at) < 30000
+        && listEl.querySelector('.market-card')) {
+        return;
+    }
 
     if (isOnline) {
         listEl.innerHTML = `
@@ -2959,6 +2977,7 @@ async function renderMarketplaceDrawerList() {
     });
 
     listEl.innerHTML = html;
+    _marketRenderCache = { query: currentDrawerSearch, at: Date.now() };
 
     listEl.querySelectorAll('.market-like-btn').forEach(likeBtn => {
         likeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -3101,7 +3120,8 @@ function setupWidgetDrawer() {
             if (activeDrawerSubtab === 'installed') {
                 renderInstalledDrawerList();
             } else {
-                renderMarketplaceDrawerList();
+                if (_marketSearchDebounce) clearTimeout(_marketSearchDebounce);
+                _marketSearchDebounce = setTimeout(() => renderMarketplaceDrawerList(true), 180);
             }
         });
     }
