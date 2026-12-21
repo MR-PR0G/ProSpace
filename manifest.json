@@ -1,48 +1,48 @@
 {
-    "name": "ProSpace Workspace",
-    "short_name": "ProSpace",
-    "id": "./",
-    "version": "0.7.32",
-    "description": "Ultra-fast, modular Frosted Glass & Material 3 Workspace & New Tab Dashboard by MR Prog",
-    "start_url": "./",
-    "scope": "./",
-    "display": "standalone",
-    "display_override": [
-        "standalone",
-        "minimal-ui",
-        "window-controls-overlay"
-    ],
-    "orientation": "any",
-    "background_color": "#1a1d22",
-    "theme_color": "#1a1d22",
-    "categories": [
-        "productivity",
-        "utilities"
-    ],
-    "icons": [
-        {
-            "src": "icons/icon-192.png",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "any"
-        },
-        {
-            "src": "icons/icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "any"
-        },
-        {
-            "src": "icons/maskable-icon-192.png",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "maskable"
-        },
-        {
-            "src": "icons/maskable-icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "maskable"
-        }
-    ]
+  "name": "ProSpace Workspace",
+  "short_name": "ProSpace",
+  "id": "./",
+  "version": "0.7.33",
+  "description": "Ultra-fast, modular Frosted Glass & Material 3 Workspace & New Tab Dashboard by MR Prog",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "window-controls-overlay"
+  ],
+  "orientation": "any",
+  "background_color": "#1a1d22",
+  "theme_color": "#1a1d22",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

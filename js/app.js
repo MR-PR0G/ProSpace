@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.32';
-import { StorageEngine } from './storage.js?v=0.7.32';
-import { widgetHub } from './hub.js?v=0.7.32';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.32';
+import { GridEngine } from './grid.js?v=0.7.33';
+import { StorageEngine } from './storage.js?v=0.7.33';
+import { widgetHub } from './hub.js?v=0.7.33';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.33';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.32';
-import '../widgets/shortcut.js?v=0.7.32';
-import '../widgets/search.js?v=0.7.32';
-import '../widgets/checklist.js?v=0.7.32';
-import '../widgets/folder.js?v=0.7.32';
-import '../widgets/clock.js?v=0.7.32';
-import '../widgets/notes.js?v=0.7.32';
-import '../widgets/community/finance.js?v=0.7.32';
-import '../widgets/community/sessions.js?v=0.7.32';
-import '../widgets/community/pomodoro.js?v=0.7.32';
-import '../widgets/community/quote.js?v=0.7.32';
-import '../widgets/community/weather.js?v=0.7.32';
-import '../widgets/community/news.js?v=0.7.32';
-import '../widgets/community/calendar.js?v=0.7.32';
-import '../widgets/community/sober.js?v=0.7.32';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.33';
+import '../widgets/shortcut.js?v=0.7.33';
+import '../widgets/search.js?v=0.7.33';
+import '../widgets/checklist.js?v=0.7.33';
+import '../widgets/folder.js?v=0.7.33';
+import '../widgets/clock.js?v=0.7.33';
+import '../widgets/notes.js?v=0.7.33';
+import '../widgets/community/finance.js?v=0.7.33';
+import '../widgets/community/sessions.js?v=0.7.33';
+import '../widgets/community/pomodoro.js?v=0.7.33';
+import '../widgets/community/quote.js?v=0.7.33';
+import '../widgets/community/weather.js?v=0.7.33';
+import '../widgets/community/news.js?v=0.7.33';
+import '../widgets/community/calendar.js?v=0.7.33';
+import '../widgets/community/sober.js?v=0.7.33';
 
-const APP_VERSION = '0.7.32';
+const APP_VERSION = '0.7.33';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
