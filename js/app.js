@@ -428,10 +428,10 @@ function applyGlobalStyles() {
     if (dynamicBgLayer) {
         if (bv > 0) {
             dynamicBgLayer.style.filter = `blur(${bv}px)`;
-            dynamicBgLayer.style.transform = 'scale(1.06) translateZ(0)';
+            dynamicBgLayer.style.transform = 'scale(1.06)';
         } else {
             dynamicBgLayer.style.filter = 'none';
-            dynamicBgLayer.style.transform = 'scale(1) translateZ(0)';
+            dynamicBgLayer.style.transform = 'scale(1)';
         }
     }
     if (blurOverlay) {
@@ -1684,6 +1684,8 @@ function setupGlobalLongPressSensor() {
     window.addEventListener('pagehide', () => {
         cancelGlobalLongPress();
         suppressNextClick = false;
+        window.__progridCalCleanup?.();
+        if (window.StorageEngine?.flush) StorageEngine.flush();
     });
     window.addEventListener('pageshow', (e) => {
         lastNavResumeTime = Date.now();
@@ -4100,13 +4102,48 @@ function updateWorkspaceDensityUI() {
     }
 }
 
+function refreshGridLayout() {
+    // Lightweight re-layouter: update only geometry (position/size of each widget wrapper),
+    // no DOM rebuild. Fires onResize for widgets that need it.
+    if (!container) return;
+    const visible = (state.widgets || []).filter(w => !w.isHidden);
+    for (const w of visible) {
+        const el = document.getElementById(w.id);
+        if (!el) { renderGrid(); return; } // fallback if widget node missing
+        const coords = grid.getRenderCoords(w);
+        const oldW = parseInt(el.getAttribute('data-w') || w.w);
+        const oldH = parseInt(el.getAttribute('data-h') || w.h);
+        w.w = coords.w; w.h = coords.h;
+        el.setAttribute('data-w', coords.w);
+        el.setAttribute('data-h', coords.h);
+        el.classList.toggle('is-h1', coords.h === 1);
+        el.style.width  = `${coords.w * grid.cellSize + (coords.w - 1) * grid.gap}px`;
+        el.style.height = `${coords.h * grid.cellSize + (coords.h - 1) * grid.gap}px`;
+        el.style.left    = `${coords.x * (grid.cellSize + grid.gap)}px`;
+        el.style.top     = `${coords.y * (grid.cellSize + grid.gap)}px`;
+        // Fire onResize only when cell footprint (w×h) changes
+        if (coords.w !== oldW || coords.h !== oldH) {
+            const inst = el._widgetInstance;
+            if (inst) {
+                inst.config = inst.config || {};
+                inst.config.w = coords.w; inst.config.h = coords.h;
+                if (typeof inst.onResize === 'function') {
+                    try { inst.onResize(coords.w, coords.h, el); } catch (e) {}
+                }
+            }
+        }
+    }
+    if (state.editMode) updateEditModeScale();
+}
+
 function applyGridDensity(density) {
     const valid = ['dense', 'compact', 'standard', 'spacious'].includes(density) ? density : 'standard';
     state.gridDensity = grid.setDensity(valid);
     grid.updateMetrics(state.gridDensity, state.gridGap);
+    // resolve overlaps with new cell size (no full DOM rebuild needed)
+    grid.resolveAllFinalOverlaps(state.widgets);
     StorageEngine.save(state);
-    renderGrid();
-    if (state.editMode) updateEditModeScale();
+    refreshGridLayout();
     updateWorkspaceDensityUI();
     if (navigator.vibrate) navigator.vibrate(25);
 }
@@ -4124,8 +4161,10 @@ function applyGridGap(gap) {
     grid.setDensity(state.gridDensity || 'standard');
     grid.updateMetrics(state.gridDensity, validGap);
     state.gridGap = validGap;
+    // resolve overlaps with new gap (no full DOM rebuild needed)
+    grid.resolveAllFinalOverlaps(state.widgets);
     StorageEngine.save(state);
-    renderGrid();
+    refreshGridLayout();
     updateWorkspaceDensityUI();
     if (navigator.vibrate) navigator.vibrate(25);
 }
@@ -4635,7 +4674,7 @@ function setupStoreDrag(itemEl) {
         
         state.widgets.push(newWidget);
         grid.resolveAllFinalOverlaps(state.widgets);
-        StorageEngine.save(state);
+        StorageEngine.flush();
         renderGrid();
     });
 
@@ -6308,6 +6347,8 @@ function setupQuickMenuListeners() {
         });
     }
 }
+
+window.addEventListener('beforeunload', () => { StorageEngine.flush?.(); });
 
 if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', init);

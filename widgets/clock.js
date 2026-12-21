@@ -131,13 +131,21 @@ export default class ClockWidget extends BaseWidget {
         const ampmEl = el.querySelector(`#clock-ampm-${id}`);
         const dateEl = el.querySelector(`#clock-date-${id}`);
 
+        // Cache Intl formatters per calendar type — constructed once, reused every tick
+        if (!this._fmtCache) this._fmtCache = {};
+        const getFmt = (key, lang, opts) => {
+            if (!this._fmtCache[key]) this._fmtCache[key] = new Intl.DateTimeFormat(lang, opts);
+            return this._fmtCache[key];
+        };
+
         const update = () => {
+            if (document.hidden) return; // tab hidden: skip all per-second work
             const now = new Date();
             const tz = (this.config.timezone && this.config.timezone !== 'local') ? this.config.timezone : undefined;
 
             let hours, minutes, seconds;
             if (tz) {
-                const dtf = new Intl.DateTimeFormat('en-US', {
+                const dtf = getFmt(`t:${tz}`, 'en-US', {
                     hour: 'numeric', minute: 'numeric', second: 'numeric',
                     hour12: false, timeZone: tz
                 });
@@ -171,26 +179,19 @@ export default class ClockWidget extends BaseWidget {
                 const cal = this.config.calendarType || 'gregorian';
                 try {
                     if (cal === 'jalali') {
-                        dateEl.textContent = new Intl.DateTimeFormat('fa-IR', {
-                            calendar: 'persian',
-                            weekday: 'short',
-                            day: 'numeric',
-                            month: 'short',
-                            timeZone: tz
+                        dateEl.textContent = getFmt('d:jalali', 'fa-IR', {
+                            calendar: 'persian', weekday: 'short',
+                            day: 'numeric', month: 'short', timeZone: tz
                         }).format(now);
                     } else if (cal === 'islamic') {
-                        dateEl.textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', {
-                            weekday: 'short',
-                            day: 'numeric',
-                            month: 'short',
-                            timeZone: tz
+                        dateEl.textContent = getFmt('d:islamic', 'ar-SA-u-ca-islamic', {
+                            weekday: 'short', day: 'numeric',
+                            month: 'short', timeZone: tz
                         }).format(now);
                     } else {
-                        dateEl.textContent = new Intl.DateTimeFormat('en-US', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                            timeZone: tz
+                        dateEl.textContent = getFmt('d:gregorian', 'en-US', {
+                            weekday: 'short', month: 'short',
+                            day: 'numeric', timeZone: tz
                         }).format(now);
                     }
                 } catch {
@@ -201,15 +202,22 @@ export default class ClockWidget extends BaseWidget {
 
         update();
         if (this.timer) clearInterval(this.timer);
-        this.timer = setInterval(update, 1000);
+
+        // Aligned minute interval when seconds are hidden: tick every 60s instead of every 1s
+        if (this.config.showSeconds) {
+            this.timer = setInterval(update, 1000);
+        } else {
+            const msToNextMin = 60000 - (Date.now() % 60000);
+            this.timer = setInterval(update, 60000);
+            setTimeout(update, Math.max(300, msToNextMin));
+        }
 
         const containerEl = el.querySelector(`#clock-container-${id}`);
         if (containerEl) {
             containerEl.addEventListener('click', (e) => {
                 if (document.body.classList.contains('edit-mode')) return;
-                e.stopPropagation();
-                const text = `${timeEl?.textContent || ''}${ampmEl?.textContent || ''}${dateEl ? ' • ' + dateEl.textContent : ''}`;
-                if (navigator.clipboard && text.trim()) {
+                const text = timeEl ? timeEl.textContent : '';
+                if (navigator.clipboard) {
                     navigator.clipboard.writeText(text.trim()).then(() => {
                         if (window.showToast) window.showToast(`Copied: ${text.trim()}`);
                     }).catch(() => {});
@@ -219,10 +227,8 @@ export default class ClockWidget extends BaseWidget {
     }
 
     onDestroy() {
-        if (this.timer) {
-            clearInterval(this.timer);
-            this.timer = null;
-        }
+        if (this.timer) { clearInterval(this.timer); this.timer = null; }
+        this._fmtCache = null;
     }
 }
 

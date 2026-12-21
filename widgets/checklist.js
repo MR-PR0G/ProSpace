@@ -226,7 +226,61 @@ export default class ChecklistWidget extends BaseWidget {
                 this.config.tasks.push({ text: val, done: false });
                 input.value = '';
                 if (navigator.vibrate) navigator.vibrate(20);
-                window.updateWidgetConfigDirectly(this.config.id, { tasks: this.config.tasks }, true);
+
+                // Targeted DOM update: append new item to list container, refresh header
+                const listContainer = root.querySelector('.checklist-list-container');
+                if (listContainer) {
+                    const newIdx = this.config.tasks.length - 1;
+                    const newEl = document.createElement('div');
+                    newEl.innerHTML = buildItem(this.config.tasks[newIdx], newIdx);
+                    if (newEl.firstChild) {
+                        const listEl = newEl.firstChild;
+                        // Attach listeners to the new item
+                        const checkBtn = listEl.querySelector('.checklist-check-btn');
+                        const delBtn = listEl.querySelector('.checklist-del');
+                        const textSpan = listEl.querySelector('.checklist-text');
+                        if (checkBtn) {
+                            checkBtn.addEventListener('click', (e) => {
+                                const item = e.target.closest('.checklist-item');
+                                if (!item) return;
+                                const idx = parseInt(item.getAttribute('data-index'), 10);
+                                if (isNaN(idx) || !this.config.tasks[idx]) return;
+                                const willBeDone = !this.config.tasks[idx].done;
+                                this.config.tasks[idx].done = willBeDone;
+                                if (navigator.vibrate) navigator.vibrate(15);
+                                checkBtn.style.borderColor = willBeDone ? '#3b82f6' : 'rgba(255,255,255,0.3)';
+                                checkBtn.style.background = willBeDone ? '#3b82f6' : 'rgba(255,255,255,0.05)';
+                                checkBtn.innerHTML = willBeDone ? `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : '';
+                                if (textSpan) { textSpan.style.textDecoration = willBeDone ? 'line-through' : 'none'; textSpan.style.opacity = willBeDone ? '0.45' : '1'; }
+                                refreshHeader();
+                                window.updateWidgetConfigDirectly(this.config.id, { tasks: this.config.tasks }, false);
+                            });
+                        }
+                        if (delBtn) {
+                            delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+                            delBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                const item = e.target.closest('.checklist-item');
+                                if (!item) return;
+                                const idx = parseInt(item.getAttribute('data-index'), 10);
+                                if (isNaN(idx) || !this.config.tasks[idx]) return;
+                                this.config.tasks.splice(idx, 1);
+                                if (navigator.vibrate) navigator.vibrate(25);
+                                item.remove();
+                                refreshHeader();
+                                window.updateWidgetConfigDirectly(this.config.id, { tasks: this.config.tasks }, false);
+                            });
+                        }
+                        // Remove empty state if present
+                        const empty = listContainer.querySelector('.checklist-empty');
+                        if (empty) empty.remove();
+                        listContainer.appendChild(listEl);
+                    }
+                } else {
+                    window.updateWidgetConfigDirectly(this.config.id, { tasks: this.config.tasks }, false);
+                }
+                refreshHeader();
+                window.updateWidgetConfigDirectly(this.config.id, { tasks: this.config.tasks }, false);
             }
         };
 
@@ -236,6 +290,46 @@ export default class ChecklistWidget extends BaseWidget {
                 if (e.key === 'Enter') addTask();
             });
         }
+
+        // Helpers: build task HTML, update badge/progress without full re-render
+        const buildItem = (task, globalIdx) => {
+            const isDone = !!task.done;
+            return `<div class="checklist-item" data-index="${globalIdx}">
+                <button type="button" class="checklist-check-btn ${isDone ? 'done' : ''}" title="${isDone ? 'Mark undone' : 'Mark done'}">
+                    ${isDone ? `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ''}
+                </button>
+                <span class="checklist-text ${isDone ? 'done' : ''}" dir="auto">${this.escapeHtml(task.text)}</span>
+                <button type="button" class="checklist-del" title="Delete task">
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>`;
+        };
+
+        const buildTaskList = (tasks) => {
+            const hideCompleted = !!this.config.hideCompleted;
+            const visible = tasks.map((t, i) => ({ t, i })).filter(({ t }) => !hideCompleted || !t.done);
+            if (!visible.length) {
+                const total = tasks.length;
+                return `<div class="checklist-empty">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.45;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+                    <span style="font-size: 12px; font-weight: 600;">${total > 0 && hideCompleted ? 'All tasks done!' : 'No tasks yet'}</span>
+                    <span style="font-size: 10px; opacity: 0.65;">${total > 0 && hideCompleted ? total + ' completed hidden' : 'Type below to add a task'}</span>
+                </div>`;
+            }
+            return visible.map(({ t, i }) => buildItem(t, i)).join('');
+        };
+
+        const refreshHeader = () => {
+            const total = this.config.tasks.length;
+            const done = this.config.tasks.filter(t => t.done).length;
+            const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+            const badge = root.querySelector('.checklist-badge');
+            if (badge) badge.textContent = total > 0 ? `${done}/${total}` : '0';
+            const bar = root.querySelector('.checklist-progress-bar');
+            if (bar) bar.style.width = `${percent}%`;
+            const clearBtn = root.querySelector('.checklist-clear-all-btn');
+            if (clearBtn) clearBtn.style.display = total > 0 ? '' : 'none';
+        };
 
         root.querySelectorAll('.checklist-check-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -279,7 +373,12 @@ export default class ChecklistWidget extends BaseWidget {
                 e.stopPropagation();
                 this.config.tasks = [];
                 if (navigator.vibrate) navigator.vibrate(25);
-                window.updateWidgetConfigDirectly(this.config.id, { tasks: [] }, true);
+                const listContainer = root.querySelector('.checklist-list-container');
+                if (listContainer) {
+                    listContainer.innerHTML = buildTaskList([]);
+                }
+                refreshHeader();
+                window.updateWidgetConfigDirectly(this.config.id, { tasks: [] }, false);
             });
         }
 
@@ -295,7 +394,7 @@ export default class ChecklistWidget extends BaseWidget {
                 const nextTasks = this.config.tasks.filter((_, i) => i !== idx);
                 this.config.tasks = nextTasks;
                 if (navigator.vibrate) navigator.vibrate(25);
-                window.updateWidgetConfigDirectly(this.config.id, { tasks: nextTasks }, true);
+                window.updateWidgetConfigDirectly(this.config.id, { tasks: nextTasks }, false);
             });
         });
     }

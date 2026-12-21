@@ -590,28 +590,39 @@ const activeCalendarInstances = new Set();
 function ensureGlobalReminderLoop() {
     if (typeof window === 'undefined') return;
     if (window.__progridCalReminderLoop) return;
-    window.__progridCalReminderLoop = setInterval(() => {
+    const tick = () => {
         activeCalendarInstances.forEach(inst => {
-            try {
-                inst.checkDueReminders();
-            } catch {}
+            try { inst.checkDueReminders(); } catch {}
         });
-    }, 20000);
+    };
+    window.__progridCalReminderLoop = setInterval(tick, 20000);
     if (typeof window.__progridCalReminderLoop?.unref === 'function') {
         window.__progridCalReminderLoop.unref();
     }
 
     if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', () => {
+        window.__progridCalVisHandler = () => {
             if (document.visibilityState === 'visible') {
                 activeCalendarInstances.forEach(inst => {
-                    try {
-                        inst.checkDueReminders();
-                    } catch {}
+                    try { inst.checkDueReminders(); } catch {}
                 });
             }
-        });
+        };
+        document.addEventListener('visibilitychange', window.__progridCalVisHandler);
     }
+
+    // Expose cleanup for app.js beforeunload / pagehide
+    window.__progridCalCleanup = () => {
+        if (window.__progridCalReminderLoop) {
+            clearInterval(window.__progridCalReminderLoop);
+            window.__progridCalReminderLoop = null;
+        }
+        if (window.__progridCalVisHandler) {
+            document.removeEventListener('visibilitychange', window.__progridCalVisHandler);
+            window.__progridCalVisHandler = null;
+        }
+        activeCalendarInstances.clear();
+    };
 }
 
 export default class CalendarWidget extends BaseWidget {

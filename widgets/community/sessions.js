@@ -419,21 +419,60 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
         }
 
         if (this._timer) clearInterval(this._timer);
+        // Refresh time display every minute (status only changes at session boundaries, ~4h apart)
         this._timer = setInterval(() => {
             if (document.hidden || document.body.classList.contains('edit-mode')) return;
-            const content = wrapper.querySelector('.widget-content');
-            if (content) {
-                content.innerHTML = this.render();
-                const nextWrap = wrapper.querySelector(`#wms-wrap-${id}`);
-                if (nextWrap) {
-                    nextWrap.addEventListener('click', (e) => {
-                        if (document.body.classList.contains('edit-mode')) return;
-                        e.stopPropagation();
-                        this.openDetailModal();
-                    });
+            this.refresh(wrapper);
+        }, 60000);
+    }
+
+    refresh(wrapper) {
+        const id = this.config.id || 'sessions-default';
+        const w = this.config.w || 2;
+        const h = this.config.h || 2;
+        const isCompact = h === 1;
+        const status = computeMarketSessionsStatus(new Date());
+        const shown = this.getSelectedSessions(status.sessions);
+
+        // Update badge
+        const badge = wrapper.querySelector('.wms-badge');
+        if (badge) {
+            const cls = status.isForexWeekend ? 'closed' : (status.overlapHot ? 'hot' : '');
+            badge.className = `wms-badge ${cls}`;
+            badge.textContent = status.overlapText;
+        }
+
+        // Update each card in place
+        const cards = wrapper.querySelectorAll('.wms-card');
+        cards.forEach((card, i) => {
+            if (i >= shown.length) return;
+            const s = shown[i];
+            // open/closed class
+            card.classList.toggle('open', !!s.isOpen);
+            // time
+            const timeEl = card.querySelector('.wms-time');
+            if (timeEl) timeEl.textContent = s.timeStr;
+            // sub text
+            const subEl = card.querySelector('.wms-sub');
+            if (subEl) subEl.textContent = s.isOpen ? 'OPEN · ' + s.subLabel.replace('Closes in ', '') : s.subLabel;
+            // progress bar
+            const fill = card.querySelector('.wms-bar-fill');
+            if (fill) {
+                if (s.isOpen) {
+                    fill.style.width = `${s.progress}%`;
+                    if (!card.querySelector('.wms-bar')) {
+                        const barWrap = document.createElement('div');
+                        barWrap.className = 'wms-bar';
+                        fill.style.width = `${s.progress}%`;
+                        barWrap.appendChild(fill);
+                        card.appendChild(barWrap);
+                    }
+                } else {
+                    const bar = card.querySelector('.wms-bar');
+                    if (bar) bar.remove();
                 }
             }
-        }, 30000);
+        });
     }
 
     onDestroy() {
