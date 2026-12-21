@@ -3029,14 +3029,17 @@ export default class FinanceWidget extends BaseWidget {
 
         if (!this._netListenersBound) {
             this._netListenersBound = true;
-            window.addEventListener('online', () => {
+            this._onOnline = () => {
                 const curBox = document.getElementById(`fin-w-${this.config.id}`);
+                if (!curBox) return;
                 this.fetchLiveRates(curBox).then(() => this.patchLiveDom(document.getElementById(`fin-w-${this.config.id}`)));
-            });
-            window.addEventListener('offline', () => {
+            };
+            this._onOffline = () => {
                 this.diagnostics = { ...this.diagnostics, state: 'offline', status: 'Offline (Cached)', httpCode: 0, ok: false };
                 this.updateConnectionDotDom(document.getElementById(`fin-w-${this.config.id}`));
-            });
+            };
+            window.addEventListener('online', this._onOnline);
+            window.addEventListener('offline', this._onOffline);
         }
 
         if (this._liveTimer) clearInterval(this._liveTimer);
@@ -3062,6 +3065,20 @@ export default class FinanceWidget extends BaseWidget {
         }, LIVE_REFRESH_INTERVAL_MS);
 
         if (typeof this._liveTimer?.unref === 'function') this._liveTimer.unref();
+    }
+
+    onDestroy() {
+        if (this._liveTimer) {
+            clearInterval(this._liveTimer);
+            this._liveTimer = null;
+        }
+        if (typeof window !== 'undefined') {
+            if (this._onOnline) window.removeEventListener('online', this._onOnline);
+            if (this._onOffline) window.removeEventListener('offline', this._onOffline);
+        }
+        this._onOnline = null;
+        this._onOffline = null;
+        this._netListenersBound = false;
     }
 
     postRender(el) {

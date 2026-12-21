@@ -32,8 +32,10 @@ export class GridEngine {
         const overrideGap = hasOverride ? Math.max(0, Math.min(64, Math.round(Number(gapOverride)))) : null;
 
         if (isMobile) {
-            const availableW = Math.max(280, width - 24);
-            const availableH = Math.max(300, height - (height < 700 ? 70 : 90));
+            // L gap: slightly larger grid footprint at every density (cells shrink a touch more, grid grows a touch).
+            const isLargeGap = overrideGap !== null && overrideGap >= 28;
+            const availableW = Math.max(280, width - 24) + (isLargeGap ? 14 : 0);
+            const availableH = Math.max(300, height - (height < 700 ? 70 : 90)) + (isLargeGap ? 10 : 0);
 
             let cols = 4;
             let gap = 12;
@@ -58,9 +60,18 @@ export class GridEngine {
             }
             if (overrideGap !== null) gap = overrideGap;
 
-            const calculatedCell = Math.floor((availableW - ((cols - 1) * gap)) / cols);
-            const cellSize = Math.max(Math.min(minCell, Math.max(36, calculatedCell)), Math.min(maxCell, calculatedCell));
-            const minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + gap) / (cellSize + gap)));
+            const cellFor = (g, aw) => {
+                const c = Math.floor((aw - ((cols - 1) * g)) / cols);
+                return Math.max(Math.min(minCell, Math.max(36, c)), Math.min(maxCell, c));
+            };
+            const cellSize = cellFor(gap, availableW);
+            let minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + gap) / (cellSize + gap)));
+            if (overrideGap !== null && overrideGap >= 28) {
+                // Keep at least the M row count so the L grid footprint never shrinks vs M.
+                const refCell = cellFor(16, availableW - 14);
+                const refRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor(((availableH - 10) + 16) / (refCell + 16)));
+                minRows = Math.max(minRows, refRows);
+            }
             return { mode, cols, minRows, cellSize, gap };
         }
 
@@ -75,23 +86,32 @@ export class GridEngine {
         const availableW = width * 0.85;
         const availableH = height - 40;
         let baseGap = Math.max(10, Math.round(16 * factor));
+        const refGap = baseGap;
         if (overrideGap !== null) baseGap = overrideGap;
         const baseCell = Math.max(66, Math.round(96 * factor));
 
-        let calculatedCols = Math.floor((availableW + baseGap) / (baseCell + baseGap));
+        // Column/row counts come from the density reference gap, so changing only the
+        // custom gap never changes the column count — cells absorb the difference.
+        const layoutGap = overrideGap !== null ? refGap : baseGap;
+        let calculatedCols = Math.floor((availableW + layoutGap) / (baseCell + layoutGap));
         if (calculatedCols % 2 !== 0 && calculatedCols > 4) calculatedCols--;
 
         const cols = Math.max(4, calculatedCols);
-        const minRows = Math.max(4, Math.floor((availableH + baseGap) / (baseCell + baseGap)));
+        const minRows = Math.max(4, Math.floor((availableH + layoutGap) / (baseCell + layoutGap)));
 
         const targetGridW = cols * baseCell + (cols - 1) * baseGap;
         const targetGridH = minRows * baseCell + (minRows - 1) * baseGap;
 
         if (overrideGap !== null) {
-            // Custom grid gap stays exact (0/8/16/24) and the cell size absorbs any fit adjustment.
-            const fitW = Math.floor((availableW - (cols - 1) * baseGap) / cols);
-            const fitH = Math.floor((availableH - (minRows - 1) * baseGap) / minRows);
-            const cellSize = Math.max(40, Math.min(baseCell, fitW, fitH));
+            // Custom grid gap stays exact (XS4/S8/M16/L32) and the cell size absorbs any fit adjustment.
+            // L (32px) gets a small footprint boost so the grid itself grows slightly vs M at every density.
+            const isLargeGap = baseGap >= 28;
+            const effAvailW = isLargeGap ? Math.floor(availableW * 1.05) : availableW;
+            const effAvailH = isLargeGap ? Math.floor(availableH * 1.04) : availableH;
+            const fitW = Math.floor((effAvailW - (cols - 1) * baseGap) / cols);
+            const fitH = Math.floor((effAvailH - (minRows - 1) * baseGap) / minRows);
+            const cellCap = baseCell + (isLargeGap ? 4 : 0);
+            const cellSize = Math.max(40, Math.min(cellCap, fitW, fitH));
             return { mode, cols, minRows, cellSize, gap: baseGap };
         }
 

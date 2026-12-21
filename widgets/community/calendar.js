@@ -999,7 +999,12 @@ export default class CalendarWidget extends BaseWidget {
         `;
     }
 
+    onDestroy() {
+        activeCalendarInstances.delete(this);
+    }
+
     postRender(el) {
+        activeCalendarInstances.add(this);
         const box = el.querySelector('.cal-w-box');
         if (box) {
             box.addEventListener('click', e => {

@@ -17,13 +17,9 @@ export class BaseWidget {
      */
     postRender(el) {}
 
-    /**
-     * Resize lifecycle hook invoked when widget dimensions change on the grid.
-     * @param {number} w Width in grid columns
-     * @param {number} h Height in grid rows
-     * @param {HTMLElement} el
-     */
-    onResize(w, h, el) {}
+    // NOTE: no default onResize — the grid engine checks for an override and
+    // otherwise falls back to re-rendering with the new cell dimensions.
+    // A no-op default here would silently block live resize for every widget.
 
     /**
      * Teardown lifecycle hook: dispose timers, listeners, and resources upon destruction or re-render.

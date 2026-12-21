@@ -1098,6 +1098,14 @@ export default class WeatherWidget extends BaseWidget {
         `;
     }
 
+    onDestroy() {
+        if (typeof window !== 'undefined' && this._onOnline) {
+            window.removeEventListener('online', this._onOnline);
+        }
+        this._onOnline = null;
+        this._onlineSyncBound = false;
+    }
+
     postRender(el) {
         const id = this.config.id;
         const box = el.querySelector(`#wtr-box-${id}`);
@@ -1113,11 +1121,12 @@ export default class WeatherWidget extends BaseWidget {
 
         if (typeof window !== 'undefined' && !this._onlineSyncBound) {
             this._onlineSyncBound = true;
-            window.addEventListener('online', () => {
+            this._onOnline = () => {
                 if (!this.isLoading) {
                     this.fetchLiveWeather();
                 }
-            });
+            };
+            window.addEventListener('online', this._onOnline);
         }
 
         box.style.cursor = 'pointer';

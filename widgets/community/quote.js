@@ -156,7 +156,9 @@ export default class QuoteWidget extends BaseWidget {
             if (textEl && authorEl) {
                 textEl.style.opacity = '0';
                 authorEl.style.opacity = '0';
-                setTimeout(() => {
+                if (this._transitionTimer) clearTimeout(this._transitionTimer);
+                this._transitionTimer = setTimeout(() => {
+                    this._transitionTimer = null;
                     textEl.textContent = `“${nextQuote.text}”`;
                     textEl.setAttribute('dir', isFa ? 'rtl' : 'ltr');
                     textEl.style.fontStyle = isFa ? 'normal' : 'italic';
@@ -170,6 +172,13 @@ export default class QuoteWidget extends BaseWidget {
                 }, 150);
             }
         });
+    }
+
+    onDestroy() {
+        if (this._transitionTimer) {
+            clearTimeout(this._transitionTimer);
+            this._transitionTimer = null;
+        }
     }
 }
 

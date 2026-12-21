@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.27';
-import { StorageEngine } from './storage.js?v=0.7.27';
-import { widgetHub } from './hub.js?v=0.7.27';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.27';
+import { GridEngine } from './grid.js?v=0.7.28';
+import { StorageEngine } from './storage.js?v=0.7.28';
+import { widgetHub } from './hub.js?v=0.7.28';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.28';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.27';
-import '../widgets/shortcut.js?v=0.7.27';
-import '../widgets/search.js?v=0.7.27';
-import '../widgets/checklist.js?v=0.7.27';
-import '../widgets/folder.js?v=0.7.27';
-import '../widgets/clock.js?v=0.7.27';
-import '../widgets/notes.js?v=0.7.27';
-import '../widgets/community/finance.js?v=0.7.27';
-import '../widgets/community/sessions.js?v=0.7.27';
-import '../widgets/community/pomodoro.js?v=0.7.27';
-import '../widgets/community/quote.js?v=0.7.27';
-import '../widgets/community/weather.js?v=0.7.27';
-import '../widgets/community/news.js?v=0.7.27';
-import '../widgets/community/calendar.js?v=0.7.27';
-import '../widgets/community/sober.js?v=0.7.27';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.28';
+import '../widgets/shortcut.js?v=0.7.28';
+import '../widgets/search.js?v=0.7.28';
+import '../widgets/checklist.js?v=0.7.28';
+import '../widgets/folder.js?v=0.7.28';
+import '../widgets/clock.js?v=0.7.28';
+import '../widgets/notes.js?v=0.7.28';
+import '../widgets/community/finance.js?v=0.7.28';
+import '../widgets/community/sessions.js?v=0.7.28';
+import '../widgets/community/pomodoro.js?v=0.7.28';
+import '../widgets/community/quote.js?v=0.7.28';
+import '../widgets/community/weather.js?v=0.7.28';
+import '../widgets/community/news.js?v=0.7.28';
+import '../widgets/community/calendar.js?v=0.7.28';
+import '../widgets/community/sober.js?v=0.7.28';
 
-const APP_VERSION = '0.7.27';
+const APP_VERSION = '0.7.28';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -203,8 +203,7 @@ async function init() {
     const loaded = StorageEngine.load();
     const hasExistingUserWorkspace = !!(loaded && Array.isArray(loaded.widgets) && loaded.widgets.length > 0);
     state.gridDensity = grid.setDensity((loaded && loaded.gridDensity) || 'standard');
-    const loadedGap = loaded && loaded.gridGap !== null && loaded.gridGap !== undefined ? Number(loaded.gridGap) : NaN;
-    state.gridGap = [0, 8, 16, 24].includes(loadedGap) ? loadedGap : 16;
+    state.gridGap = normalizeGridGap(loaded && loaded.gridGap);
 
     grid.updateMetrics(state.gridDensity, state.gridGap);
     currentColumnsCount = grid.columns;
@@ -216,8 +215,7 @@ async function init() {
         state.designTheme = (loaded.designTheme === 'liquid-glass') ? 'frosted-glass' : (loaded.designTheme || 'frosted-glass');
         state.customBg = loaded.customBg || null;
         state.gridDensity = grid.setDensity(loaded.gridDensity || 'standard');
-        const reloadedGap = loaded.gridGap !== null && loaded.gridGap !== undefined ? Number(loaded.gridGap) : NaN;
-        if ([0, 8, 16, 24].includes(reloadedGap)) state.gridGap = reloadedGap;
+        state.gridGap = normalizeGridGap(loaded.gridGap, state.gridGap);
         state.widgets = (loaded.widgets || []).filter(w => w.type !== 'calculator');
 
         // Check if user is on the default 4-widget workspace -> center layout while preserving user data (tasks, assets, etc.)
@@ -649,10 +647,12 @@ function commitGridDomLayout(activeId, previousMap, activeVisual, animateActive)
                 if (typeof inst.onResize === 'function') {
                     try { inst.onResize(coords.w, coords.h, el); } catch (err) { console.error(err); }
                 } else if (typeof inst.render === 'function') {
-                    // Generic dynamic-layout fallback: re-render inner markup for new cell dimensions.
+                    // Generic dynamic-layout fallback: tear down old listeners/timers, then
+                    // re-render inner markup for new cell dimensions and rebind via postRender.
                     const host = el.querySelector('.widget-content');
                     if (host) {
                         try {
+                            if (typeof inst.onDestroy === 'function') inst.onDestroy(el);
                             host.innerHTML = inst.render();
                             if (typeof inst.postRender === 'function') inst.postRender(el);
                         } catch (err) { console.error(err); }
@@ -1220,8 +1220,11 @@ function attachInteractionEngine(el, w, instance) {
                 let maxAllowedW = w.type === 'search' ? (grid.columns - w.x) : Math.min(meta.maxW || 4, grid.columns - w.x);
                 let maxAllowedH = Math.min(meta.maxH || 4, Math.max(minH, grid.minRows - w.y));
 
-                let gridW = Math.max(minW, Math.min(maxAllowedW, Math.round((rawW - grid.gap) / step)));
-                let gridH = Math.max(minH, Math.min(maxAllowedH, Math.round((rawH - grid.gap) / step)));
+                // Inverse of n*cell+(n-1)*gap = n*step-gap. (raw-gap)/step undercounts
+                // by one cell whenever cell <= ~2*gap (dense/compact or L gap), which
+                // made purely vertical resizes also shrink width (e.g. calendar -> 1x1).
+                let gridW = Math.max(minW, Math.min(maxAllowedW, Math.round((rawW + grid.gap) / step)));
+                let gridH = Math.max(minH, Math.min(maxAllowedH, Math.round((rawH + grid.gap) / step)));
                 if (w.type === 'calendar' && gridH >= 2 && gridW < 2 && grid.columns >= 2) {
                     gridW = 2;
                 }
@@ -3936,8 +3939,16 @@ function applyGridDensity(density) {
     if (navigator.vibrate) navigator.vibrate(25);
 }
 
+const GRID_GAP_OPTIONS = [4, 8, 16, 32]; // XS / S / M / L
+function normalizeGridGap(gap, fallback = 16) {
+    const n = gap !== null && gap !== undefined ? Number(gap) : NaN;
+    if (n === 0) return 4; // legacy 0 -> XS (subtle, never sticky)
+    if (n === 24) return 32; // legacy L -> new L
+    return GRID_GAP_OPTIONS.includes(n) ? n : fallback;
+}
+
 function applyGridGap(gap) {
-    const validGap = [0, 8, 16, 24].includes(Number(gap)) ? Number(gap) : 16;
+    const validGap = normalizeGridGap(gap, 16);
     grid.setDensity(state.gridDensity || 'standard');
     grid.updateMetrics(state.gridDensity, validGap);
     state.gridGap = validGap;
