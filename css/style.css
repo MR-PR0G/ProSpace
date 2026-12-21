@@ -184,12 +184,9 @@ body.light-mode.edit-mode .widget-wrapper {
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Interaction fast-path: drop expensive per-layer backdrop blur & animations while dragging/resizing.
-   Keeps edit-mode interaction smooth and cool on low-end phones. */
-body.is-interacting .widget-wrapper {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-}
+/* Interaction fast-path: freeze inner widget animations/transitions while dragging/resizing
+   so contents don't repaint mid-gesture. The glass material itself is intentionally kept:
+   removing backdrop-filter made every widget visibly lose its frost the moment it was grabbed. */
 body.is-interacting .widget-content * {
     animation: none !important;
     transition: none !important;
@@ -358,7 +355,7 @@ body.edit-mode.shelf-collapsed #done-btn {
     border-radius: 22px; padding: 10px 14px; z-index: 2000;
     box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.35);
     will-change: transform, opacity;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, height 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, height 0.2s cubic-bezier(0.22, 1, 0.36, 1), width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     display: flex; flex-direction: column; gap: 8px; color: var(--text-primary);
     height: clamp(248px, 34dvh, 284px);
     max-height: 284px;
@@ -1164,7 +1161,7 @@ body.edit-mode .first-visit-tip { display: none !important; }
     flex-direction: column;
     gap: 14px;
     box-sizing: border-box;
-    animation: modalScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: modalScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes modalScaleIn {
     from { opacity: 0; transform: scale(0.92); }
@@ -1983,7 +1980,7 @@ body.light-mode #edit-finance-add-select option {
     overflow: hidden;
     color: var(--text-primary);
     box-sizing: border-box;
-    animation: modalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: modalScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cfg-modal-header {
     display: flex;
@@ -2528,15 +2525,19 @@ body.edit-mode .web-install-banner {
     width: 100%;
     height: 100%;
     background: rgba(0, 0, 0, 0.48);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     z-index: 9999;
     display: none;
     align-items: center;
     justify-content: center;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 0.12s ease;
+}
+#folder-overlay-view.is-closing {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 #folder-overlay-view.active {
     opacity: 1;
@@ -2554,7 +2555,7 @@ body.edit-mode .web-install-banner {
     transform: scale(0.88);
     opacity: 0;
     will-change: transform, opacity;
-    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
     box-sizing: border-box;
     margin: 0 auto;
 }
@@ -2643,7 +2644,7 @@ body.edit-mode .web-install-banner {
     position: fixed;
     background: var(--panel-bg);
     border: 1px solid var(--panel-border);
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-radius: 18px;
     padding: 6px;
     display: none;
@@ -2716,7 +2717,12 @@ body.edit-mode .web-install-banner {
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.22s ease;
+    transition: opacity 0.12s ease;
+}
+/* On close, stop re-blurring the fullscreen backdrop every frame while fading */
+#widget-info-modal.is-closing {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 #widget-info-modal.active {
     opacity: 1;
@@ -2735,7 +2741,7 @@ body.edit-mode .web-install-banner {
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
     box-sizing: border-box;
     transform: scale(0.9);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #widget-info-modal.active .info-modal-card {
     transform: scale(1);
@@ -2869,15 +2875,19 @@ body.edit-mode .web-install-banner {
     justify-content: center;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-    backdrop-filter: blur(30px);
-    -webkit-backdrop-filter: blur(30px);
+    transition: opacity 0.2s ease;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     user-select: none;
     -webkit-user-select: none;
 }
 .update-splash-overlay.active {
     opacity: 1;
     pointer-events: all;
+}
+.update-splash-overlay.is-closing {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 .update-splash-content {
     display: flex;

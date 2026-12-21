@@ -327,7 +327,6 @@ const CALENDAR_STYLES_CSS = `
         background: rgba(5, 10, 20, 0.78);
         display: flex; align-items: center; justify-content: center;
         padding: 14px; animation: calModalFade 0.1s ease-out;
-        will-change: opacity;
     }
     @keyframes calModalFade { from { opacity: 0; } to { opacity: 1; } }
     .cal-modal-card {

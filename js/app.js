@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.31';
-import { StorageEngine } from './storage.js?v=0.7.31';
-import { widgetHub } from './hub.js?v=0.7.31';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.31';
+import { GridEngine } from './grid.js?v=0.7.32';
+import { StorageEngine } from './storage.js?v=0.7.32';
+import { widgetHub } from './hub.js?v=0.7.32';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.32';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.31';
-import '../widgets/shortcut.js?v=0.7.31';
-import '../widgets/search.js?v=0.7.31';
-import '../widgets/checklist.js?v=0.7.31';
-import '../widgets/folder.js?v=0.7.31';
-import '../widgets/clock.js?v=0.7.31';
-import '../widgets/notes.js?v=0.7.31';
-import '../widgets/community/finance.js?v=0.7.31';
-import '../widgets/community/sessions.js?v=0.7.31';
-import '../widgets/community/pomodoro.js?v=0.7.31';
-import '../widgets/community/quote.js?v=0.7.31';
-import '../widgets/community/weather.js?v=0.7.31';
-import '../widgets/community/news.js?v=0.7.31';
-import '../widgets/community/calendar.js?v=0.7.31';
-import '../widgets/community/sober.js?v=0.7.31';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.32';
+import '../widgets/shortcut.js?v=0.7.32';
+import '../widgets/search.js?v=0.7.32';
+import '../widgets/checklist.js?v=0.7.32';
+import '../widgets/folder.js?v=0.7.32';
+import '../widgets/clock.js?v=0.7.32';
+import '../widgets/notes.js?v=0.7.32';
+import '../widgets/community/finance.js?v=0.7.32';
+import '../widgets/community/sessions.js?v=0.7.32';
+import '../widgets/community/pomodoro.js?v=0.7.32';
+import '../widgets/community/quote.js?v=0.7.32';
+import '../widgets/community/weather.js?v=0.7.32';
+import '../widgets/community/news.js?v=0.7.32';
+import '../widgets/community/calendar.js?v=0.7.32';
+import '../widgets/community/sober.js?v=0.7.32';
 
-const APP_VERSION = '0.7.31';
+const APP_VERSION = '0.7.32';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -4507,6 +4507,7 @@ function setupStoreDrag(itemEl) {
 
 let lastFolderPopupSourceId = null;
 let folderOpenRaf = null;
+let folderOpenFallbackTimer = null;
 let folderCloseTimer = null;
 let folderSettleTimer = null;
 
@@ -4521,6 +4522,7 @@ window.openFolderPopup = function(folderId) {
 
     lastFolderPopupSourceId = folderId;
     if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
+    if (folderOpenFallbackTimer) { clearTimeout(folderOpenFallbackTimer); folderOpenFallbackTimer = null; }
     if (folderCloseTimer) { clearTimeout(folderCloseTimer); folderCloseTimer = null; }
     if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
 
@@ -4669,7 +4671,7 @@ window.openFolderPopup = function(folderId) {
         const sourceEl = document.getElementById(folderId);
         const sourceRect = sourceEl ? sourceEl.getBoundingClientRect() : null;
 
-        folderOverlay.classList.remove('active');
+        folderOverlay.classList.remove('active', 'is-closing');
         folderOverlay.style.display = 'flex';
         if (card) {
             card.style.transition = 'none';
@@ -4684,23 +4686,30 @@ window.openFolderPopup = function(folderId) {
             card.style.transform = `translate3d(${fromX.toFixed(2)}px, ${fromY.toFixed(2)}px, 0) scale(${fromSX.toFixed(3)}, ${fromSY.toFixed(3)})`;
             void card.offsetWidth;
 
+            let folderActivated = false;
+            const activateFolderPopup = () => {
+                if (folderActivated) return;
+                folderActivated = true;
+                if (folderOpenFallbackTimer) { clearTimeout(folderOpenFallbackTimer); folderOpenFallbackTimer = null; }
+                folderOpenRaf = null;
+                if (folderOverlay.style.display === 'none' || folderOverlay.classList.contains('is-closing')) return;
+                folderOverlay.classList.add('active');
+                card.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+                folderSettleTimer = setTimeout(() => {
+                    folderSettleTimer = null;
+                    if (folderOverlay.classList.contains('active')) {
+                        card.style.transition = '';
+                        card.style.transform = '';
+                        card.style.opacity = '';
+                    }
+                }, 340);
+            };
             folderOpenRaf = requestAnimationFrame(() => {
-                folderOpenRaf = requestAnimationFrame(() => {
-                    folderOpenRaf = null;
-                    folderOverlay.classList.add('active');
-                    card.style.transition = 'transform 0.46s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease';
-                    card.style.opacity = '1';
-                    card.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
-                    folderSettleTimer = setTimeout(() => {
-                        folderSettleTimer = null;
-                        if (folderOverlay.classList.contains('active')) {
-                            card.style.transition = '';
-                            card.style.transform = '';
-                            card.style.opacity = '';
-                        }
-                    }, 500);
-                });
+                folderOpenRaf = requestAnimationFrame(activateFolderPopup);
             });
+            folderOpenFallbackTimer = setTimeout(activateFolderPopup, 100);
         } else {
             requestAnimationFrame(() => folderOverlay.classList.add('active'));
         }
@@ -4710,11 +4719,13 @@ window.openFolderPopup = function(folderId) {
 window.closeFolderPopup = function() {
     if (!folderOverlay || folderOverlay.style.display === 'none') return;
     if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
+    if (folderOpenFallbackTimer) { clearTimeout(folderOpenFallbackTimer); folderOpenFallbackTimer = null; }
     if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
     const card = document.getElementById('folder-popup-card');
     const sourceEl = lastFolderPopupSourceId ? document.getElementById(lastFolderPopupSourceId) : null;
     const sourceRect = sourceEl && sourceEl.isConnected ? sourceEl.getBoundingClientRect() : null;
 
+    folderOverlay.classList.add('is-closing');
     folderOverlay.classList.remove('active');
 
     if (card) {
@@ -4724,11 +4735,11 @@ window.closeFolderPopup = function() {
             const toY = (sourceRect.top + sourceRect.height / 2) - (cardRect.top + cardRect.height / 2);
             const toSX = Math.min(1, Math.max(0.12, sourceRect.width / cardRect.width));
             const toSY = Math.min(1, Math.max(0.12, sourceRect.height / cardRect.height));
-            card.style.transition = 'transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease';
+            card.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.14s ease';
             card.style.transform = `translate3d(${toX.toFixed(2)}px, ${toY.toFixed(2)}px, 0) scale(${toSX.toFixed(3)}, ${toSY.toFixed(3)})`;
             card.style.opacity = '0';
         } else {
-            card.style.transition = 'transform 0.24s ease, opacity 0.18s ease';
+            card.style.transition = 'transform 0.16s ease, opacity 0.12s ease';
             card.style.transform = 'scale(0.9)';
             card.style.opacity = '0';
         }
@@ -4737,12 +4748,13 @@ window.closeFolderPopup = function() {
     folderCloseTimer = setTimeout(() => {
         folderCloseTimer = null;
         folderOverlay.style.display = 'none';
+        folderOverlay.classList.remove('is-closing');
         if (card) {
             card.style.transition = '';
             card.style.transform = '';
             card.style.opacity = '';
         }
-    }, 320);
+    }, 190);
 };
 
 const FINANCE_ASSET_ICONS = {
@@ -5604,19 +5616,25 @@ function openWidgetInfo(wOrMeta) {
         }
     }
 
+    modal.classList.remove('is-closing');
     modal.style.display = 'flex';
     requestAnimationFrame(() => {
-        modal.classList.add('active');
+        if (!modal.classList.contains('is-closing')) modal.classList.add('active');
     });
+    setTimeout(() => {
+        if (!modal.classList.contains('is-closing') && modal.style.display === 'flex') modal.classList.add('active');
+    }, 100);
 }
 
 function closeWidgetInfo() {
     const modal = document.getElementById('widget-info-modal');
     if (!modal) return;
+    modal.classList.add('is-closing');
     modal.classList.remove('active');
     setTimeout(() => {
         modal.style.display = 'none';
-    }, 220);
+        modal.classList.remove('is-closing');
+    }, 150);
 }
 
 function isNewerVersion(remote, current) {
@@ -5665,10 +5683,12 @@ function hideUpdateSplash() {
     const splash = document.getElementById('update-splash-screen');
     window.__prospaceUpdating = false;
     if (!splash) return;
+    splash.classList.add('is-closing');
     splash.classList.remove('active');
     setTimeout(() => {
         splash.style.display = 'none';
-    }, 350);
+        splash.classList.remove('is-closing');
+    }, 200);
 }
 
 function waitForServiceWorkerState(worker, wantedStates, timeoutMs) {

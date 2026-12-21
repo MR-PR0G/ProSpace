@@ -348,7 +348,11 @@ const WEATHER_STYLES_CSS = `
         padding: 16px;
         opacity: 0;
         will-change: opacity;
-        transition: opacity 0.18s ease;
+        transition: opacity 0.12s ease;
+    }
+    .wtr-modal-overlay.is-closing {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
     .wtr-modal-overlay.is-open {
         opacity: 1;
@@ -371,7 +375,7 @@ const WEATHER_STYLES_CSS = `
         opacity: 0.75;
         transform: translate3d(0, 14px, 0) scale(0.975);
         will-change: transform, opacity;
-        transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease;
     }
     .wtr-modal-overlay.is-open .wtr-modal-sheet {
         opacity: 1;
@@ -1444,10 +1448,10 @@ export default class WeatherWidget extends BaseWidget {
             if (isClosing) return;
             isClosing = true;
             const overlay = modal.querySelector('.wtr-modal-overlay');
-            if (overlay) overlay.classList.remove('is-open');
+            if (overlay) { overlay.classList.add('is-closing'); overlay.classList.remove('is-open'); }
             document.removeEventListener('keydown', handleKey);
             if (closeTimer) clearTimeout(closeTimer);
-            closeTimer = setTimeout(() => modal.remove(), 190);
+            closeTimer = setTimeout(() => modal.remove(), 150);
         };
 
         const stepDay = (delta) => {
@@ -1515,6 +1519,9 @@ export default class WeatherWidget extends BaseWidget {
             requestAnimationFrame(() => {
                 if (!isClosing) overlay.classList.add('is-open');
             });
+            setTimeout(() => {
+                if (!isClosing && overlay.isConnected) overlay.classList.add('is-open');
+            }, 100);
         }
 
         // Background-refresh silently when opening popup online if older than 5m

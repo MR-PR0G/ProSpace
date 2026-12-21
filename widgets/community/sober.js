@@ -798,9 +798,14 @@ const SOBER_STYLES_CSS = `
         color-scheme: dark;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
         -webkit-font-smoothing: antialiased;
-        opacity: 0; transition: opacity 0.18s ease;
+        opacity: 0; transition: opacity 0.12s ease;
     }
     .sb-modal-overlay.is-open { opacity: 1; }
+    /* Closing: stop re-blurring the fullscreen backdrop while the sheet fades */
+    .sb-modal-overlay.is-closing {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
     .sb-modal-sheet {
         width: 100%; max-width: 448px; max-height: min(92dvh, 820px);
         display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
@@ -809,7 +814,7 @@ const SOBER_STYLES_CSS = `
         border-radius: 26px;
         box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
         opacity: 1; transform: translateY(10px) scale(0.99);
-        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease;
     }
     .sb-modal-overlay.is-open .sb-modal-sheet { opacity: 1; transform: none; }
     body.light-mode .sb-modal-overlay {
@@ -1259,8 +1264,8 @@ const SOBER_STYLES_CSS = `
         --sb-danger-line: rgba(255, 90, 82, 0.26);
         --sb-blue: #30d158;
         background: rgba(8, 9, 12, 0.62);
-        -webkit-backdrop-filter: blur(14px) saturate(120%);
-        backdrop-filter: blur(14px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(115%);
+        backdrop-filter: blur(10px) saturate(115%);
     }
     body.light-mode .sb-modal-overlay {
         --sb-panel: #ffffff;
@@ -1806,6 +1811,9 @@ export default class SoberWidget extends BaseWidget {
         requestAnimationFrame(() => {
             if (this._modal === overlay && overlay.isConnected) overlay.classList.add('is-open');
         });
+        setTimeout(() => {
+            if (this._modal === overlay && overlay.isConnected) overlay.classList.add('is-open');
+        }, 100);
         activeSoberInstance = this;
     }
 
@@ -1819,12 +1827,13 @@ export default class SoberWidget extends BaseWidget {
         const modal = this._modal;
         this._modal = null;
         if (!modal) return;
+        modal.classList.add('is-closing');
         modal.classList.remove('is-open');
         if (immediate || !modal.isConnected) {
             modal.remove();
             return;
         }
-        setTimeout(() => { if (modal.isConnected) modal.remove(); }, 200);
+        setTimeout(() => { if (modal.isConnected) modal.remove(); }, 150);
     }
 
     _bindModalEvents(overlay) {
