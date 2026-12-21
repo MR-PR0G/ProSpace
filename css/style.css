@@ -165,7 +165,8 @@ body.edit-mode .grid-cell-visual { display: block; }
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     contain: layout style;
-    transform: translateZ(0);
+    /* no translateZ(0): avoids one GPU layer per widget; drag lift handled by
+       .widget-keyboard-lifted will-change:transform below */
     transition: box-shadow 0.24s ease, background 0.24s ease, border-color 0.24s ease, left 0.3s cubic-bezier(0.22, 1, 0.36, 1), top 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -187,7 +188,9 @@ body.light-mode.edit-mode .widget-wrapper {
 /* Interaction fast-path: freeze inner widget animations/transitions while dragging/resizing
    so contents don't repaint mid-gesture. The glass material itself is intentionally kept:
    removing backdrop-filter made every widget visibly lose its frost the moment it was grabbed. */
-body.is-interacting .widget-content * {
+body.is-interacting .widget-content *,
+.widget-wrapper.dragging .widget-content *,
+.widget-wrapper.resizing .widget-content * {
     animation: none !important;
     transition: none !important;
 }

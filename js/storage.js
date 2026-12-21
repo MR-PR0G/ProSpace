@@ -3,6 +3,38 @@ export class StorageEngine {
     static APPEARANCE_KEY = 'prospace_appearance_lock_v1';
     static WALLPAPER_KEY = 'progrid_offline_wallpaper';
 
+    static _debounceTimer = null;
+    static _pendingState = null;
+
+    static _doSave(state) {
+        const appearance = this.saveAppearance(state);
+        const payload = { ...appearance, widgets: state.widgets || [] };
+        if (!this._safeSet(this.STORAGE_KEY, JSON.stringify(payload))) {
+            if (payload.customBg && payload.customBg.startsWith('data:')) {
+                this._safeSet(this.WALLPAPER_KEY, payload.customBg);
+                payload.customBg = '__offline_wallpaper__';
+                this._safeSet(this.STORAGE_KEY, JSON.stringify(payload));
+            }
+        }
+    }
+
+    static save(state) {
+        // Debounced save: coalesce rapid config updates (widget config changes, gap/density, etc.)
+        this._pendingState = state;
+        if (this._debounceTimer) return;
+        this._debounceTimer = setTimeout(() => {
+            this._debounceTimer = null;
+            if (this._pendingState) this._doSave(this._pendingState);
+            this._pendingState = null;
+        }, 350);
+    }
+
+    static flush() {
+        // Immediate synchronous save — use for critical moments (drag-end, beforeunload, pagehide)
+        if (this._debounceTimer) { clearTimeout(this._debounceTimer); this._debounceTimer = null; }
+        if (this._pendingState) { this._doSave(this._pendingState); this._pendingState = null; }
+    }
+
     static _safeSet(key, val) {
         try {
             localStorage.setItem(key, val);
@@ -27,27 +59,12 @@ export class StorageEngine {
             gridDensity: state.gridDensity || 'standard',
             gridGap: (() => {
                 const g = state.gridGap === null || state.gridGap === undefined ? NaN : Number(state.gridGap);
-                return [0, 8, 16, 24].includes(g) ? g : 16;
+                // 0 = legacy, 24 = legacy-L → treated as valid (normalize handles in app.js map)
+                return [0, 4, 8, 16, 24, 32].includes(g) ? g : 16;
             })()
         };
         this._safeSet(this.APPEARANCE_KEY, JSON.stringify(appearance));
         return appearance;
-    }
-
-    static save(state) {
-        const appearance = this.saveAppearance(state);
-        const payload = {
-            ...appearance,
-            widgets: state.widgets || []
-        };
-        if (!this._safeSet(this.STORAGE_KEY, JSON.stringify(payload))) {
-            // If storage quota is tight, offload large inline wallpaper string so state & theme still persist reliably
-            if (payload.customBg && payload.customBg.startsWith('data:')) {
-                this._safeSet(this.WALLPAPER_KEY, payload.customBg);
-                payload.customBg = '__offline_wallpaper__';
-                this._safeSet(this.STORAGE_KEY, JSON.stringify(payload));
-            }
-        }
     }
 
     static loadAppearanceFallback() {

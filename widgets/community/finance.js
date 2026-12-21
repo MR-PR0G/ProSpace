@@ -511,7 +511,10 @@ function loadCustomAssetsStore() {
     } catch { return []; }
 }
 
+let _knownCatalogCache;  // module-level cache for getAllKnownCatalog()
+
 function saveCustomAssetsStore(list) {
+    _knownCatalogCache = null;
     if (typeof localStorage === 'undefined') return;
     try { localStorage.setItem(MARKET_CUSTOM_ASSETS_KEY, JSON.stringify(list)); } catch {}
 }
@@ -525,6 +528,7 @@ function resolveAssetIcon(assetOrId) {
 }
 
 function getAllKnownCatalog() {
+    if (_knownCatalogCache) return _knownCatalogCache;
     const custom = loadCustomAssetsStore();
     const map = new Map();
     [...ASSET_REGISTRY, ...EXTRA_CRYPTO_CATALOG, ...custom].forEach(item => {
@@ -534,7 +538,8 @@ function getAllKnownCatalog() {
         merged.icon = resolveAssetIcon(merged);
         map.set(merged.id, merged);
     });
-    return Array.from(map.values());
+    _knownCatalogCache = Array.from(map.values());
+    return _knownCatalogCache;
 }
 
 function upsertCustomAssetStore(coin) {
@@ -1347,7 +1352,9 @@ export default class FinanceWidget extends BaseWidget {
     }
 
     loadCachedAssets() {
-        const base = JSON.parse(JSON.stringify(ASSET_REGISTRY));
+        const base = typeof structuredClone === 'function'
+            ? structuredClone(ASSET_REGISTRY)
+            : JSON.parse(JSON.stringify(ASSET_REGISTRY));
         const byId = new Map(base.map(a => [a.id, a]));
         if (typeof localStorage !== 'undefined') {
             try {
@@ -1373,7 +1380,7 @@ export default class FinanceWidget extends BaseWidget {
             if (!regItem || !regItem.id) return;
             const id = migrateLegacyAssetId(regItem.id);
             if (!byId.has(id)) {
-                byId.set(id, { ...JSON.parse(JSON.stringify(regItem)), id });
+                byId.set(id, { ...regItem, id });
             }
         });
 
@@ -3043,6 +3050,34 @@ export default class FinanceWidget extends BaseWidget {
         }
 
         if (this._liveTimer) clearInterval(this._liveTimer);
+        // Pause timer when page is hidden; resume when visible
+        if (!this._visPauseBound) {
+            this._visPauseBound = true;
+            this._onVisPause = () => {
+                if (document.visibilityState === 'hidden') {
+                    if (this._liveTimer) { clearInterval(this._liveTimer); this._liveTimer = null; }
+                } else {
+                    // Restart live timer on resume
+                    const id = this.config.id;
+                    const curBox = document.getElementById(`fin-w-${id}`);
+                    if (!curBox) return;
+                    if (this._liveTimer) clearInterval(this._liveTimer);
+                    this._liveTimer = setInterval(() => {
+                        const box = document.getElementById(`fin-w-${id}`);
+                        if (!box) { clearInterval(this._liveTimer); this._liveTimer = null; return; }
+                        if (document.visibilityState === 'hidden') return;
+                        if (document.body.classList.contains('edit-mode')) return;
+                        if (navigator.onLine === false) return;
+                        if (this.isLoading) return;
+                        this.fetchLiveRates(box).then(() => {
+                            this.config.lastUpdate = Date.now();
+                            this.patchLiveDom(document.getElementById(`fin-w-${id}`));
+                        });
+                    }, LIVE_REFRESH_INTERVAL_MS);
+                }
+            };
+            document.addEventListener('visibilitychange', this._onVisPause);
+        }
         this._liveTimer = setInterval(() => {
             const curBox = document.getElementById(`fin-w-${this.config.id}`);
             if (!curBox) {
@@ -3079,6 +3114,10 @@ export default class FinanceWidget extends BaseWidget {
         this._onOnline = null;
         this._onOffline = null;
         this._netListenersBound = false;
+        if (this._visPauseBound && this._onVisPause) {
+            document.removeEventListener('visibilitychange', this._onVisPause);
+            this._visPauseBound = false;
+        }
     }
 
     postRender(el) {
