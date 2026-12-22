@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.38';
-import { StorageEngine } from './storage.js?v=0.7.38';
-import { widgetHub } from './hub.js?v=0.7.38';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.38';
+import { GridEngine } from './grid.js?v=0.7.39';
+import { StorageEngine } from './storage.js?v=0.7.39';
+import { widgetHub } from './hub.js?v=0.7.39';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.39';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.38';
-import '../widgets/shortcut.js?v=0.7.38';
-import '../widgets/search.js?v=0.7.38';
-import '../widgets/checklist.js?v=0.7.38';
-import '../widgets/folder.js?v=0.7.38';
-import '../widgets/clock.js?v=0.7.38';
-import '../widgets/notes.js?v=0.7.38';
-import '../widgets/community/finance.js?v=0.7.38';
-import '../widgets/community/sessions.js?v=0.7.38';
-import '../widgets/community/pomodoro.js?v=0.7.38';
-import '../widgets/community/quote.js?v=0.7.38';
-import '../widgets/community/weather.js?v=0.7.38';
-import '../widgets/community/news.js?v=0.7.38';
-import '../widgets/community/calendar.js?v=0.7.38';
-import '../widgets/community/sober.js?v=0.7.38';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.39';
+import '../widgets/shortcut.js?v=0.7.39';
+import '../widgets/search.js?v=0.7.39';
+import '../widgets/checklist.js?v=0.7.39';
+import '../widgets/folder.js?v=0.7.39';
+import '../widgets/clock.js?v=0.7.39';
+import '../widgets/notes.js?v=0.7.39';
+import '../widgets/community/finance.js?v=0.7.39';
+import '../widgets/community/sessions.js?v=0.7.39';
+import '../widgets/community/pomodoro.js?v=0.7.39';
+import '../widgets/community/quote.js?v=0.7.39';
+import '../widgets/community/weather.js?v=0.7.39';
+import '../widgets/community/news.js?v=0.7.39';
+import '../widgets/community/calendar.js?v=0.7.39';
+import '../widgets/community/sober.js?v=0.7.39';
 
-const APP_VERSION = '0.7.38';
+const APP_VERSION = '0.7.39';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -885,7 +885,7 @@ function createWidgetDOM(w) {
             // frosted-glass (default & refined) — soft iOS-inspired translucency
             wrapper.style.background = isLightMode
                 ? `linear-gradient(155deg, ${hexToRgba(tint, 0.88)} 0%, ${hexToRgba(tint, 0.62)} 100%)`
-                : `linear-gradient(155deg, ${hexToRgba(tint, 0.15)} 0%, ${hexToRgba(tint, 0.085)} 52%, ${hexToRgba(tint, 0.06)} 100%)`;
+                : `linear-gradient(155deg, ${hexToRgba(tint, 0.21)} 0%, ${hexToRgba(tint, 0.12)} 52%, ${hexToRgba(tint, 0.09)} 100%)`;
             wrapper.style.border = isLightMode ? '1px solid rgba(255, 255, 255, 0.64)' : '1px solid rgba(255, 255, 255, 0.17)';
             wrapper.style.boxShadow = isLightMode
                 ? '0 10px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.86)'

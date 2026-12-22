@@ -121,7 +121,8 @@ body.low-end-device.edit-mode #blur-overlay {
 }
 /* Weak phones: skip entrance scale animations entirely (instant, zero choreography cost). */
 body.low-end-device #edit-modal,
-body.low-end-device #folder-overlay-view.active .folder-expanded-item {
+body.low-end-device #folder-overlay-view.active .folder-expanded-item,
+body.low-end-device .widget-wrapper {
     animation: none !important;
 }
 
@@ -184,11 +185,29 @@ body.edit-mode .grid-cell-visual { display: block; }
     transition: box-shadow 0.24s ease, background 0.24s ease, border-color 0.24s ease, left 0.3s cubic-bezier(0.22, 1, 0.36, 1), top 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Gentle iOS-style edit jiggle: pure compositor rotate (±1.2deg), zero repaint cost.
+   Paused automatically while dragging/settling/resizing (see guard rules below). */
+@keyframes editJiggle {
+    0%, 100% { transform: rotate(-1.2deg); }
+    50% { transform: rotate(1.2deg); }
+}
 body.edit-mode .widget-wrapper {
     touch-action: none;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     box-shadow: 0 11px 26px rgba(0, 0, 0, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    animation: editJiggle 2.2s ease-in-out infinite;
+}
+body.edit-mode .widget-wrapper:nth-child(2n) { animation-delay: -0.55s; }
+body.edit-mode .widget-wrapper:nth-child(3n) { animation-delay: -1.1s; }
+body.is-interacting .widget-wrapper,
+.widget-wrapper.dragging,
+.widget-wrapper.resizing,
+.widget-wrapper.is-settling,
+.widget-wrapper.widget-keyboard-lifted,
+body.grid-layout-changing .widget-wrapper,
+body.edit-mode-transitioning .widget-wrapper {
+    animation: none !important;
 }
 body.light-mode.edit-mode .widget-wrapper {
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
@@ -228,6 +247,7 @@ body.is-interacting .bg-dynamic {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    body.edit-mode .widget-wrapper,
     body.edit-mode .widget-wrapper > .widget-content {
         animation: none !important;
     }
