@@ -225,8 +225,7 @@ const SESSIONS_CSS = `
     /* Sessions Detail Modal */
     .wms-modal-backdrop {
         position: fixed; inset: 0; z-index: 10095;
-        background: rgba(0, 0, 0, 0.65);
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        background: rgba(0, 0, 0, 0.70);
         display: flex; align-items: center; justify-content: center;
         padding: 16px; box-sizing: border-box;
     }
