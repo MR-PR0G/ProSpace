@@ -961,6 +961,15 @@ const SOBER_STYLES_CSS = `
     }
     .sb-stat-value { font-size: 16px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; color: var(--sb-text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sb-stat-label { font-size: 7.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--sb-muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Frosted-glass contrast: soft dark halo keeps secondary text readable over bright wallpapers */
+    body:not(.light-mode) .sb-other-name, body:not(.light-mode) .sb-other-days,
+    body:not(.light-mode) .sb-col-other-name, body:not(.light-mode) .sb-col-other-days,
+    body:not(.light-mode) .sb-tab-name, body:not(.light-mode) .sb-tab-days,
+    body:not(.light-mode) .sb-hero-since, body:not(.light-mode) .sb-side-sub,
+    body:not(.light-mode) .sb-stat-label, body:not(.light-mode) .sb-milestone-bottom,
+    body:not(.light-mode) .sb-modal-subtitle {
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+    }
     .sb-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
     .sb-action-btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -1618,7 +1627,7 @@ export default class SoberWidget extends BaseWidget {
                 const shown = others.slice(0, h >= 4 ? 3 : 2);
                 extra = `<div class="sb-col-others">${shown.map(habit => {
                     const otherDays = Math.floor(Math.max(0, now - habit.startAt) / DAY_MS);
-                    return `<div class="sb-col-other"><span class="sb-col-other-dot" style="background:${habit.color}"></span><span class="sb-col-other-name">${escapeHtml(habit.name)}</span><span class="sb-col-other-days">${formatNumber(otherDays, lang)}${lang === 'fa' ? ' روز' : 'd'}</span></div>`;
+                    return `<div class="sb-col-other"><span class="sb-col-other-dot" style="background:${habit.color}"></span><span class="sb-col-other-name" dir="auto">${escapeHtml(habit.name)}</span><span class="sb-col-other-days">${formatNumber(otherDays, lang)}${lang === 'fa' ? ' روز' : 'd'}</span></div>`;
                 }).join('')}</div>`;
             } else if (others.length > 0) {
                 extra = `<span class="sb-col-more">${escapeHtml(this.t('more', { n: others.length }))}</span>`;
@@ -1665,7 +1674,7 @@ export default class SoberWidget extends BaseWidget {
             const shown = others.slice(0, limit);
             footer = `<div class="sb-others">${shown.map(habit => {
                 const otherDays = Math.floor(Math.max(0, now - habit.startAt) / DAY_MS);
-                return `<div class="sb-other-chip"><span class="sb-other-dot" style="background:${habit.color}"></span><span class="sb-other-icon">${escapeHtml(habit.icon)}</span><span class="sb-other-name">${escapeHtml(habit.name)}</span><span class="sb-other-days">${formatNumber(otherDays, lang)}${lang === 'fa' ? ' روز' : 'd'}</span></div>`;
+                return `<div class="sb-other-chip"><span class="sb-other-dot" style="background:${habit.color}"></span><span class="sb-other-icon">${escapeHtml(habit.icon)}</span><span class="sb-other-name" dir="auto">${escapeHtml(habit.name)}</span><span class="sb-other-days">${formatNumber(otherDays, lang)}${lang === 'fa' ? ' روز' : 'd'}</span></div>`;
             }).join('')}${others.length > shown.length ? `<span class="sb-other-more">+${others.length - shown.length}</span>` : ''}</div>`;
         } else if (active.reason && h >= 3) {
             footer = `<div class="sb-grid-reason">${escapeHtml(active.reason)}</div>`;
@@ -2074,7 +2083,7 @@ export default class SoberWidget extends BaseWidget {
             const d = Math.floor(Math.max(0, now - habit.startAt) / DAY_MS);
             return `<button type="button" class="sb-habit-tab ${habit.id === activeHabit.id ? 'is-active' : ''}" data-action="select-habit" data-id="${escapeHtml(habit.id)}">
                 <span class="sb-tab-icon">${escapeHtml(habit.icon)}</span>
-                <span class="sb-tab-name">${escapeHtml(habit.name)}</span>
+                <span class="sb-tab-name" dir="auto">${escapeHtml(habit.name)}</span>
                 <span class="sb-tab-days">${formatNumber(d, lang)}${lang === 'fa' ? ' روز' : 'd'}</span>
             </button>`;
         }).join('');
@@ -2416,7 +2425,7 @@ export default class SoberWidget extends BaseWidget {
                 <div class="sb-field sb-field-habit">
                     <label class="sb-label" for="sb-form-name">${escapeHtml(this.t('addStreakLabel'))}</label>
                     <div class="sb-habit-row">
-                        <input class="sb-input sb-habit-input" id="sb-form-name" type="text" maxlength="40" placeholder="${escapeHtml(this.t('addStreakPlaceholder'))}" value="${escapeHtml(name)}" required>
+                        <input class="sb-input sb-habit-input" id="sb-form-name" type="text" dir="auto" maxlength="40" placeholder="${escapeHtml(this.t('addStreakPlaceholder'))}" value="${escapeHtml(name)}" required>
                         <button type="button" class="sb-icon-picker-btn" data-action="toggle-icon-picker" aria-expanded="false" aria-controls="sb-icon-picker-panel" title="${escapeHtml(this.t('iconColorTitle'))}" aria-label="${escapeHtml(this.t('iconColorTitle'))}">
                             <span class="sb-icon-picker-preview">${escapeHtml(icon)}</span>
                         </button>

@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.39';
-import { StorageEngine } from './storage.js?v=0.7.39';
-import { widgetHub } from './hub.js?v=0.7.39';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.39';
+import { GridEngine } from './grid.js?v=0.7.40';
+import { StorageEngine } from './storage.js?v=0.7.40';
+import { widgetHub } from './hub.js?v=0.7.40';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.40';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.39';
-import '../widgets/shortcut.js?v=0.7.39';
-import '../widgets/search.js?v=0.7.39';
-import '../widgets/checklist.js?v=0.7.39';
-import '../widgets/folder.js?v=0.7.39';
-import '../widgets/clock.js?v=0.7.39';
-import '../widgets/notes.js?v=0.7.39';
-import '../widgets/community/finance.js?v=0.7.39';
-import '../widgets/community/sessions.js?v=0.7.39';
-import '../widgets/community/pomodoro.js?v=0.7.39';
-import '../widgets/community/quote.js?v=0.7.39';
-import '../widgets/community/weather.js?v=0.7.39';
-import '../widgets/community/news.js?v=0.7.39';
-import '../widgets/community/calendar.js?v=0.7.39';
-import '../widgets/community/sober.js?v=0.7.39';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.40';
+import '../widgets/shortcut.js?v=0.7.40';
+import '../widgets/search.js?v=0.7.40';
+import '../widgets/checklist.js?v=0.7.40';
+import '../widgets/folder.js?v=0.7.40';
+import '../widgets/clock.js?v=0.7.40';
+import '../widgets/notes.js?v=0.7.40';
+import '../widgets/community/finance.js?v=0.7.40';
+import '../widgets/community/sessions.js?v=0.7.40';
+import '../widgets/community/pomodoro.js?v=0.7.40';
+import '../widgets/community/quote.js?v=0.7.40';
+import '../widgets/community/weather.js?v=0.7.40';
+import '../widgets/community/news.js?v=0.7.40';
+import '../widgets/community/calendar.js?v=0.7.40';
+import '../widgets/community/sober.js?v=0.7.40';
 
-const APP_VERSION = '0.7.39';
+const APP_VERSION = '0.7.40';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -268,6 +268,9 @@ async function init() {
         state.widgets = getCenteredDefaultWidgets(currentColumnsCount);
     }
 
+    // Large wallpapers live in IndexedDB; resolve the placeholder before first paint.
+    await StorageEngine.hydrateWallpaper(state).catch(() => {});
+
     // Apply global background & theme immediately - eliminate any white flash!
     applyGlobalStyles();
 
@@ -446,7 +449,10 @@ function applyGlobalStyles() {
         if (bv > 0 && !skipBgBlur) {
             // Saturation is folded into the single background filter so translucent glass
             // widgets keep their rich frosted colour without a backdrop-filter per widget.
-            dynamicBgLayer.style.filter = `blur(${bv}px) saturate(140%)`;
+            // Low-end GPUs: cap the blur radius — full 27px Gaussian on weak GPUs drops frames.
+            const effBv = isLowEndDevice ? Math.min(bv, 12) : bv;
+            const effSat = isLowEndDevice ? 115 : 140;
+            dynamicBgLayer.style.filter = `blur(${effBv}px) saturate(${effSat}%)`;
             dynamicBgLayer.style.transform = 'scale(1.06)';
         } else {
             dynamicBgLayer.style.filter = 'none';
@@ -2313,7 +2319,9 @@ function setupGlobalEvents() {
                     const applyCompressed = (finalDataUrl) => {
                         state.customBg = finalDataUrl;
                         state.presetBg = 'custom';
-                        try { localStorage.setItem('progrid_offline_wallpaper', finalDataUrl); } catch (_) {}
+                        StorageEngine.idbSetWallpaper(finalDataUrl).then((ok) => {
+                            if (!ok) { try { localStorage.setItem(StorageEngine.WALLPAPER_KEY, finalDataUrl); } catch (_) {} }
+                        }).catch(() => {});
                         const galleryContainer = document.getElementById('wallpaper-gallery-container');
                         if (galleryContainer) {
                             galleryContainer.querySelectorAll('.wallpaper-thumb-card').forEach(c => c.classList.remove('active'));
@@ -2710,6 +2718,22 @@ function setupGlobalEvents() {
         });
     }
 
+    // Shared backup apply (file import + cloud pull)
+    const applyBackupData = (parsed) => {
+        if (!parsed || !Array.isArray(parsed.widgets)) return false;
+        state.widgets = parsed.widgets;
+        state.blurValue = parsed.blurValue ?? state.blurValue;
+        state.presetBg = parsed.presetBg || state.presetBg;
+        state.theme = parsed.theme || state.theme;
+        state.designTheme = parsed.designTheme || state.designTheme;
+        state.customBg = (parsed.customBg && parsed.customBg !== '__offline_wallpaper__') ? parsed.customBg : null;
+        StorageEngine.save(state);
+        StorageEngine.flush();
+        applyGlobalStyles();
+        renderGrid();
+        return true;
+    };
+
     // Import / Restore JSON Configuration
     const importBtn = document.getElementById('import-cfg-btn');
     const importInput = document.getElementById('import-cfg-input');
@@ -2722,15 +2746,7 @@ function setupGlobalEvents() {
             reader.onload = (ev) => {
                 try {
                     const parsed = JSON.parse(ev.target.result);
-                    if (parsed && Array.isArray(parsed.widgets)) {
-                        state.widgets = parsed.widgets;
-                        state.blurValue = parsed.blurValue ?? state.blurValue;
-                        state.presetBg = parsed.presetBg || state.presetBg;
-                        state.theme = parsed.theme || state.theme;
-                        state.customBg = parsed.customBg || null;
-                        StorageEngine.save(state);
-                        applyGlobalStyles();
-                        renderGrid();
+                    if (applyBackupData(parsed)) {
                         if (window.showToast) window.showToast("Settings restored successfully!");
                     } else {
                         if (window.showToast) window.showToast("Invalid backup file format!");
@@ -2740,6 +2756,97 @@ function setupGlobalEvents() {
                 }
             };
             reader.readAsText(file);
+        });
+    }
+
+    // Optional cloud sync via a private GitHub Gist (token is stored on-device only).
+    const GIST_TOKEN_KEY = 'prospace_gist_token';
+    const GIST_ID_KEY = 'prospace_gist_id';
+    const GIST_FILE = 'prospace-backup.json';
+    const gistTokenInput = document.getElementById('gist-token-input');
+    const gistIdInput = document.getElementById('gist-id-input');
+    const gistPushBtn = document.getElementById('gist-push-btn');
+    const gistPullBtn = document.getElementById('gist-pull-btn');
+    const gistToast = (msg) => { if (window.showToast) window.showToast(msg); };
+    const gistHeaders = (token) => ({
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+    });
+    if (gistTokenInput) {
+        try { gistTokenInput.value = localStorage.getItem(GIST_TOKEN_KEY) || ''; } catch (_) {}
+        gistTokenInput.addEventListener('change', () => {
+            try { localStorage.setItem(GIST_TOKEN_KEY, gistTokenInput.value.trim()); } catch (_) {}
+        });
+    }
+    if (gistIdInput) {
+        try { gistIdInput.value = localStorage.getItem(GIST_ID_KEY) || ''; } catch (_) {}
+        gistIdInput.addEventListener('change', () => {
+            try { localStorage.setItem(GIST_ID_KEY, gistIdInput.value.trim()); } catch (_) {}
+        });
+    }
+    const gistBusy = (busy) => {
+        [gistPushBtn, gistPullBtn].forEach(b => { if (b) b.disabled = busy; });
+    };
+    if (gistPushBtn) {
+        gistPushBtn.addEventListener('click', async () => {
+            const token = (gistTokenInput ? gistTokenInput.value.trim() : '') || (localStorage.getItem(GIST_TOKEN_KEY) || '');
+            if (!token) { gistToast('Enter a GitHub token with gist scope first'); return; }
+            const gistId = gistIdInput ? gistIdInput.value.trim() : '';
+            gistBusy(true);
+            try {
+                StorageEngine.flush();
+                const content = JSON.stringify(state, null, 2);
+                const body = gistId
+                    ? { files: { [GIST_FILE]: { content } } }
+                    : { description: 'ProSpace Workspace backup', public: false, files: { [GIST_FILE]: { content } } };
+                const res = await fetch(gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists', {
+                    method: gistId ? 'PATCH' : 'POST',
+                    headers: gistHeaders(token),
+                    body: JSON.stringify(body)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (data && data.id) {
+                    if (gistIdInput) gistIdInput.value = data.id;
+                    try {
+                        localStorage.setItem(GIST_ID_KEY, data.id);
+                        localStorage.setItem(GIST_TOKEN_KEY, token);
+                    } catch (_) {}
+                }
+                gistToast('Workspace pushed to GitHub Gist');
+            } catch (err) {
+                gistToast(`Gist push failed: ${err.message}`);
+            } finally {
+                gistBusy(false);
+            }
+        });
+    }
+    if (gistPullBtn) {
+        gistPullBtn.addEventListener('click', async () => {
+            const token = (gistTokenInput ? gistTokenInput.value.trim() : '') || (localStorage.getItem(GIST_TOKEN_KEY) || '');
+            const gistId = gistIdInput ? gistIdInput.value.trim() : '';
+            if (!token) { gistToast('Enter a GitHub token with gist scope first'); return; }
+            if (!gistId) { gistToast('Enter a Gist ID first (or push once to create one)'); return; }
+            if (!confirm('Pulling will overwrite the current workspace. Continue?')) return;
+            gistBusy(true);
+            try {
+                const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, { headers: gistHeaders(token) });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const file = data && data.files ? data.files[GIST_FILE] : null;
+                if (!file || !file.content) throw new Error('Backup file not found in gist');
+                const parsed = JSON.parse(file.content);
+                if (applyBackupData(parsed)) {
+                    gistToast('Workspace restored from GitHub Gist');
+                } else {
+                    gistToast('Invalid backup data in gist');
+                }
+            } catch (err) {
+                gistToast(`Gist pull failed: ${err.message}`);
+            } finally {
+                gistBusy(false);
+            }
         });
     }
 

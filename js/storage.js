@@ -6,12 +6,77 @@ export class StorageEngine {
     static _debounceTimer = null;
     static _pendingState = null;
 
+    // --- IndexedDB blob store for large wallpaper data (localStorage is capped ~5MB and
+    // shared across ALL keys; a single 4K base64 image could evict the whole workspace).
+    static _idbPromise = null;
+    static _idbOpen() {
+        if (this._idbPromise) return this._idbPromise;
+        this._idbPromise = new Promise((resolve) => {
+            try {
+                if (typeof indexedDB === 'undefined') { resolve(null); return; }
+                const req = indexedDB.open('prospace-store', 1);
+                req.onupgradeneeded = () => { req.result.createObjectStore('kv'); };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            } catch { resolve(null); }
+        });
+        return this._idbPromise;
+    }
+
+    static async idbSetWallpaper(dataUrl) {
+        const db = await this._idbOpen();
+        if (!db) return false;
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction('kv', 'readwrite');
+                tx.objectStore('kv').put(dataUrl, 'wallpaper');
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch { resolve(false); }
+        });
+    }
+
+    static async idbGetWallpaper() {
+        const db = await this._idbOpen();
+        if (!db) return null;
+        return new Promise((resolve) => {
+            try {
+                const req = db.transaction('kv', 'readonly').objectStore('kv').get('wallpaper');
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            } catch { resolve(null); }
+        });
+    }
+
+    // Resolve the '__offline_wallpaper__' placeholder from IndexedDB (preferred) or the
+    // legacy localStorage copy, migrating legacy data into IDB and freeing local quota.
+    static async hydrateWallpaper(state) {
+        if (!state || state.customBg !== '__offline_wallpaper__') return;
+        const fromIdb = await this.idbGetWallpaper();
+        if (fromIdb) {
+            state.customBg = fromIdb;
+            try { localStorage.removeItem(this.WALLPAPER_KEY); } catch {}
+            return;
+        }
+        try {
+            const legacy = localStorage.getItem(this.WALLPAPER_KEY);
+            if (legacy) {
+                state.customBg = legacy;
+                if (await this.idbSetWallpaper(legacy)) {
+                    try { localStorage.removeItem(this.WALLPAPER_KEY); } catch {}
+                }
+            } else {
+                state.customBg = null;
+            }
+        } catch { state.customBg = null; }
+    }
+
     static _doSave(state) {
         const appearance = this.saveAppearance(state);
         const payload = { ...appearance, widgets: state.widgets || [] };
         if (!this._safeSet(this.STORAGE_KEY, JSON.stringify(payload))) {
             if (payload.customBg && payload.customBg.startsWith('data:')) {
-                this._safeSet(this.WALLPAPER_KEY, payload.customBg);
+                this.idbSetWallpaper(payload.customBg).catch(() => {});
                 payload.customBg = '__offline_wallpaper__';
                 this._safeSet(this.STORAGE_KEY, JSON.stringify(payload));
             }
@@ -46,9 +111,14 @@ export class StorageEngine {
 
     static saveAppearance(state) {
         const rawBg = state.customBg || null;
-        const inlineBg = (rawBg && rawBg.length > 350000) ? '__offline_wallpaper__' : rawBg;
-        if (rawBg && rawBg.length > 350000) {
-            this._safeSet(this.WALLPAPER_KEY, rawBg);
+        const isLargeBlob = !!(rawBg && rawBg.startsWith('data:') && rawBg.length > 200000);
+        const inlineBg = isLargeBlob ? '__offline_wallpaper__' : rawBg;
+        if (isLargeBlob) {
+            // Primary home: IndexedDB (no 5MB localStorage pressure). Legacy key kept
+            // only as a fallback when IDB is unavailable; hydrateWallpaper migrates it.
+            this.idbSetWallpaper(rawBg).then((ok) => {
+                if (!ok) this._safeSet(this.WALLPAPER_KEY, rawBg);
+            }).catch(() => this._safeSet(this.WALLPAPER_KEY, rawBg));
         }
         const appearance = {
             blurValue: typeof state.blurValue === 'number' ? state.blurValue : 27,
