@@ -196,22 +196,22 @@ body.edit-mode .grid-cell-visual { display: block; }
     transition: box-shadow 0.24s ease, background 0.24s ease, border-color 0.24s ease, left 0.3s cubic-bezier(0.22, 1, 0.36, 1), top 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* iOS-style edit jiggle: small-range ±0.9deg quick wobble, pure compositor transform.
+/* iOS-style edit jiggle: gentle ±0.8deg wobble, pure compositor transform.
    Smart pause policy: the grabbed widget (dragging/resizing) locks to the hand, only
    siblings actually being shifted pause — everyone else keeps jiggling during a move. */
 @keyframes editJiggle {
-    from { transform: rotate(-0.9deg) scale(1.01); }
-    to { transform: rotate(0.9deg) scale(1.01); }
+    from { transform: rotate(-0.8deg) scale(1.01); }
+    to { transform: rotate(0.8deg) scale(1.01); }
 }
 body.edit-mode .widget-wrapper {
     touch-action: none;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     box-shadow: 0 11px 26px rgba(0, 0, 0, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
-    animation: editJiggle 0.28s ease-in-out infinite alternate;
+    animation: editJiggle 0.32s ease-in-out infinite alternate;
 }
 body.edit-mode .widget-wrapper:nth-child(2n) { animation-direction: alternate-reverse; }
-body.edit-mode .widget-wrapper:nth-child(3n) { animation-duration: 0.34s; }
+body.edit-mode .widget-wrapper:nth-child(3n) { animation-duration: 0.38s; }
 .widget-wrapper.dragging,
 .widget-wrapper.resizing,
 .widget-wrapper.is-settling,

@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.42';
-import { StorageEngine } from './storage.js?v=0.7.42';
-import { widgetHub } from './hub.js?v=0.7.42';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.42';
+import { GridEngine } from './grid.js?v=0.7.43';
+import { StorageEngine } from './storage.js?v=0.7.43';
+import { widgetHub } from './hub.js?v=0.7.43';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.43';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.42';
-import '../widgets/shortcut.js?v=0.7.42';
-import '../widgets/search.js?v=0.7.42';
-import '../widgets/checklist.js?v=0.7.42';
-import '../widgets/folder.js?v=0.7.42';
-import '../widgets/clock.js?v=0.7.42';
-import '../widgets/notes.js?v=0.7.42';
-import '../widgets/community/finance.js?v=0.7.42';
-import '../widgets/community/sessions.js?v=0.7.42';
-import '../widgets/community/pomodoro.js?v=0.7.42';
-import '../widgets/community/quote.js?v=0.7.42';
-import '../widgets/community/weather.js?v=0.7.42';
-import '../widgets/community/news.js?v=0.7.42';
-import '../widgets/community/calendar.js?v=0.7.42';
-import '../widgets/community/sober.js?v=0.7.42';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.43';
+import '../widgets/shortcut.js?v=0.7.43';
+import '../widgets/search.js?v=0.7.43';
+import '../widgets/checklist.js?v=0.7.43';
+import '../widgets/folder.js?v=0.7.43';
+import '../widgets/clock.js?v=0.7.43';
+import '../widgets/notes.js?v=0.7.43';
+import '../widgets/community/finance.js?v=0.7.43';
+import '../widgets/community/sessions.js?v=0.7.43';
+import '../widgets/community/pomodoro.js?v=0.7.43';
+import '../widgets/community/quote.js?v=0.7.43';
+import '../widgets/community/weather.js?v=0.7.43';
+import '../widgets/community/news.js?v=0.7.43';
+import '../widgets/community/calendar.js?v=0.7.43';
+import '../widgets/community/sober.js?v=0.7.43';
 
-const APP_VERSION = '0.7.42';
+const APP_VERSION = '0.7.43';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -2769,6 +2769,24 @@ function setupGlobalEvents() {
                 }
             };
             reader.readAsText(file);
+        });
+    }
+
+    // Minimal corner backup menu (single icon button in the Layout header).
+    const backupMenuBtn = document.getElementById('backup-menu-btn');
+    const backupMenuPanel = document.getElementById('backup-menu-panel');
+    if (backupMenuBtn && backupMenuPanel) {
+        backupMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            backupMenuPanel.style.display = backupMenuPanel.style.display === 'flex' ? 'none' : 'flex';
+        });
+        backupMenuPanel.addEventListener('click', (e) => {
+            if (e.target.closest('button')) backupMenuPanel.style.display = 'none';
+        });
+        document.addEventListener('click', (e) => {
+            if (backupMenuPanel.style.display === 'flex' && !backupMenuPanel.contains(e.target) && e.target !== backupMenuBtn) {
+                backupMenuPanel.style.display = 'none';
+            }
         });
     }
 
