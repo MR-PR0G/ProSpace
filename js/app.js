@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.36';
-import { StorageEngine } from './storage.js?v=0.7.36';
-import { widgetHub } from './hub.js?v=0.7.36';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.36';
+import { GridEngine } from './grid.js?v=0.7.37';
+import { StorageEngine } from './storage.js?v=0.7.37';
+import { widgetHub } from './hub.js?v=0.7.37';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.37';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.36';
-import '../widgets/shortcut.js?v=0.7.36';
-import '../widgets/search.js?v=0.7.36';
-import '../widgets/checklist.js?v=0.7.36';
-import '../widgets/folder.js?v=0.7.36';
-import '../widgets/clock.js?v=0.7.36';
-import '../widgets/notes.js?v=0.7.36';
-import '../widgets/community/finance.js?v=0.7.36';
-import '../widgets/community/sessions.js?v=0.7.36';
-import '../widgets/community/pomodoro.js?v=0.7.36';
-import '../widgets/community/quote.js?v=0.7.36';
-import '../widgets/community/weather.js?v=0.7.36';
-import '../widgets/community/news.js?v=0.7.36';
-import '../widgets/community/calendar.js?v=0.7.36';
-import '../widgets/community/sober.js?v=0.7.36';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.37';
+import '../widgets/shortcut.js?v=0.7.37';
+import '../widgets/search.js?v=0.7.37';
+import '../widgets/checklist.js?v=0.7.37';
+import '../widgets/folder.js?v=0.7.37';
+import '../widgets/clock.js?v=0.7.37';
+import '../widgets/notes.js?v=0.7.37';
+import '../widgets/community/finance.js?v=0.7.37';
+import '../widgets/community/sessions.js?v=0.7.37';
+import '../widgets/community/pomodoro.js?v=0.7.37';
+import '../widgets/community/quote.js?v=0.7.37';
+import '../widgets/community/weather.js?v=0.7.37';
+import '../widgets/community/news.js?v=0.7.37';
+import '../widgets/community/calendar.js?v=0.7.37';
+import '../widgets/community/sober.js?v=0.7.37';
 
-const APP_VERSION = '0.7.36';
+const APP_VERSION = '0.7.37';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -432,7 +432,9 @@ function applyGlobalStyles() {
     const skipBgBlur = state.presetBg === '2' || customIsGradient;
     if (dynamicBgLayer) {
         if (bv > 0 && !skipBgBlur) {
-            dynamicBgLayer.style.filter = `blur(${bv}px)`;
+            // Saturation is folded into the single background filter so translucent glass
+            // widgets keep their rich frosted colour without a backdrop-filter per widget.
+            dynamicBgLayer.style.filter = `blur(${bv}px) saturate(140%)`;
             dynamicBgLayer.style.transform = 'scale(1.06)';
         } else {
             dynamicBgLayer.style.filter = 'none';
@@ -1801,14 +1803,14 @@ function setupGlobalLongPressSensor() {
                 el.classList.remove('active');
                 // Pop our dialog-state back (keeps us alive)
                 history.back();
-                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 120);
+                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180);
             };
         }
         if (confirmBtn) {
             confirmBtn.onclick = () => {
                 pwaExitConfirmShowing = false;
                 el.classList.remove('active');
-                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 120);
+                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180);
                 // Pop our entry so the next back closes the app
                 history.back();
                 setTimeout(() => {
@@ -1832,7 +1834,7 @@ function setupGlobalLongPressSensor() {
         if (!pwaExitConfirmShowing) return;
         pwaExitConfirmShowing = false;
         const el = document.getElementById('pwa-exit-confirm');
-        if (el) { el.classList.remove('active'); setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 120); }
+        if (el) { el.classList.remove('active'); setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180); }
     };
 
     // On boot: push an initial history entry so the first back-press is intercepted
@@ -1875,7 +1877,7 @@ function setupGlobalLongPressSensor() {
                 else if (openOverlay.classList) {
                     if (openOverlay.classList.contains('is-open')) openOverlay.classList.remove('is-open');
                     if (openOverlay.classList.contains('active')) openOverlay.classList.remove('active');
-                    setTimeout(() => { if (openOverlay.isConnected) openOverlay.remove(); }, 120);
+                    setTimeout(() => { if (openOverlay.isConnected) openOverlay.remove(); }, 200);
                 }
             } catch (_) {}
             history.pushState(null, '');
@@ -5005,11 +5007,11 @@ window.closeFolderPopup = function() {
             const toY = (sourceRect.top + sourceRect.height / 2) - (cardRect.top + cardRect.height / 2);
             const toSX = Math.min(1, Math.max(0.12, sourceRect.width / cardRect.width));
             const toSY = Math.min(1, Math.max(0.12, sourceRect.height / cardRect.height));
-            card.style.transition = 'transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.09s ease';
+            card.style.transition = 'transform 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.12s ease';
             card.style.transform = `translate3d(${toX.toFixed(2)}px, ${toY.toFixed(2)}px, 0) scale(${toSX.toFixed(3)}, ${toSY.toFixed(3)})`;
             card.style.opacity = '0';
         } else {
-            card.style.transition = 'transform 0.11s ease, opacity 0.08s ease';
+            card.style.transition = 'transform 0.15s ease, opacity 0.11s ease';
             card.style.transform = 'scale(0.9)';
             card.style.opacity = '0';
         }
@@ -5024,7 +5026,7 @@ window.closeFolderPopup = function() {
             card.style.transform = '';
             card.style.opacity = '';
         }
-    }, 120);
+    }, 180);
 };
 
 const FINANCE_ASSET_ICONS = {
@@ -5907,7 +5909,7 @@ function closeWidgetInfo() {
     setTimeout(() => {
         modal.style.display = 'none';
         modal.classList.remove('is-closing');
-    }, 110);
+    }, 180);
 }
 
 function isNewerVersion(remote, current) {
@@ -5961,7 +5963,7 @@ function hideUpdateSplash() {
     setTimeout(() => {
         splash.style.display = 'none';
         splash.classList.remove('is-closing');
-    }, 130);
+    }, 200);
 }
 
 function waitForServiceWorkerState(worker, wantedStates, timeoutMs) {

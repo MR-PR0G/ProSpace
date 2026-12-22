@@ -117,7 +117,12 @@ body.edit-mode.shelf-collapsed #app-container {
 }
 
 body.edit-mode #blur-overlay {
-    background: rgba(8, 10, 16, 0.32);
+    background: rgba(8, 10, 16, 0.26);
+    /* One shared static frosted layer behind the whole grid instead of one backdrop-filter
+       per widget. Widgets move above it, so its backdrop never changes during a drag and
+       the compositor can cache it — blur stays visible without per-frame re-blurring. */
+    backdrop-filter: blur(8px) saturate(115%);
+    -webkit-backdrop-filter: blur(8px) saturate(115%);
 }
 
 #grid-scale-wrapper {
@@ -202,12 +207,8 @@ body.is-interacting .widget-content *,
     animation: none !important;
     transition: none !important;
 }
-body.is-interacting .bg-dynamic,
-body.edit-mode .bg-dynamic {
+body.is-interacting .bg-dynamic {
     animation-play-state: paused;
-}
-body.is-interacting #ghost-guide {
-    transition: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
     .bg-dynamic {
@@ -1985,8 +1986,8 @@ body.light-mode #edit-finance-add-select option {
 #modal-overlay {
     padding: 14px;
     box-sizing: border-box;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 #edit-modal {
     background: var(--modal-bg);
@@ -2764,13 +2765,13 @@ body.light-mode #widget-quick-menu {
     width: 100%;
     height: 100%;
     background: rgba(0, 0, 0, 0.62);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     z-index: 10100;
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.1s ease;
+    transition: opacity 0.16s ease;
 }
 /* On close, stop re-blurring the fullscreen backdrop every frame while fading */
 #widget-info-modal.is-closing {
@@ -2794,7 +2795,7 @@ body.light-mode #widget-quick-menu {
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
     box-sizing: border-box;
     transform: scale(0.9);
-    transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #widget-info-modal.active .info-modal-card {
     transform: scale(1);
@@ -2928,7 +2929,7 @@ body.light-mode #widget-quick-menu {
     justify-content: center;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.14s ease;
+    transition: opacity 0.2s ease;
     user-select: none;
     -webkit-user-select: none;
 }
