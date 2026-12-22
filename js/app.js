@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.41';
-import { StorageEngine } from './storage.js?v=0.7.41';
-import { widgetHub } from './hub.js?v=0.7.41';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.41';
+import { GridEngine } from './grid.js?v=0.7.42';
+import { StorageEngine } from './storage.js?v=0.7.42';
+import { widgetHub } from './hub.js?v=0.7.42';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.42';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.41';
-import '../widgets/shortcut.js?v=0.7.41';
-import '../widgets/search.js?v=0.7.41';
-import '../widgets/checklist.js?v=0.7.41';
-import '../widgets/folder.js?v=0.7.41';
-import '../widgets/clock.js?v=0.7.41';
-import '../widgets/notes.js?v=0.7.41';
-import '../widgets/community/finance.js?v=0.7.41';
-import '../widgets/community/sessions.js?v=0.7.41';
-import '../widgets/community/pomodoro.js?v=0.7.41';
-import '../widgets/community/quote.js?v=0.7.41';
-import '../widgets/community/weather.js?v=0.7.41';
-import '../widgets/community/news.js?v=0.7.41';
-import '../widgets/community/calendar.js?v=0.7.41';
-import '../widgets/community/sober.js?v=0.7.41';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.42';
+import '../widgets/shortcut.js?v=0.7.42';
+import '../widgets/search.js?v=0.7.42';
+import '../widgets/checklist.js?v=0.7.42';
+import '../widgets/folder.js?v=0.7.42';
+import '../widgets/clock.js?v=0.7.42';
+import '../widgets/notes.js?v=0.7.42';
+import '../widgets/community/finance.js?v=0.7.42';
+import '../widgets/community/sessions.js?v=0.7.42';
+import '../widgets/community/pomodoro.js?v=0.7.42';
+import '../widgets/community/quote.js?v=0.7.42';
+import '../widgets/community/weather.js?v=0.7.42';
+import '../widgets/community/news.js?v=0.7.42';
+import '../widgets/community/calendar.js?v=0.7.42';
+import '../widgets/community/sober.js?v=0.7.42';
 
-const APP_VERSION = '0.7.41';
+const APP_VERSION = '0.7.42';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -586,12 +586,21 @@ function setSiblingShift(entry, shiftX, shiftY) {
     if (entry.style.transform === transform) return;
     if (entry.style.transition !== DRAG_SPRING_TRANSITION) entry.style.transition = DRAG_SPRING_TRANSITION;
     entry.style.transform = transform;
+    // This sibling is being displaced: pause its jiggle+blur just for the shift,
+    // everyone else keeps dancing. Class is removed shortly after the shift clears.
+    if (entry._shiftTimer) { clearTimeout(entry._shiftTimer); entry._shiftTimer = null; }
+    entry.classList.add('sibling-shifting');
 }
 
 function clearSiblingShift(entry) {
     if (!entry || !entry.style.transform) return;
     if (entry.style.transition !== DRAG_SPRING_TRANSITION) entry.style.transition = DRAG_SPRING_TRANSITION;
     entry.style.transform = 'translate3d(0, 0, 0)';
+    if (entry._shiftTimer) clearTimeout(entry._shiftTimer);
+    entry._shiftTimer = setTimeout(() => {
+        entry._shiftTimer = null;
+        entry.classList.remove('sibling-shifting');
+    }, 200);
 }
 
 function captureInteractionVisual(el) {
@@ -619,7 +628,8 @@ function resetInteractionDomStyles() {
         container.querySelectorAll('.widget-wrapper').forEach(wrapper => {
             wrapper.style.transition = '';
             wrapper.style.transform = '';
-            wrapper.classList.remove('folder-merge-glow', 'max-limit-reached');
+            if (wrapper._shiftTimer) { clearTimeout(wrapper._shiftTimer); wrapper._shiftTimer = null; }
+            wrapper.classList.remove('folder-merge-glow', 'max-limit-reached', 'sibling-shifting');
         });
     }
     if (ghost) ghost.classList.remove('active', 'max-limit-reached');
@@ -651,7 +661,8 @@ function commitGridDomLayout(activeId, previousMap, activeVisual, animateActive)
     wrappers.forEach(wrapper => {
         wrapper.style.transition = 'none';
         wrapper.style.transform = '';
-        wrapper.classList.remove('folder-merge-glow');
+        if (wrapper._shiftTimer) { clearTimeout(wrapper._shiftTimer); wrapper._shiftTimer = null; }
+        wrapper.classList.remove('folder-merge-glow', 'sibling-shifting');
     });
 
     visible.forEach(w => {

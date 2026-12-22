@@ -196,29 +196,45 @@ body.edit-mode .grid-cell-visual { display: block; }
     transition: box-shadow 0.24s ease, background 0.24s ease, border-color 0.24s ease, left 0.3s cubic-bezier(0.22, 1, 0.36, 1), top 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* iOS-style edit jiggle: quick ±1.6deg alternate wobble, pure compositor transform.
-   Paused automatically while dragging/settling/resizing (see guard rules below). */
+/* iOS-style edit jiggle: small-range ±0.9deg quick wobble, pure compositor transform.
+   Smart pause policy: the grabbed widget (dragging/resizing) locks to the hand, only
+   siblings actually being shifted pause — everyone else keeps jiggling during a move. */
 @keyframes editJiggle {
-    from { transform: rotate(-1.6deg) scale(1.015); }
-    to { transform: rotate(1.6deg) scale(1.015); }
+    from { transform: rotate(-0.9deg) scale(1.01); }
+    to { transform: rotate(0.9deg) scale(1.01); }
 }
 body.edit-mode .widget-wrapper {
     touch-action: none;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     box-shadow: 0 11px 26px rgba(0, 0, 0, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
-    animation: editJiggle 0.34s ease-in-out infinite alternate;
+    animation: editJiggle 0.28s ease-in-out infinite alternate;
 }
 body.edit-mode .widget-wrapper:nth-child(2n) { animation-direction: alternate-reverse; }
-body.edit-mode .widget-wrapper:nth-child(3n) { animation-duration: 0.42s; }
-body.is-interacting .widget-wrapper,
+body.edit-mode .widget-wrapper:nth-child(3n) { animation-duration: 0.34s; }
 .widget-wrapper.dragging,
 .widget-wrapper.resizing,
 .widget-wrapper.is-settling,
+.widget-wrapper.sibling-shifting,
 .widget-wrapper.widget-keyboard-lifted,
 body.grid-layout-changing .widget-wrapper,
 body.edit-mode-transitioning .widget-wrapper {
     animation: none !important;
+}
+/* Real frost behind glass widgets in edit mode (capable devices only, never in normal
+   mode → popup-close stays fast). The grabbed/shifting/settling widgets drop the blur
+   while they move so the gesture itself never pays a re-blur cost. */
+body.edit-mode:not(.theme-material3):not(.low-end-device) .widget-wrapper {
+    -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+    backdrop-filter: blur(12px) saturate(160%) !important;
+}
+body.edit-mode .widget-wrapper.dragging,
+body.edit-mode .widget-wrapper.resizing,
+body.edit-mode .widget-wrapper.is-settling,
+body.edit-mode .widget-wrapper.sibling-shifting,
+body.edit-mode .widget-wrapper.widget-keyboard-lifted {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }
 body.light-mode.edit-mode .widget-wrapper {
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
