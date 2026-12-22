@@ -798,7 +798,7 @@ const SOBER_STYLES_CSS = `
         color-scheme: dark;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
         -webkit-font-smoothing: antialiased;
-        opacity: 0; transition: opacity 0.12s ease;
+        opacity: 0; transition: opacity 0.14s ease;
     }
     .sb-modal-overlay.is-open { opacity: 1; }
     /* Closing: stop re-blurring the fullscreen backdrop while the sheet fades */
@@ -814,7 +814,7 @@ const SOBER_STYLES_CSS = `
         border-radius: 26px;
         box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
         opacity: 1; transform: translateY(10px) scale(0.99);
-        transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.11s ease;
+        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease;
     }
     .sb-modal-overlay.is-open .sb-modal-sheet { opacity: 1; transform: none; }
     body.light-mode .sb-modal-overlay {
@@ -1835,7 +1835,7 @@ export default class SoberWidget extends BaseWidget {
             modal.remove();
             return;
         }
-        setTimeout(() => { if (modal.isConnected) modal.remove(); }, 110);
+        setTimeout(() => { if (modal.isConnected) modal.remove(); }, 200);
     }
 
     _bindModalEvents(overlay) {
