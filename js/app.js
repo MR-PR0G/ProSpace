@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.34';
-import { StorageEngine } from './storage.js?v=0.7.34';
-import { widgetHub } from './hub.js?v=0.7.34';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.34';
+import { GridEngine } from './grid.js?v=0.7.35';
+import { StorageEngine } from './storage.js?v=0.7.35';
+import { widgetHub } from './hub.js?v=0.7.35';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.35';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.34';
-import '../widgets/shortcut.js?v=0.7.34';
-import '../widgets/search.js?v=0.7.34';
-import '../widgets/checklist.js?v=0.7.34';
-import '../widgets/folder.js?v=0.7.34';
-import '../widgets/clock.js?v=0.7.34';
-import '../widgets/notes.js?v=0.7.34';
-import '../widgets/community/finance.js?v=0.7.34';
-import '../widgets/community/sessions.js?v=0.7.34';
-import '../widgets/community/pomodoro.js?v=0.7.34';
-import '../widgets/community/quote.js?v=0.7.34';
-import '../widgets/community/weather.js?v=0.7.34';
-import '../widgets/community/news.js?v=0.7.34';
-import '../widgets/community/calendar.js?v=0.7.34';
-import '../widgets/community/sober.js?v=0.7.34';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.35';
+import '../widgets/shortcut.js?v=0.7.35';
+import '../widgets/search.js?v=0.7.35';
+import '../widgets/checklist.js?v=0.7.35';
+import '../widgets/folder.js?v=0.7.35';
+import '../widgets/clock.js?v=0.7.35';
+import '../widgets/notes.js?v=0.7.35';
+import '../widgets/community/finance.js?v=0.7.35';
+import '../widgets/community/sessions.js?v=0.7.35';
+import '../widgets/community/pomodoro.js?v=0.7.35';
+import '../widgets/community/quote.js?v=0.7.35';
+import '../widgets/community/weather.js?v=0.7.35';
+import '../widgets/community/news.js?v=0.7.35';
+import '../widgets/community/calendar.js?v=0.7.35';
+import '../widgets/community/sober.js?v=0.7.35';
 
-const APP_VERSION = '0.7.34';
+const APP_VERSION = '0.7.35';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -920,13 +920,58 @@ function updateEditModeScale() {
     if (!scaleWrapper || !container) return;
 
     if (!state.editMode) {
-        scaleWrapper.style.transform = '';
         if (editPanel) {
             editPanel.style.removeProperty('--edit-ws-w');
             editPanel.style.removeProperty('--edit-ws-h');
         }
+        // Normal mode: if the reflowed grid is taller than the viewport, fit-scale it instead of clipping.
+        const appEl = document.getElementById('app-container');
+        let availW = Math.max(120, (window.innerWidth || 390) - 32);
+        let availH = Math.max(120, (window.innerHeight || 667) - 40);
+        if (appEl) {
+            const cs = window.getComputedStyle(appEl);
+            const pl = parseFloat(cs.paddingLeft) || 0;
+            const pr = parseFloat(cs.paddingRight) || 0;
+            const pt = parseFloat(cs.paddingTop) || 0;
+            const pb = parseFloat(cs.paddingBottom) || 0;
+            availW = Math.max(120, appEl.clientWidth - pl - pr);
+            availH = Math.max(120, appEl.clientHeight - pt - pb);
+        }
+        const gridW = container.offsetWidth || 1;
+        const gridH = container.offsetHeight || 1;
+        const fit = Math.min(1, availW / gridW, availH / gridH);
+        const fromEditScale = scaleWrapper.dataset.editScaled === '1';
+        delete scaleWrapper.dataset.editScaled;
+        const applyNormalScale = () => {
+            if (fit < 0.999) {
+                scaleWrapper.style.transformOrigin = 'top left';
+                scaleWrapper.style.width = `${Math.round(gridW * fit)}px`;
+                scaleWrapper.style.height = `${Math.round(gridH * fit)}px`;
+                scaleWrapper.style.transform = `scale(${fit.toFixed(4)})`;
+            } else {
+                scaleWrapper.style.width = '';
+                scaleWrapper.style.height = '';
+                scaleWrapper.style.transformOrigin = '';
+                scaleWrapper.style.transform = '';
+            }
+        };
+        if (fromEditScale) {
+            applyNormalScale();
+        } else {
+            // Instant geometry sync (no 0.35s transform slide while density/gap is changing)
+            scaleWrapper.style.transition = 'none';
+            applyNormalScale();
+            requestAnimationFrame(() => { scaleWrapper.style.transition = ''; });
+        }
         return;
     }
+
+    // Edit mode: restore flow sizing; edit mode scale handles both width and height fit.
+    scaleWrapper.style.width = '';
+    scaleWrapper.style.height = '';
+    scaleWrapper.style.transformOrigin = '';
+    scaleWrapper.style.transition = '';
+    scaleWrapper.dataset.editScaled = '1';
 
     const isCollapsed = editPanel && editPanel.classList.contains('collapsed');
 
@@ -1226,7 +1271,7 @@ function attachInteractionEngine(el, w, instance) {
                 el.style.height = `${Math.max(50, rawH)}px`;
 
                 let maxAllowedW = w.type === 'search' ? (grid.columns - w.x) : Math.min(meta.maxW || 4, grid.columns - w.x);
-                let maxAllowedH = Math.min(meta.maxH || 4, Math.max(minH, grid.minRows - w.y));
+                let maxAllowedH = Math.max(minH, meta.maxH || 4);
 
                 // Inverse of n*cell+(n-1)*gap = n*step-gap. (raw-gap)/step undercounts
                 // by one cell whenever cell <= ~2*gap (dense/compact or L gap), which
@@ -1366,6 +1411,7 @@ function attachInteractionEngine(el, w, instance) {
                 }
                 state.widgets = state.widgets.filter(item => item.id !== w.id);
                 grid.resolveAllFinalOverlaps(state.widgets);
+                grid.captureIdealLayouts(state.widgets, grid.columns);
                 StorageEngine.save(state);
                 resetInteractionDomStyles();
                 initialWidgetsState = null;
@@ -1424,13 +1470,13 @@ function attachInteractionEngine(el, w, instance) {
                         target.h = lw.h;
                     }
                 });
-                grid.rows = grid.minRows;
+                grid.rows = Math.max(grid.minRows, grid.calculateMaxY(state.widgets));
                 grid.syncContainerDimensions();
             } else if (ghost) {
                 const finalW = Math.round((parseInt(ghost.style.width) + grid.gap) / step);
                 const finalH = Math.round((parseInt(ghost.style.height) + grid.gap) / step);
                 let maxAllowedW = w.type === 'search' ? (grid.columns - w.x) : Math.min(meta.maxW || 4, grid.columns - w.x);
-                let maxAllowedH = Math.min(meta.maxH || 4, Math.max(minH, grid.minRows - w.y));
+                let maxAllowedH = Math.max(minH, meta.maxH || 4);
                 const nextW = Math.max(minW, Math.min(maxAllowedW, finalW));
                 const nextH = Math.max(minH, Math.min(maxAllowedH, finalH));
                 const res = grid.computeLiveDragLayout(w.id, w.x, w.y, nextW, nextH, state.widgets);
@@ -1461,8 +1507,8 @@ function attachInteractionEngine(el, w, instance) {
         }
 
         initialWidgetsState = null;
-        w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
         grid.resolveAllFinalOverlaps(state.widgets);
+        grid.captureIdealLayouts(state.widgets, grid.columns);
         StorageEngine.save(state);
 
         // Commit geometry in-place with FLIP settle instead of rebuilding the whole grid.
@@ -1969,14 +2015,15 @@ function updateKeyboardWidgetLift() {
 
     const gridEl = document.getElementById('grid-container');
     const gridTop = gridEl ? gridEl.getBoundingClientRect().top : 0;
-    const naturalTop = gridTop + activeKeyboardWrapper.offsetTop;
-    const naturalBottom = naturalTop + activeKeyboardWrapper.offsetHeight;
+    const wrapperScale = getWrapperScale() || 1;
+    const naturalTop = gridTop + activeKeyboardWrapper.offsetTop * wrapperScale;
+    const naturalBottom = naturalTop + activeKeyboardWrapper.offsetHeight * wrapperScale;
     const safeVisibleBottom = vTop + vh - 14;
 
     if (naturalBottom > safeVisibleBottom) {
         const neededShift = -(naturalBottom - safeVisibleBottom);
         const minShift = -(naturalTop - (vTop + 12));
-        const finalShift = Math.round(Math.min(0, Math.max(minShift, neededShift)));
+        const finalShift = Math.round(Math.min(0, Math.max(minShift, neededShift)) / wrapperScale);
         activeKeyboardWrapper.classList.add('widget-keyboard-lifted');
         activeKeyboardWrapper.style.transform = `translate3d(0, ${finalShift}px, 0)`;
         notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop });
@@ -2725,6 +2772,7 @@ window.toggleEditMode = function(forceState = null) {
         const collapseBtn = document.getElementById('panel-collapse-btn');
         if (collapseBtn) collapseBtn.setAttribute('title', 'Collapse Shelf');
         grid.resolveAllFinalOverlaps(state.widgets);
+        grid.captureIdealLayouts(state.widgets, grid.columns);
         // Lightweight layout sync: keep the live widget DOM intact instead of destroying &
         // re-rendering every widget (eliminates the long-press edit-mode stutter).
         syncAllWidgetsDomWithoutRebuild();
@@ -2794,6 +2842,7 @@ function addWidgetDirectly(type) {
     
     state.widgets.push(newWidget);
     grid.resolveAllFinalOverlaps(state.widgets);
+    grid.captureIdealLayouts(state.widgets, grid.columns);
     StorageEngine.save(state);
     renderGrid();
 
@@ -3865,6 +3914,7 @@ function applyWorkspacePreset(skinId) {
         w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
     });
     grid.resolveAllFinalOverlaps(state.widgets);
+    grid.captureIdealLayouts(state.widgets, grid.columns);
     StorageEngine.save(state);
     renderGrid();
     renderInstalledDrawerList();
@@ -4102,12 +4152,43 @@ function updateWorkspaceDensityUI() {
     }
 }
 
+function applyGridLayoutChange() {
+    if (!container) return false;
+    const oldCols = currentColumnsCount;
+    document.body.classList.add('grid-layout-changing');
+    grid.resolveAllFinalOverlaps(state.widgets, oldCols);
+    currentColumnsCount = grid.columns;
+    StorageEngine.save(state);
+    // Fast in-place geometry sync (falls back to full renderGrid only if widget visibility changed)
+    const rebuilt = syncAllWidgetsDomWithoutRebuild();
+    if (state.editMode) {
+        container.querySelectorAll('.grid-cell-visual').forEach(c => c.remove());
+        ensureGridCellVisuals();
+    }
+    updateEditModeScale();
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => document.body.classList.remove('grid-layout-changing'));
+    });
+
+    const hiddenPill = document.getElementById('hidden-widgets-pill');
+    const hiddenCountEl = document.getElementById('hidden-widgets-count');
+    const hiddenCount = (state.widgets || []).filter(item => item.isHidden).length;
+    if (hiddenPill && hiddenCountEl) {
+        if (state.editMode && hiddenCount > 0) {
+            hiddenCountEl.textContent = `Hidden (${hiddenCount})`;
+            hiddenPill.style.display = 'inline-flex';
+        } else {
+            hiddenPill.style.display = 'none';
+        }
+    }
+    return rebuilt;
+}
+
 function applyGridDensity(density) {
     const valid = ['dense', 'compact', 'standard', 'spacious'].includes(density) ? density : 'standard';
     state.gridDensity = grid.setDensity(valid);
     grid.updateMetrics(state.gridDensity, state.gridGap);
-    StorageEngine.save(state);
-    renderGrid();
+    applyGridLayoutChange();
     if (state.editMode) updateEditModeScale();
     updateWorkspaceDensityUI();
     if (navigator.vibrate) navigator.vibrate(25);
@@ -4126,8 +4207,7 @@ function applyGridGap(gap) {
     grid.setDensity(state.gridDensity || 'standard');
     grid.updateMetrics(state.gridDensity, validGap);
     state.gridGap = validGap;
-    StorageEngine.save(state);
-    renderGrid();
+    applyGridLayoutChange();
     updateWorkspaceDensityUI();
     if (navigator.vibrate) navigator.vibrate(25);
 }
@@ -4637,6 +4717,7 @@ function setupStoreDrag(itemEl) {
         
         state.widgets.push(newWidget);
         grid.resolveAllFinalOverlaps(state.widgets);
+        grid.captureIdealLayouts(state.widgets, grid.columns);
         StorageEngine.flush();
         renderGrid();
     });
@@ -4814,6 +4895,7 @@ window.openFolderPopup = function(folderId) {
 
                 state.widgets.push(ch);
                 grid.resolveAllFinalOverlaps(state.widgets);
+                grid.captureIdealLayouts(state.widgets, grid.columns);
                 StorageEngine.save(state);
                 renderGrid();
             });
@@ -4838,7 +4920,6 @@ window.openFolderPopup = function(folderId) {
             const fromSX = sourceRect && targetRect.width > 0 ? Math.min(1, Math.max(0.12, sourceRect.width / targetRect.width)) : 0.72;
             const fromSY = sourceRect && targetRect.height > 0 ? Math.min(1, Math.max(0.12, sourceRect.height / targetRect.height)) : 0.72;
             card.style.transform = `translate3d(${fromX.toFixed(2)}px, ${fromY.toFixed(2)}px, 0) scale(${fromSX.toFixed(3)}, ${fromSY.toFixed(3)})`;
-            void card.offsetWidth;
 
             let folderActivated = false;
             const activateFolderPopup = () => {
@@ -4848,7 +4929,7 @@ window.openFolderPopup = function(folderId) {
                 folderOpenRaf = null;
                 if (folderOverlay.style.display === 'none' || folderOverlay.classList.contains('is-closing')) return;
                 folderOverlay.classList.add('active');
-                card.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease';
+                card.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease';
                 card.style.opacity = '1';
                 card.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
                 folderSettleTimer = setTimeout(() => {
@@ -4858,7 +4939,7 @@ window.openFolderPopup = function(folderId) {
                         card.style.transform = '';
                         card.style.opacity = '';
                     }
-                }, 340);
+                }, 250);
             };
             folderOpenRaf = requestAnimationFrame(() => {
                 folderOpenRaf = requestAnimationFrame(activateFolderPopup);
@@ -4889,11 +4970,11 @@ window.closeFolderPopup = function() {
             const toY = (sourceRect.top + sourceRect.height / 2) - (cardRect.top + cardRect.height / 2);
             const toSX = Math.min(1, Math.max(0.12, sourceRect.width / cardRect.width));
             const toSY = Math.min(1, Math.max(0.12, sourceRect.height / cardRect.height));
-            card.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.14s ease';
+            card.style.transition = 'transform 0.14s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.11s ease';
             card.style.transform = `translate3d(${toX.toFixed(2)}px, ${toY.toFixed(2)}px, 0) scale(${toSX.toFixed(3)}, ${toSY.toFixed(3)})`;
             card.style.opacity = '0';
         } else {
-            card.style.transition = 'transform 0.16s ease, opacity 0.12s ease';
+            card.style.transition = 'transform 0.13s ease, opacity 0.1s ease';
             card.style.transform = 'scale(0.9)';
             card.style.opacity = '0';
         }
@@ -4908,7 +4989,7 @@ window.closeFolderPopup = function() {
             card.style.transform = '';
             card.style.opacity = '';
         }
-    }, 190);
+    }, 150);
 };
 
 const FINANCE_ASSET_ICONS = {
@@ -5606,6 +5687,7 @@ function saveWidgetSettings() {
         newWidget.idealLayout = { x: newWidget.x, y: newWidget.y, w: newWidget.w, h: newWidget.h, baseCols: grid.columns };
         state.widgets.push(newWidget);
         grid.resolveAllFinalOverlaps(state.widgets);
+        grid.captureIdealLayouts(state.widgets, grid.columns);
         StorageEngine.save(state);
         renderGrid();
         if (navigator.vibrate) navigator.vibrate(35);
@@ -5622,6 +5704,7 @@ function saveWidgetSettings() {
 
         w.idealLayout = { x: w.x, y: w.y, w: w.w, h: w.h, baseCols: grid.columns };
         grid.resolveAllFinalOverlaps(state.widgets);
+        grid.captureIdealLayouts(state.widgets, grid.columns);
         StorageEngine.save(state);
         renderGrid();
     }
@@ -5654,12 +5737,12 @@ function showWidgetQuickMenu(w, el, touchPos = null) {
     const menu = document.getElementById('widget-quick-menu');
     if (!menu || !el) return;
 
+    const rect = el.getBoundingClientRect();
     menu.style.visibility = 'hidden';
     menu.style.display = 'flex';
     const menuWidth = menu.offsetWidth || 170;
     const menuHeight = menu.offsetHeight || 160;
 
-    const rect = el.getBoundingClientRect();
     // Position snugly 5px above widget; if tight on top, place 5px below
     let top = rect.top - menuHeight - 5;
     if (top < 12) {
@@ -6086,6 +6169,7 @@ function setupAboutModal() {
     let updateCheckToken = 0;
     let updateCheckTimeout = null;
     let isChecking = false;
+    let lastUpdateCheckAt = 0;
 
     const applyUpdateState = (state, title, sub, label, targetVer = null) => {
         if (updateDot) updateDot.className = state === 'found' ? 'update-indicator-dot update-found' : 'update-indicator-dot';
@@ -6101,6 +6185,7 @@ function setupAboutModal() {
     const runUpdateCheck = async (silent) => {
         const token = ++updateCheckToken;
         isChecking = true;
+        lastUpdateCheckAt = Date.now();
         if (!silent) {
             checkUpdateBtn.classList.add('spin');
             applyUpdateState('checking', 'Checking for updates...', 'Querying repository & cache verification...', 'Checking...');
@@ -6191,7 +6276,8 @@ function setupAboutModal() {
         }
     };
 
-    const bootUpdateCheck = () => {
+    const bootUpdateCheck = (force = false) => {
+        if (!force && lastUpdateCheckAt && (Date.now() - lastUpdateCheckAt) < 60000) return;
         if (updateCheckTimeout) clearTimeout(updateCheckTimeout);
         updateCheckTimeout = setTimeout(() => runUpdateCheck(true), 900);
     };
@@ -6321,8 +6407,7 @@ if (document.readyState === 'loading') {
 
 // Global lock against mobile virtual keyboard viewport scrolling (guarded during drag)
 window.addEventListener('scroll', () => {
-    if (document.querySelector('.widget-wrapper.dragging')) return;
-    if (window.scrollY !== 0 || window.scrollX !== 0) {
-        window.scrollTo(0, 0);
-    }
-}, { passive: false });
+    if (window.scrollY === 0 && window.scrollX === 0) return;
+    if (document.body.classList.contains('is-interacting')) return;
+    window.scrollTo(0, 0);
+}, { passive: true });

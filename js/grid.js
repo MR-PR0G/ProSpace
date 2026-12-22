@@ -658,15 +658,17 @@ export class GridEngine {
      */
     computeLiveDragLayout(activeId, targetX, targetY, targetW, targetH, snapshotWidgets) {
         const currentMaxY = Array.isArray(snapshotWidgets) ? this.calculateMaxY(snapshotWidgets) : 0;
-        const maxRows = Math.max(1, this.minRows || this.rows || 4, currentMaxY);
         if (!Array.isArray(snapshotWidgets) || snapshotWidgets.length === 0) {
-            return { valid: true, widgets: [], totalRows: maxRows, movedCount: 0 };
+            const emptyRows = Math.max(1, this.minRows || this.rows || 4, currentMaxY);
+            return { valid: true, widgets: [], totalRows: emptyRows, movedCount: 0 };
         }
 
         const safeW = Math.max(1, Math.min(targetW, this.cols));
-        const safeH = Math.max(1, Math.min(targetH, maxRows));
+        const rawH = Math.max(1, targetH);
+        const maxRows = Math.max(1, this.minRows || this.rows || 4, currentMaxY, Math.max(0, targetY || 0) + rawH);
+        const safeH = Math.max(1, Math.min(rawH, maxRows));
         const safeX = Math.max(0, Math.min(targetX, this.cols - safeW));
-        const safeY = Math.max(0, Math.min(targetY, Math.max(0, maxRows - safeH)));
+        const safeY = Math.max(0, Math.min(targetY || 0, Math.max(0, maxRows - safeH)));
 
         const layout = snapshotWidgets.map(w => ({
             id: w.id,
@@ -774,87 +776,193 @@ export class GridEngine {
         return true;
     }
 
-    resolveAllFinalOverlaps(widgets, oldCols = null) {
-        if (!Array.isArray(widgets) || widgets.length === 0) return;
+    /**
+     * Snapshot the canonical user-arranged layout for every visible widget.
+     * Density/gap changes project from these snapshots instead of mutating them,
+     * so switching density and switching back restores the exact same layout.
+     */
+    captureIdealLayouts(widgets, cols = this.cols) {
+        if (!Array.isArray(widgets)) return;
+        const rows = Math.max(1, this.rows || this.minRows || 4);
+        widgets.forEach(w => {
+            if (!w || w.isHidden) return;
+            w.idealLayout = {
+                x: Math.max(0, w.x || 0),
+                y: Math.max(0, w.y || 0),
+                w: Math.max(1, w.w || 1),
+                h: Math.max(1, w.h || 1),
+                baseCols: cols,
+                baseRows: rows
+            };
+        });
+    }
 
-        // Capture pre-shrink coordinates before clamping so widening restores exact positions cleanly
-        if (oldCols && oldCols !== this.cols) {
-            if (this.cols < oldCols) {
-                widgets.forEach(w => {
-                    if (!w.isHidden && !w._preShrinkLayout) {
-                        w._preShrinkLayout = { x: w.x || 0, y: w.y || 0, w: w.w || 1, h: w.h || 1, cols: oldCols };
-                    }
-                });
-            } else if (this.cols > oldCols) {
-                widgets.forEach(w => {
-                    if (w._autoHiddenByViewport) {
-                        w.isHidden = false;
-                        delete w._autoHiddenByViewport;
-                    }
-                    if (w._preShrinkLayout && this.cols >= w._preShrinkLayout.cols) {
-                        w.x = w._preShrinkLayout.x;
-                        w.y = w._preShrinkLayout.y;
-                        w.w = w._preShrinkLayout.w;
-                        w.h = w._preShrinkLayout.h;
-                        delete w._preShrinkLayout;
-                    } else if (!w.isHidden) {
-                        const shiftX = Math.floor((this.cols - oldCols) / 2);
-                        w.x = Math.max(0, Math.min((w.x || 0) + shiftX, Math.max(0, this.cols - (w.w || 1))));
-                    }
-                });
-            }
-            if (this.cols < oldCols) {
-                const shiftX = Math.floor((this.cols - oldCols) / 2);
-                if (shiftX !== 0) {
-                    widgets.forEach(w => {
-                        if (!w.isHidden) {
-                            w.x = Math.max(0, Math.min((w.x || 0) + shiftX, Math.max(0, this.cols - (w.w || 1))));
-                        }
-                    });
+    /**
+     * Reading-order flow search: keeps the requested position when free, otherwise
+     * flows downward from the preferred row so widgets never jump above their slot.
+     */
+    _findFlowSlotOcc(occ, w, h, prefX, prefY, maxRows = this.minRows) {
+        const safeW = Math.max(1, Math.min(w, this.cols));
+        const safeH = Math.max(1, h);
+        if (safeH > maxRows) return null;
+        const maxC = this.cols - safeW;
+        const maxR = maxRows - safeH;
+        const pX = Math.max(0, Math.min(prefX, maxC));
+        const pY = Math.max(0, Math.min(prefY, maxR));
+
+        for (let r = pY; r <= maxR; r++) {
+            if (r === pY) {
+                for (let c = pX; c <= maxC; c++) {
+                    if (this._canPlaceOcc(occ, c, r, safeW, safeH, maxRows)) return { x: c, y: r };
+                }
+                for (let c = 0; c < pX; c++) {
+                    if (this._canPlaceOcc(occ, c, r, safeW, safeH, maxRows)) return { x: c, y: r };
+                }
+            } else {
+                for (let c = 0; c <= maxC; c++) {
+                    if (this._canPlaceOcc(occ, c, r, safeW, safeH, maxRows)) return { x: c, y: r };
                 }
             }
         }
+        return null;
+    }
+
+    /**
+     * Re-project every widget from its canonical idealLayout into the current column count.
+     * Horizontal placement is proportional, widget footprints stay in grid cells, vertical
+     * order is preserved, and rows are allowed to grow (the UI fit-scales the grid) so no
+     * widget is ever dropped or shuffled into an unrelated hole.
+     */
+    projectLayoutFromIdeal(widgets, oldCols = null) {
+        if (!Array.isArray(widgets) || widgets.length === 0) return;
+        const cols = this.cols;
+        const minRows = Math.max(1, this.minRows || 4);
+        const globals = typeof window !== 'undefined' ? window.WidgetGlobals : null;
+        const candidates = [];
+
+        widgets.forEach((w, index) => {
+            if (!w) return;
+            if (w.isHidden) {
+                if (w._autoHiddenByViewport) {
+                    w.isHidden = false;
+                    delete w._autoHiddenByViewport;
+                } else {
+                    return;
+                }
+            }
+            const fallbackCols = oldCols || cols;
+            const ideal = w.idealLayout || { x: w.x || 0, y: w.y || 0, w: w.w || 1, h: w.h || 1, baseCols: fallbackCols };
+            const baseCols = Math.max(1, ideal.baseCols || fallbackCols);
+            const meta = globals ? globals.getMetadata(w.type) : null;
+            const minW = w.type === 'search' ? 2 : (w.type === 'finance' ? Math.min((meta && meta.minW) || 2, cols) : Math.min((meta && meta.minW) || 1, cols));
+            const maxW = w.type === 'search' ? cols : Math.min((meta && meta.maxW) || 4, cols);
+            const maxH = Math.max(1, (meta && meta.maxH) || 4);
+            let ww = Math.max(minW, Math.min(ideal.w || 1, maxW));
+            let hh = Math.max(1, Math.min(ideal.h || 1, maxH));
+            if (w.type === 'calendar' && hh >= 2 && ww < 2 && cols >= 2) ww = 2;
+            if (w.type === 'finance' && cols >= 3 && ww < Math.min(3, maxW)) ww = Math.min(3, maxW);
+
+            const projectedX = baseCols === cols
+                ? (ideal.x || 0)
+                : Math.round((ideal.x || 0) * cols / baseCols);
+            const x = Math.max(0, Math.min(projectedX, cols - ww));
+            const y = Math.max(0, ideal.y || 0);
+            candidates.push({ w, x, y, ww, hh, order: index });
+        });
+
+        candidates.sort((a, b) => (a.y !== b.y ? a.y - b.y : (a.x !== b.x ? a.x - b.x : a.order - b.order)));
+
+        let maxRows = minRows;
+        let extraRows = 0;
+        candidates.forEach(c => {
+            maxRows = Math.max(maxRows, c.y + c.hh);
+            extraRows += c.hh;
+        });
+        maxRows = Math.max(minRows, maxRows + extraRows);
+        const occ = this._createOcc(maxRows);
+
+        candidates.forEach(c => {
+            const w = c.w;
+            w.w = c.ww;
+            w.h = c.hh;
+            let slot = null;
+            if (this._canPlaceOcc(occ, c.x, c.y, c.ww, c.hh, maxRows)) {
+                slot = { x: c.x, y: c.y };
+            } else {
+                slot = this._findFlowSlotOcc(occ, c.ww, c.hh, c.x, c.y, maxRows);
+            }
+            if (!slot) {
+                // Guaranteed to exist with the generous row budget; keep a safe bottom slot as last resort.
+                slot = { x: 0, y: Math.max(0, maxRows - c.hh) };
+            }
+            w.x = slot.x;
+            w.y = slot.y;
+            this._markOcc(occ, slot.x, slot.y, c.ww, c.hh, 1, maxRows);
+        });
+
+        this.rows = Math.max(minRows, this.calculateMaxY(widgets));
+        this.syncContainerDimensions();
+    }
+
+    resolveAllFinalOverlaps(widgets, oldCols = null) {
+        if (!Array.isArray(widgets) || widgets.length === 0) {
+            this.rows = this.minRows;
+            this.syncContainerDimensions();
+            return;
+        }
+
+        // Column count changed (density / viewport): re-project from canonical ideal layouts.
+        if (oldCols !== null && oldCols !== undefined && oldCols !== this.cols) {
+            this.projectLayoutFromIdeal(widgets, oldCols);
+        }
 
         const visible = widgets.filter(w => !w.isHidden);
-        if (visible.length === 0) return;
+        if (visible.length === 0) {
+            this.rows = this.minRows;
+            this.syncContainerDimensions();
+            return;
+        }
 
-        const maxRows = Math.max(1, this.minRows || 4);
+        const minRows = Math.max(1, this.minRows || 4);
         const globals = typeof window !== 'undefined' ? window.WidgetGlobals : null;
 
         visible.forEach(w => {
             const meta = globals ? globals.getMetadata(w.type) : null;
             const minW = w.type === 'search' ? 2 : (w.type === 'finance' ? Math.min((meta && meta.minW) || 2, this.cols) : Math.min((meta && meta.minW) || 1, this.cols));
             const maxW = w.type === 'search' ? this.cols : Math.min((meta && meta.maxW) || 4, this.cols);
-            const maxH = Math.min((meta && meta.maxH) || 4, maxRows);
+            const maxH = Math.max(1, (meta && meta.maxH) || 4);
             w.w = Math.max(minW, Math.min(w.w || 1, maxW));
             w.h = Math.max(1, Math.min(w.h || 1, maxH));
             if (w.type === 'calendar' && w.h >= 2 && w.w < 2 && this.cols >= 2) {
                 w.w = 2;
             }
             w.x = Math.max(0, Math.min(w.x || 0, this.cols - w.w));
-            w.y = Math.max(0, Math.min(w.y || 0, Math.max(0, maxRows - w.h)));
+            w.y = Math.max(0, w.y || 0);
         });
 
         visible.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
 
+        // Rows grow to fit content; normal-mode fit scaling keeps the grid on-screen.
+        let maxRows = Math.max(minRows, this.calculateMaxY(visible));
+        let extraRows = 0;
+        visible.forEach(w => { extraRows += w.h; });
+        maxRows += extraRows;
         const occ = this._createOcc(maxRows);
+
         for (const item of visible) {
             if (this._canPlaceOcc(occ, item.x, item.y, item.w, item.h, maxRows)) {
                 this._markOcc(occ, item.x, item.y, item.w, item.h, 1, maxRows);
             } else {
-                const slot = this._findBestBoundedSlotOcc(occ, item.w, item.h, item.x, item.y, 0, 0, maxRows);
+                const slot = this._findFlowSlotOcc(occ, item.w, item.h, item.x, item.y, maxRows);
                 if (slot) {
                     item.x = slot.x;
                     item.y = slot.y;
                     this._markOcc(occ, item.x, item.y, item.w, item.h, 1, maxRows);
-                } else {
-                    item.isHidden = true;
-                    item._autoHiddenByViewport = true;
                 }
             }
         }
 
-        this.rows = maxRows;
+        this.rows = Math.max(minRows, this.calculateMaxY(visible));
         this.syncContainerDimensions();
     }
 }

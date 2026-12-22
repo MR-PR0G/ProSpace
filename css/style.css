@@ -185,6 +185,13 @@ body.light-mode.edit-mode .widget-wrapper {
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
+body.grid-layout-changing .widget-wrapper {
+    transition: none !important;
+}
+body.grid-layout-changing .grid-cell-visual {
+    transition: none !important;
+}
+
 /* Interaction fast-path: freeze inner widget animations/transitions while dragging/resizing
    so contents don't repaint mid-gesture. The glass material itself is intentionally kept:
    removing backdrop-filter made every widget visibly lose its frost the moment it was grabbed. */
@@ -2602,16 +2609,26 @@ body.edit-mode .web-install-banner {
     to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 #folder-overlay-view.active .folder-expanded-item {
-    animation: folderItemIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
-    animation-delay: calc(var(--i, 0) * 26ms + 90ms);
+    animation: folderItemIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--i, 0) * 12ms);
 }
 @media (prefers-reduced-motion: reduce) {
     #folder-overlay-view.active .folder-expanded-item { animation: none !important; }
 }
 @media (max-width: 768px) {
     #folder-overlay-view {
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+    #folder-popup-card {
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+    #about-modal,
+    #widget-info-modal,
+    #modal-overlay {
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
     }
 }
 .folder-expanded-icon-box {
