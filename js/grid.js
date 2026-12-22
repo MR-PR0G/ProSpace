@@ -32,67 +32,44 @@ export class GridEngine {
         const overrideGap = hasOverride ? Math.max(0, Math.min(64, Math.round(Number(gapOverride)))) : null;
 
         if (isMobile) {
-            // #app-container pads 16px on both sides in normal mode, so the grid's exact
-            // content width is viewport - 32. The footprint fills it precisely at every
-            // density/gap, which keeps the grid perfectly centered with symmetric margins
-            // and lets density/gap changes only redistribute cell vs gap size, never total size.
-            const isLargeGap = overrideGap !== null && overrideGap >= 28;
+            // Deterministic formula (per density spec), same philosophy as the desktop branch:
+            //   cell  = target size per density (dense 74 / compact 86 / standard 96 / spacious 110)
+            //   cols  = max(nominalCols, floor((availW + refGap) / (cell + refGap)))
+            //           — grows from the sides as the screen widens, computed at the REFERENCE
+            //             gap (16) so changing the gap NEVER changes the column count.
+            //   cellW = floor((availW - (cols-1)*gap) / cols)   (exact fit, symmetric slack)
+            //   cellH = same fit against the screen-height row budget, so one screenful of
+            //           rows fits WITHOUT the normal-mode fit-scale shrinking everything.
+            //   gap   = the requested gap, NEVER clamped. In physically impossible combos
+            //           (e.g. Dense + 32px gap on a 320px phone) a VIRTUAL column is dropped
+            //           instead — footprint stays exact and centered at every size.
+            // #app-container pads 16px per side in normal mode -> content width = viewport - 32.
+            const spec = {
+                dense:    { cols: 6, target: 74,  gap: 8 },
+                compact:  { cols: 5, target: 86,  gap: 10 },
+                standard: { cols: 4, target: 96,  gap: 12 },
+                spacious: { cols: 3, target: 110, gap: 14 }
+            }[mode];
+            const gap = overrideGap !== null ? overrideGap : spec.gap;
+            const refGap = 16;
             const availableW = Math.max(280, width - 32);
             const availableH = Math.max(300, height - (height < 700 ? 70 : 90));
 
-            let cols = 4;
-            let gap = 12;
-            let maxCell = 84;
-            let minCell = 72;
+            let cols = Math.max(spec.cols, Math.floor((availableW + refGap) / (spec.target + refGap)));
+            // Safety: never more columns than fit with this gap at a 32px absolute cell floor.
+            cols = Math.min(cols, Math.max(2, Math.floor((availableW + gap) / (32 + gap))));
 
-            if (mode === 'dense') {
-                cols = 6;
-                gap = 8;
-                minCell = 48;
-                maxCell = 66;
-            } else if (mode === 'compact') {
-                cols = 5;
-                gap = 10;
-                minCell = 56;
-                maxCell = 74;
-            } else if (mode === 'spacious') {
-                cols = 3;
-                gap = 14;
-                minCell = 82;
-                maxCell = 98;
-            }
-            if (overrideGap !== null) gap = overrideGap;
+            const cellW = Math.floor((availableW - ((cols - 1) * gap)) / cols);
+            const rowsRef = Math.max(4, Math.floor((availableH + gap) / (spec.target + gap)));
+            const cellH = Math.floor((availableH - ((rowsRef - 1) * gap)) / rowsRef);
+            const cellCap = Math.round(spec.target * 1.3);
+            const cellSize = Math.max(28, Math.min(cellW, Math.max(36, cellH), cellCap));
 
-            // Extreme combos (e.g. Dense 6 cols + 32px gap on a 320px phone) physically
-            // cannot fit the requested gap. Clamp the EFFECTIVE gap only when cells would
-            // drop below a density floor — the requested gap wins at normal sizes, and is
-            // remembered in customGap so it returns on wider screens / other densities.
-            const cellFloor = mode === 'dense' ? 36 : mode === 'compact' ? 40 : mode === 'spacious' ? 56 : 48;
-            let effGap = gap;
-            const gapMaxForFloor = Math.floor((availableW - cols * cellFloor) / Math.max(1, cols - 1));
-            if (effGap > gapMaxForFloor) effGap = Math.max(0, gapMaxForFloor);
-
-            const cellFor = (g, aw) => {
-                // Largest cell that still fits the exact content width.
-                const fit = Math.floor((aw - ((cols - 1) * g)) / cols);
-                if (fit < minCell) return Math.max(36, fit);
-                let cell = Math.min(maxCell, fit);
-                // Redistribute leftover width into cells so the footprint always fills
-                // availableW. Without this, "Large" (3 cols, capped at 98px) rendered a
-                // SMALLER grid than Standard — the cap left the row underfilled.
-                const slack = aw - (cols * cell + (cols - 1) * g);
-                if (slack > 0) cell += Math.floor(slack / cols);
-                return cell;
-            };
-            const cellSize = cellFor(effGap, availableW);
-            let minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + effGap) / (cellSize + effGap)));
-            if (isLargeGap) {
-                // Keep at least the M row count so the L grid footprint never shrinks vs M.
-                const refCell = cellFor(16, availableW);
-                const refRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + 16) / (refCell + 16)));
-                minRows = Math.max(minRows, refRows);
-            }
-            return { mode, cols, minRows, cellSize, gap: effGap };
+            // Row budget comes from the screen height itself: a forced minimum row count
+            // taller than the viewport made the normal-mode fit-scale shrink every cell.
+            // Content taller than one screenful still grows rows via the layout solver.
+            const minRows = rowsRef;
+            return { mode, cols, minRows, cellSize, gap };
         }
 
         const scaleMap = {
