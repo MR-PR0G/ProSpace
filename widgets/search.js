@@ -580,9 +580,7 @@ const SEARCH_INTERNAL_CSS = `
         top: calc(50% + 30px);
         left: 4px;
         right: 4px;
-        background: rgba(13, 16, 26, 0.96);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
+        background: rgba(13, 16, 26, 0.97);
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 16px;
         box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.3);

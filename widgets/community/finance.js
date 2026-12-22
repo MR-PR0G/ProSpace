@@ -3362,7 +3362,7 @@ export default class FinanceWidget extends BaseWidget {
 
         const modal = document.createElement('div');
         modal.id = 'fin-tv-modal';
-        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(6,10,18,0.74); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:12px; box-sizing:border-box;';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(6,10,18,0.78); padding:12px; box-sizing:border-box;';
 
         const stopRealtime = () => {
             if (activeWs) {
@@ -4096,7 +4096,7 @@ export default class FinanceWidget extends BaseWidget {
         const modal = document.createElement('div');
         modal.id = 'fin-diag-modal';
         modal.innerHTML = `
-            <div class="fin-modal-overlay" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:16px;">
+            <div class="fin-modal-overlay" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.70); padding:16px;">
                 <div class="fin-diag-card" style="background:${sheetBg}; border:1px solid ${sheetBorder}; box-shadow:0 24px 48px -12px rgba(0,0,0,0.7); color:${txtMain}; font-family:system-ui,-apple-system,sans-serif; user-select:none;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; border-bottom:1px solid ${sheetBorder}; padding-bottom:10px;">
                         <div style="display:flex; align-items:center; gap:8px;">

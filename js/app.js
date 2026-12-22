@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.35';
-import { StorageEngine } from './storage.js?v=0.7.35';
-import { widgetHub } from './hub.js?v=0.7.35';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.35';
+import { GridEngine } from './grid.js?v=0.7.36';
+import { StorageEngine } from './storage.js?v=0.7.36';
+import { widgetHub } from './hub.js?v=0.7.36';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.36';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.35';
-import '../widgets/shortcut.js?v=0.7.35';
-import '../widgets/search.js?v=0.7.35';
-import '../widgets/checklist.js?v=0.7.35';
-import '../widgets/folder.js?v=0.7.35';
-import '../widgets/clock.js?v=0.7.35';
-import '../widgets/notes.js?v=0.7.35';
-import '../widgets/community/finance.js?v=0.7.35';
-import '../widgets/community/sessions.js?v=0.7.35';
-import '../widgets/community/pomodoro.js?v=0.7.35';
-import '../widgets/community/quote.js?v=0.7.35';
-import '../widgets/community/weather.js?v=0.7.35';
-import '../widgets/community/news.js?v=0.7.35';
-import '../widgets/community/calendar.js?v=0.7.35';
-import '../widgets/community/sober.js?v=0.7.35';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.36';
+import '../widgets/shortcut.js?v=0.7.36';
+import '../widgets/search.js?v=0.7.36';
+import '../widgets/checklist.js?v=0.7.36';
+import '../widgets/folder.js?v=0.7.36';
+import '../widgets/clock.js?v=0.7.36';
+import '../widgets/notes.js?v=0.7.36';
+import '../widgets/community/finance.js?v=0.7.36';
+import '../widgets/community/sessions.js?v=0.7.36';
+import '../widgets/community/pomodoro.js?v=0.7.36';
+import '../widgets/community/quote.js?v=0.7.36';
+import '../widgets/community/weather.js?v=0.7.36';
+import '../widgets/community/news.js?v=0.7.36';
+import '../widgets/community/calendar.js?v=0.7.36';
+import '../widgets/community/sober.js?v=0.7.36';
 
-const APP_VERSION = '0.7.35';
+const APP_VERSION = '0.7.36';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -425,8 +425,13 @@ function applyGlobalStyles() {
     }
 
     const bv = (typeof state.blurValue === 'number') ? state.blurValue : 27;
+    const customIsGradient = state.presetBg === 'custom' && typeof state.customBg === 'string'
+        && (state.customBg.startsWith('linear-gradient') || state.customBg.startsWith('radial-gradient'));
+    // Animated/smooth gradients need no blur filter; applying one to .bg-dynamic forces a
+    // full-screen re-filter on every animation frame.
+    const skipBgBlur = state.presetBg === '2' || customIsGradient;
     if (dynamicBgLayer) {
-        if (bv > 0) {
+        if (bv > 0 && !skipBgBlur) {
             dynamicBgLayer.style.filter = `blur(${bv}px)`;
             dynamicBgLayer.style.transform = 'scale(1.06)';
         } else {
@@ -557,13 +562,13 @@ function setSiblingShift(entry, shiftX, shiftY) {
     if (!entry) return;
     const transform = `translate3d(${shiftX}px, ${shiftY}px, 0)`;
     if (entry.style.transform === transform) return;
-    entry.style.transition = DRAG_SPRING_TRANSITION;
+    if (entry.style.transition !== DRAG_SPRING_TRANSITION) entry.style.transition = DRAG_SPRING_TRANSITION;
     entry.style.transform = transform;
 }
 
 function clearSiblingShift(entry) {
     if (!entry || !entry.style.transform) return;
-    entry.style.transition = DRAG_SPRING_TRANSITION;
+    if (entry.style.transition !== DRAG_SPRING_TRANSITION) entry.style.transition = DRAG_SPRING_TRANSITION;
     entry.style.transform = 'translate3d(0, 0, 0)';
 }
 
@@ -851,11 +856,9 @@ function createWidgetDOM(w) {
     const currentTheme = state.designTheme || 'frosted-glass';
     const isGlass = currentTheme !== 'material3';
     const isLightMode = state.theme === 'light';
-    const isMobile = window.innerWidth <= 768;
     const tint = w.bg || '#ffffff';
 
     if (isGlass) {
-        const glassBlur = isMobile ? 'blur(14px) saturate(160%)' : 'blur(20px) saturate(180%)';
         if (currentTheme === 'liquid-glass') {
             wrapper.style.background = isLightMode
                 ? `linear-gradient(155deg, ${hexToRgba(tint, 0.74)} 0%, ${hexToRgba(tint, 0.48)} 100%)`
@@ -874,8 +877,11 @@ function createWidgetDOM(w) {
                 ? '0 10px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.86)'
                 : '0 12px 28px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.18)';
         }
-        wrapper.style.backdropFilter = glassBlur;
-        wrapper.style.webkitBackdropFilter = glassBlur;
+        // No per-widget backdrop-filter: the background layer is already blurred once
+        // (applyGlobalStyles) and per-widget blur forced a full-screen re-blur on every
+        // drag, sibling shift and popup open/close. Translucent gradients keep the frost.
+        wrapper.style.backdropFilter = 'none';
+        wrapper.style.webkitBackdropFilter = 'none';
     } else {
         // Solid Material 3 surface (Dark or Light) — gently lifted surfaces
         if (isLightMode) {
@@ -948,11 +954,13 @@ function updateEditModeScale() {
                 scaleWrapper.style.width = `${Math.round(gridW * fit)}px`;
                 scaleWrapper.style.height = `${Math.round(gridH * fit)}px`;
                 scaleWrapper.style.transform = `scale(${fit.toFixed(4)})`;
+                scaleWrapper._appliedScale = fit;
             } else {
                 scaleWrapper.style.width = '';
                 scaleWrapper.style.height = '';
                 scaleWrapper.style.transformOrigin = '';
                 scaleWrapper.style.transform = '';
+                scaleWrapper._appliedScale = 1;
             }
         };
         if (fromEditScale) {
@@ -992,6 +1000,7 @@ function updateEditModeScale() {
     targetScale = Math.max(0.35, Math.min(maxAllowedScale, targetScale));
 
     scaleWrapper.style.transform = `scale(${targetScale.toFixed(3)})`;
+    scaleWrapper._appliedScale = targetScale;
 
     if (editPanel) {
         const renderedWsW = Math.round(gridW * targetScale);
@@ -1004,6 +1013,11 @@ function updateEditModeScale() {
 function getWrapperScale() {
     const scaleWrapper = document.getElementById('grid-scale-wrapper');
     if (!scaleWrapper) return 1;
+    // updateEditModeScale() records the exact scale it applied; avoid a getComputedStyle +
+    // DOMMatrix parse on every gesture start.
+    if (Number.isFinite(scaleWrapper._appliedScale) && scaleWrapper._appliedScale > 0) {
+        return scaleWrapper._appliedScale;
+    }
     const style = window.getComputedStyle(scaleWrapper);
     const transform = style.transform || style.webkitTransform;
     if (transform && transform !== 'none') {
@@ -1047,10 +1061,12 @@ function attachInteractionEngine(el, w, instance) {
     let pointerDownTime = 0;
     let widgetLongPressTimer = null;
     let cachedScale = 1;
-    let cachedContainerBounds = null;
     let cachedDeleteZoneRect = null;
     let cachedMergeTargets = [];
     let cachedSiblingDOMs = new Map();
+    let initialWidgetsStateMap = null;
+    let dragLayoutCache = new Map();
+    let cachedMaxDragRows = 0;
     let lastComputedDragLayout = null;
     let lastTargetCol = -1;
     let lastTargetRow = -1;
@@ -1084,14 +1100,17 @@ function attachInteractionEngine(el, w, instance) {
     });
 
     const prepareInteractionContext = (pointerId) => {
-        grid.updateMetrics();
+        // Metrics are kept current by renderGrid / resize / density+gap changes; no need to
+        // recompute & write container styles on every gesture start.
         cachedScale = getWrapperScale() || 1;
-        cachedContainerBounds = container.getBoundingClientRect();
         cachedDeleteZoneRect = deleteZone ? deleteZone.getBoundingClientRect() : null;
         initialWidgetsState = state.widgets.map(item => ({
             id: item.id, type: item.type, isHidden: !!item.isHidden,
             x: item.x, y: item.y, w: item.w, h: item.h
         }));
+        initialWidgetsStateMap = new Map(initialWidgetsState.map(item => [item.id, item]));
+        cachedMaxDragRows = Math.max(grid.minRows, grid.calculateMaxY(initialWidgetsState));
+        dragLayoutCache.clear();
         lastComputedDragLayout = null;
         lastTargetCol = -1;
         lastTargetRow = -1;
@@ -1186,13 +1205,13 @@ function attachInteractionEngine(el, w, instance) {
                 }
 
                 if (isOverDelete) {
-                    if (deleteZone) deleteZone.classList.add('hovered');
+                    if (deleteZone && !deleteZone.classList.contains('hovered')) deleteZone.classList.add('hovered');
                     if (ghost) ghost.classList.remove('active');
                     cachedSiblingDOMs.forEach((otherDOM) => clearSiblingShift(otherDOM));
                     lastComputedDragLayout = null;
                     return;
                 } else {
-                    if (deleteZone) deleteZone.classList.remove('hovered');
+                    if (deleteZone && deleteZone.classList.contains('hovered')) deleteZone.classList.remove('hovered');
                     if (ghost) ghost.classList.add('active');
                 }
 
@@ -1202,7 +1221,7 @@ function attachInteractionEngine(el, w, instance) {
 
                 const effW = Math.max(minW, Math.min(w.w, grid.columns));
                 const effH = Math.max(minH, w.h);
-                const maxDragRows = Math.max(grid.minRows, grid.calculateMaxY(initialWidgetsState || state.widgets));
+                const maxDragRows = cachedMaxDragRows || Math.max(grid.minRows, grid.calculateMaxY(initialWidgetsState || state.widgets));
 
                 targetCol = Math.max(0, Math.min(targetCol, grid.columns - effW));
                 targetRow = Math.max(0, Math.min(targetRow, Math.max(0, maxDragRows - effH)));
@@ -1229,17 +1248,22 @@ function attachInteractionEngine(el, w, instance) {
                 lastTargetRow = targetRow;
 
                 if (!potentialMergeTargetId && initialWidgetsState) {
-                    const layoutRes = grid.computeLiveDragLayout(w.id, targetCol, targetRow, effW, effH, initialWidgetsState);
+                    const cacheKey = `d:${targetCol}:${targetRow}:${effW}:${effH}`;
+                    let layoutRes = dragLayoutCache.get(cacheKey);
+                    if (!layoutRes) {
+                        layoutRes = grid.computeLiveDragLayout(w.id, targetCol, targetRow, effW, effH, initialWidgetsState);
+                        dragLayoutCache.set(cacheKey, layoutRes);
+                    }
                     updateGhost({ id: w.id, x: targetCol, y: targetRow, w: effW, h: effH });
 
                     if (layoutRes.valid) {
-                        el.classList.remove('max-limit-reached');
+                        if (el.classList.contains('max-limit-reached')) el.classList.remove('max-limit-reached');
                         if (ghost) ghost.classList.remove('max-limit-reached');
                         layoutRes.widgets.forEach(lw => {
                             if (lw.id !== w.id && !lw.isHidden) {
                                 const entry = cachedSiblingDOMs.get(lw.id);
                                 if (entry) {
-                                    const orig = initialWidgetsState.find(item => item.id === lw.id);
+                                    const orig = initialWidgetsStateMap.get(lw.id);
                                     if (orig) {
                                         const shiftX = (lw.x - orig.x) * step;
                                         const shiftY = (lw.y - orig.y) * step;
@@ -1250,13 +1274,13 @@ function attachInteractionEngine(el, w, instance) {
                         });
                     } else {
                         // Insufficient space -> red warning frame & keep siblings anchored in place
-                        el.classList.add('max-limit-reached');
+                        if (!el.classList.contains('max-limit-reached')) el.classList.add('max-limit-reached');
                         if (ghost) ghost.classList.add('max-limit-reached');
                         cachedSiblingDOMs.forEach((otherDOM) => clearSiblingShift(otherDOM));
                     }
                     lastComputedDragLayout = layoutRes;
                 } else {
-                    el.classList.remove('max-limit-reached');
+                    if (el.classList.contains('max-limit-reached')) el.classList.remove('max-limit-reached');
                     if (ghost) ghost.classList.remove('max-limit-reached');
                     updateGhost({ id: w.id, x: targetCol, y: targetRow, w: effW, h: effH });
                 }
@@ -1304,21 +1328,26 @@ function attachInteractionEngine(el, w, instance) {
                 updateGhost({ id: w.id, x: w.x, y: w.y, w: gridW, h: gridH });
 
                 if (initialWidgetsState) {
-                    const layoutRes = grid.computeLiveDragLayout(w.id, w.x, w.y, gridW, gridH, initialWidgetsState);
+                    const cacheKey = `r:${w.x}:${w.y}:${gridW}:${gridH}`;
+                    let layoutRes = dragLayoutCache.get(cacheKey);
+                    if (!layoutRes) {
+                        layoutRes = grid.computeLiveDragLayout(w.id, w.x, w.y, gridW, gridH, initialWidgetsState);
+                        dragLayoutCache.set(cacheKey, layoutRes);
+                    }
                     if (!layoutRes.valid) {
                         el.classList.add('max-limit-reached');
                         if (ghost) ghost.classList.add('max-limit-reached');
                         cachedSiblingDOMs.forEach((otherDOM) => clearSiblingShift(otherDOM));
                     } else {
                         if (!isAtLimit) {
-                            el.classList.remove('max-limit-reached');
+                            if (el.classList.contains('max-limit-reached')) el.classList.remove('max-limit-reached');
                             if (ghost) ghost.classList.remove('max-limit-reached');
                         }
                         layoutRes.widgets.forEach(lw => {
                             if (lw.id !== w.id && !lw.isHidden) {
                                 const entry = cachedSiblingDOMs.get(lw.id);
                                 if (entry) {
-                                    const orig = initialWidgetsState.find(item => item.id === lw.id);
+                                    const orig = initialWidgetsStateMap.get(lw.id);
                                     if (orig) {
                                         const shiftX = (lw.x - orig.x) * step;
                                         const shiftY = (lw.y - orig.y) * step;
@@ -1359,7 +1388,12 @@ function attachInteractionEngine(el, w, instance) {
         const wasDragging = isDragging;
         const wasResizing = isResizing;
         const activeVisual = captureInteractionVisual(el);
-        const prevMap = new Map((initialWidgetsState || []).map(item => [item.id, { x: item.x, y: item.y, w: item.w, h: item.h }]));
+        const prevMap = initialWidgetsStateMap
+            ? new Map(Array.from(initialWidgetsStateMap, ([id, item]) => [id, { x: item.x, y: item.y, w: item.w, h: item.h }]))
+            : new Map((initialWidgetsState || []).map(item => [item.id, { x: item.x, y: item.y, w: item.w, h: item.h }]));
+        const stateWidgetMap = new Map((state.widgets || []).map(item => [item.id, item]));
+        initialWidgetsStateMap = null;
+        dragLayoutCache.clear();
         const overDeleteZone = !!(deleteZone && deleteZone.classList.contains('hovered'));
         const mergeTargetId = potentialMergeTargetId;
         potentialMergeTargetId = null;
@@ -1368,6 +1402,7 @@ function attachInteractionEngine(el, w, instance) {
         isResizing = false;
         cachedSiblingDOMs.clear();
         cachedMergeTargets = [];
+        cachedMaxDragRows = 0;
         if (deleteZone) deleteZone.classList.remove('hovered');
         if (ghost) ghost.classList.remove('active', 'max-limit-reached');
         el.classList.remove('dragging', 'resizing', 'burn-effect', 'max-limit-reached');
@@ -1427,7 +1462,7 @@ function attachInteractionEngine(el, w, instance) {
                 rejectedMove = true;
             } else if (lastComputedDragLayout && lastComputedDragLayout.widgets) {
                 lastComputedDragLayout.widgets.forEach(lw => {
-                    const target = state.widgets.find(item => item.id === lw.id);
+                    const target = stateWidgetMap.get(lw.id);
                     if (target) {
                         target.x = lw.x;
                         target.y = lw.y;
@@ -1446,7 +1481,7 @@ function attachInteractionEngine(el, w, instance) {
                 const res = grid.computeLiveDragLayout(w.id, candX, candY, w.w, w.h, state.widgets);
                 if (res.valid) {
                     res.widgets.forEach(lw => {
-                        const target = state.widgets.find(item => item.id === lw.id);
+                        const target = stateWidgetMap.get(lw.id);
                         if (target) { target.x = lw.x; target.y = lw.y; target.w = lw.w; target.h = lw.h; }
                     });
                 } else {
@@ -1462,7 +1497,7 @@ function attachInteractionEngine(el, w, instance) {
                 rejectedMove = true;
             } else if (lastComputedDragLayout && lastComputedDragLayout.widgets) {
                 lastComputedDragLayout.widgets.forEach(lw => {
-                    const target = state.widgets.find(item => item.id === lw.id);
+                    const target = stateWidgetMap.get(lw.id);
                     if (target) {
                         target.x = lw.x;
                         target.y = lw.y;
@@ -1482,7 +1517,7 @@ function attachInteractionEngine(el, w, instance) {
                 const res = grid.computeLiveDragLayout(w.id, w.x, w.y, nextW, nextH, state.widgets);
                 if (res.valid) {
                     res.widgets.forEach(lw => {
-                        const target = state.widgets.find(item => item.id === lw.id);
+                        const target = stateWidgetMap.get(lw.id);
                         if (target) { target.x = lw.x; target.y = lw.y; target.w = lw.w; target.h = lw.h; }
                     });
                 } else {
@@ -1496,7 +1531,7 @@ function attachInteractionEngine(el, w, instance) {
 
         if (rejectedMove && initialWidgetsState) {
             initialWidgetsState.forEach(orig => {
-                const target = state.widgets.find(item => item.id === orig.id);
+                const target = stateWidgetMap.get(orig.id);
                 if (target) { target.x = orig.x; target.y = orig.y; target.w = orig.w; target.h = orig.h; }
             });
             initialWidgetsState = null;
@@ -1766,14 +1801,14 @@ function setupGlobalLongPressSensor() {
                 el.classList.remove('active');
                 // Pop our dialog-state back (keeps us alive)
                 history.back();
-                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180);
+                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 120);
             };
         }
         if (confirmBtn) {
             confirmBtn.onclick = () => {
                 pwaExitConfirmShowing = false;
                 el.classList.remove('active');
-                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180);
+                setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 120);
                 // Pop our entry so the next back closes the app
                 history.back();
                 setTimeout(() => {
@@ -1797,7 +1832,7 @@ function setupGlobalLongPressSensor() {
         if (!pwaExitConfirmShowing) return;
         pwaExitConfirmShowing = false;
         const el = document.getElementById('pwa-exit-confirm');
-        if (el) { el.classList.remove('active'); setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 180); }
+        if (el) { el.classList.remove('active'); setTimeout(() => { el.style.display = 'none'; el.classList.remove('active'); }, 120); }
     };
 
     // On boot: push an initial history entry so the first back-press is intercepted
@@ -1840,7 +1875,7 @@ function setupGlobalLongPressSensor() {
                 else if (openOverlay.classList) {
                     if (openOverlay.classList.contains('is-open')) openOverlay.classList.remove('is-open');
                     if (openOverlay.classList.contains('active')) openOverlay.classList.remove('active');
-                    setTimeout(() => { if (openOverlay.isConnected) openOverlay.remove(); }, 200);
+                    setTimeout(() => { if (openOverlay.isConnected) openOverlay.remove(); }, 120);
                 }
             } catch (_) {}
             history.pushState(null, '');
@@ -4810,7 +4845,6 @@ window.openFolderPopup = function(folderId) {
                     dummy.style.left = `${e.clientX - 46}px`;
                     dummy.style.top = `${e.clientY - 46}px`;
                     dummy.style.background = 'rgba(255,255,255,0.15)';
-                    dummy.style.backdropFilter = 'blur(10px)';
                     dummy.style.pointerEvents = 'none';
                     container.appendChild(dummy);
 
@@ -4953,6 +4987,7 @@ window.openFolderPopup = function(folderId) {
 
 window.closeFolderPopup = function() {
     if (!folderOverlay || folderOverlay.style.display === 'none') return;
+    if (folderOverlay.classList.contains('is-closing')) return;
     if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
     if (folderOpenFallbackTimer) { clearTimeout(folderOpenFallbackTimer); folderOpenFallbackTimer = null; }
     if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
@@ -4970,11 +5005,11 @@ window.closeFolderPopup = function() {
             const toY = (sourceRect.top + sourceRect.height / 2) - (cardRect.top + cardRect.height / 2);
             const toSX = Math.min(1, Math.max(0.12, sourceRect.width / cardRect.width));
             const toSY = Math.min(1, Math.max(0.12, sourceRect.height / cardRect.height));
-            card.style.transition = 'transform 0.14s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.11s ease';
+            card.style.transition = 'transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.09s ease';
             card.style.transform = `translate3d(${toX.toFixed(2)}px, ${toY.toFixed(2)}px, 0) scale(${toSX.toFixed(3)}, ${toSY.toFixed(3)})`;
             card.style.opacity = '0';
         } else {
-            card.style.transition = 'transform 0.13s ease, opacity 0.1s ease';
+            card.style.transition = 'transform 0.11s ease, opacity 0.08s ease';
             card.style.transform = 'scale(0.9)';
             card.style.opacity = '0';
         }
@@ -4989,7 +5024,7 @@ window.closeFolderPopup = function() {
             card.style.transform = '';
             card.style.opacity = '';
         }
-    }, 150);
+    }, 120);
 };
 
 const FINANCE_ASSET_ICONS = {
@@ -5866,12 +5901,13 @@ function openWidgetInfo(wOrMeta) {
 function closeWidgetInfo() {
     const modal = document.getElementById('widget-info-modal');
     if (!modal) return;
+    if (modal.classList.contains('is-closing')) return;
     modal.classList.add('is-closing');
     modal.classList.remove('active');
     setTimeout(() => {
         modal.style.display = 'none';
         modal.classList.remove('is-closing');
-    }, 150);
+    }, 110);
 }
 
 function isNewerVersion(remote, current) {
@@ -5925,7 +5961,7 @@ function hideUpdateSplash() {
     setTimeout(() => {
         splash.style.display = 'none';
         splash.classList.remove('is-closing');
-    }, 200);
+    }, 130);
 }
 
 function waitForServiceWorkerState(worker, wantedStates, timeoutMs) {

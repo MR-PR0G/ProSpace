@@ -193,13 +193,26 @@ body.grid-layout-changing .grid-cell-visual {
 }
 
 /* Interaction fast-path: freeze inner widget animations/transitions while dragging/resizing
-   so contents don't repaint mid-gesture. The glass material itself is intentionally kept:
-   removing backdrop-filter made every widget visibly lose its frost the moment it was grabbed. */
+   so contents don't repaint mid-gesture. Widgets intentionally have no backdrop-filter of
+   their own: the background layer is already blurred once, which keeps drag/popup frames
+   cheap instead of forcing a full-screen re-blur for every widget. */
 body.is-interacting .widget-content *,
 .widget-wrapper.dragging .widget-content *,
 .widget-wrapper.resizing .widget-content * {
     animation: none !important;
     transition: none !important;
+}
+body.is-interacting .bg-dynamic,
+body.edit-mode .bg-dynamic {
+    animation-play-state: paused;
+}
+body.is-interacting #ghost-guide {
+    transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bg-dynamic {
+        animation: none !important;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -236,11 +249,11 @@ body.edit-mode .widget-content * {
 }
 body.edit-mode .widget-wrapper.dragging,
 body.edit-mode .widget-wrapper.is-settling {
-    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
 }
 body.light-mode.edit-mode .widget-wrapper.dragging,
 body.light-mode.edit-mode .widget-wrapper.is-settling {
-    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
 }
 body.edit-mode .widget-wrapper.dragging > .widget-content,
 body.edit-mode .widget-wrapper.resizing > .widget-content,
@@ -278,8 +291,7 @@ body.edit-mode .widget-wrapper.is-settling > .widget-content {
 .resize-handle {
     position: absolute; right: -9px; bottom: -9px; width: 34px; height: 34px;
     cursor: se-resize; display: none; z-index: 35;
-    background: rgba(27, 32, 44, 0.86); border: 1px solid rgba(255, 255, 255, 0.17);
-    backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
+    background: rgba(27, 32, 44, 0.92); border: 1px solid rgba(255, 255, 255, 0.17);
     border-radius: 50%; touch-action: none; color: var(--text-primary);
     box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease;
@@ -304,9 +316,8 @@ body.edit-mode .resize-handle { display: block; }
     position: fixed;
     bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
     left: max(16px, calc(env(safe-area-inset-left, 0px) + 14px));
-    background: rgba(239, 68, 68, 0.18);
+    background: rgba(239, 68, 68, 0.28);
     border: 1px solid rgba(239, 68, 68, 0.35);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     width: 38px; height: 38px; border-radius: 50%; color: white; font-size: 17px;
     display: flex; align-items: center; justify-content: center;
     z-index: 2510; opacity: 0; pointer-events: none;
@@ -360,8 +371,7 @@ body.edit-mode.shelf-collapsed #done-btn {
     opacity: 0;
     width: clamp(320px, max(74vw, var(--edit-ws-w, 600px)), 1120px);
     max-width: calc(100vw - 24px);
-    background: var(--panel-bg); border: 1px solid var(--panel-border);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: rgba(30, 34, 44, 0.90); border: 1px solid var(--panel-border);
     border-radius: 22px; padding: 10px 14px; z-index: 2000;
     box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.35);
     will-change: transform, opacity;
@@ -371,6 +381,9 @@ body.edit-mode.shelf-collapsed #done-btn {
     max-height: 284px;
     overflow: hidden;
     box-sizing: border-box;
+}
+body.light-mode #edit-panel {
+    background: rgba(255, 255, 255, 0.94);
 }
 body.edit-mode #edit-panel {
     transform: translate3d(-50%, 0, 0);
@@ -924,9 +937,7 @@ body.edit-mode #edit-panel {
     transform: translateX(-50%);
     width: calc(100% - 32px);
     max-width: 420px;
-    background: rgba(30, 34, 44, 0.78);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    background: rgba(30, 34, 44, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 20px;
     padding: 10px 14px;
@@ -1974,8 +1985,8 @@ body.light-mode #edit-finance-add-select option {
 #modal-overlay {
     padding: 14px;
     box-sizing: border-box;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 #edit-modal {
     background: var(--modal-bg);
@@ -2307,10 +2318,6 @@ body.edit-mode .widget-wrapper.shake-locked { box-shadow: 0 0 15px rgba(239, 68,
 /* Floating Spotlight Search Bar & Trigger */
 /* Mobile and Touch Responsive Enhancements */
 @media (max-width: 768px) {
-    .widget-wrapper {
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-    }
     body.edit-mode #app-container {
         top: max(38px, calc(env(safe-area-inset-top, 0px) + 28px));
         bottom: 302px;
@@ -2327,8 +2334,6 @@ body.edit-mode .widget-wrapper.shake-locked { box-shadow: 0 0 15px rgba(239, 68,
         border-radius: 20px !important;
         width: calc(100vw - 16px) !important;
         max-width: calc(100vw - 16px) !important;
-        backdrop-filter: blur(10px) !important;
-        -webkit-backdrop-filter: blur(10px) !important;
     }
     #edit-panel:not(.expanded):not(.collapsed) {
         height: clamp(244px, 36dvh, 270px) !important;
@@ -2408,9 +2413,7 @@ body.edit-mode .edit-hint-pill {
     transform: translateX(-50%);
     width: calc(100% - 32px);
     max-width: 420px;
-    background: rgba(30, 34, 44, 0.72);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    background: rgba(30, 34, 44, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 22px;
     padding: 10px 14px;
@@ -2554,9 +2557,8 @@ body.edit-mode .web-install-banner {
     pointer-events: auto;
 }
 #folder-popup-card {
-    background: var(--panel-bg);
+    background: rgba(30, 34, 44, 0.86);
     border: 1px solid var(--panel-border);
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     padding: 26px 20px;
     border-radius: 28px;
     width: 370px;
@@ -2568,6 +2570,9 @@ body.edit-mode .web-install-banner {
     transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
     box-sizing: border-box;
     margin: 0 auto;
+}
+body.light-mode #folder-popup-card {
+    background: rgba(255, 255, 255, 0.94);
 }
 #folder-popup-title {
     color: var(--text-primary);
@@ -2615,20 +2620,46 @@ body.edit-mode .web-install-banner {
 @media (prefers-reduced-motion: reduce) {
     #folder-overlay-view.active .folder-expanded-item { animation: none !important; }
 }
+@media (max-width: 900px), (pointer: coarse) {
+    /* Mobile performance policy: full-screen backdrop-filter forces the compositor to
+       re-blur the whole viewport whenever an overlay opens/closes or content beneath
+       changes. The background layer is already blurred, so dim with solid color instead. */
+    #folder-overlay-view,
+    #about-modal,
+    #widget-info-modal,
+    #modal-overlay,
+    #skin-backup-modal,
+    #skin-plus-modal,
+    #custom-gradient-modal,
+    #pwa-install-modal,
+    #pwa-exit-confirm,
+    .update-splash-overlay,
+    .sb-modal-overlay,
+    .wms-modal-backdrop,
+    .news-modal-overlay,
+    .wtr-modal-overlay,
+    .cal-modal-overlay,
+    .fin-modal-overlay,
+    .search-dropdown-menu {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+}
+
 @media (max-width: 768px) {
     #folder-overlay-view {
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-    }
-    #folder-popup-card {
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        background: rgba(0, 0, 0, 0.58);
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
     }
     #about-modal,
     #widget-info-modal,
     #modal-overlay {
-        backdrop-filter: blur(8px) !important;
-        -webkit-backdrop-filter: blur(8px) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+    #widget-info-modal {
+        background: rgba(0, 0, 0, 0.66);
     }
 }
 .folder-expanded-icon-box {
@@ -2662,9 +2693,8 @@ body.edit-mode .web-install-banner {
 /* Floating Quick Actions Menu for Widgets */
 #widget-quick-menu {
     position: fixed;
-    background: var(--panel-bg);
+    background: rgba(30, 34, 44, 0.94);
     border: 1px solid var(--panel-border);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-radius: 18px;
     padding: 6px;
     display: none;
@@ -2675,6 +2705,9 @@ body.edit-mode .web-install-banner {
     min-width: 170px;
     transform-origin: center center;
     animation: quickMenuPop 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+body.light-mode #widget-quick-menu {
+    background: rgba(255, 255, 255, 0.96);
 }
 @keyframes quickMenuPop {
     0% { opacity: 0; transform: scale(0.92); }
@@ -2730,14 +2763,14 @@ body.edit-mode .web-install-banner {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     z-index: 10100;
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.12s ease;
+    transition: opacity 0.1s ease;
 }
 /* On close, stop re-blurring the fullscreen backdrop every frame while fading */
 #widget-info-modal.is-closing {
@@ -2895,9 +2928,7 @@ body.edit-mode .web-install-banner {
     justify-content: center;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    transition: opacity 0.14s ease;
     user-select: none;
     -webkit-user-select: none;
 }
@@ -3028,9 +3059,7 @@ body.edit-mode .web-install-banner {
     top: max(20px, calc(env(safe-area-inset-top, 0px) + 16px));
     left: 50%;
     transform: translateX(-50%) translateY(-35px);
-    background: rgba(15, 23, 42, 0.88);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: rgba(15, 23, 42, 0.94);
     border: 1px solid rgba(59, 130, 246, 0.4);
     box-shadow: 0 12px 35px rgba(0, 0, 0, 0.4), 0 0 15px rgba(59, 130, 246, 0.2);
     padding: 10px 18px;
@@ -3635,10 +3664,8 @@ body.edit-mode .web-install-banner {
     max-width: min(92vw, 420px);
     padding: 10px 16px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.92);
+    background: rgba(15, 23, 42, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     color: #f8fafc;
     font-size: 12.5px;

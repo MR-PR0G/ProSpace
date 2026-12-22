@@ -814,7 +814,7 @@ const SOBER_STYLES_CSS = `
         border-radius: 26px;
         box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
         opacity: 1; transform: translateY(10px) scale(0.99);
-        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease;
+        transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.11s ease;
     }
     .sb-modal-overlay.is-open .sb-modal-sheet { opacity: 1; transform: none; }
     body.light-mode .sb-modal-overlay {
@@ -1835,7 +1835,7 @@ export default class SoberWidget extends BaseWidget {
             modal.remove();
             return;
         }
-        setTimeout(() => { if (modal.isConnected) modal.remove(); }, 150);
+        setTimeout(() => { if (modal.isConnected) modal.remove(); }, 110);
     }
 
     _bindModalEvents(overlay) {

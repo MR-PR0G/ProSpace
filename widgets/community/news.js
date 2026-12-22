@@ -243,7 +243,7 @@ const NEWS_STYLES_CSS = `
     }
     .news-modal-overlay {
         position: fixed; inset: 0; z-index: 99999;
-        background: rgba(0,0,0,0.62); backdrop-filter: blur(8px);
+        background: rgba(0,0,0,0.68);
         display: flex; align-items: center; justify-content: center;
         padding: 16px;
     }
