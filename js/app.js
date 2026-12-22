@@ -1,31 +1,42 @@
-import { GridEngine } from './grid.js?v=0.7.37';
-import { StorageEngine } from './storage.js?v=0.7.37';
-import { widgetHub } from './hub.js?v=0.7.37';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.37';
+import { GridEngine } from './grid.js?v=0.7.38';
+import { StorageEngine } from './storage.js?v=0.7.38';
+import { widgetHub } from './hub.js?v=0.7.38';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.38';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.37';
-import '../widgets/shortcut.js?v=0.7.37';
-import '../widgets/search.js?v=0.7.37';
-import '../widgets/checklist.js?v=0.7.37';
-import '../widgets/folder.js?v=0.7.37';
-import '../widgets/clock.js?v=0.7.37';
-import '../widgets/notes.js?v=0.7.37';
-import '../widgets/community/finance.js?v=0.7.37';
-import '../widgets/community/sessions.js?v=0.7.37';
-import '../widgets/community/pomodoro.js?v=0.7.37';
-import '../widgets/community/quote.js?v=0.7.37';
-import '../widgets/community/weather.js?v=0.7.37';
-import '../widgets/community/news.js?v=0.7.37';
-import '../widgets/community/calendar.js?v=0.7.37';
-import '../widgets/community/sober.js?v=0.7.37';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.38';
+import '../widgets/shortcut.js?v=0.7.38';
+import '../widgets/search.js?v=0.7.38';
+import '../widgets/checklist.js?v=0.7.38';
+import '../widgets/folder.js?v=0.7.38';
+import '../widgets/clock.js?v=0.7.38';
+import '../widgets/notes.js?v=0.7.38';
+import '../widgets/community/finance.js?v=0.7.38';
+import '../widgets/community/sessions.js?v=0.7.38';
+import '../widgets/community/pomodoro.js?v=0.7.38';
+import '../widgets/community/quote.js?v=0.7.38';
+import '../widgets/community/weather.js?v=0.7.38';
+import '../widgets/community/news.js?v=0.7.38';
+import '../widgets/community/calendar.js?v=0.7.38';
+import '../widgets/community/sober.js?v=0.7.38';
 
-const APP_VERSION = '0.7.37';
+const APP_VERSION = '0.7.38';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
 window.state = state;
 window.appState = state;
+
+// Low-end device detection: skip entrance/jitter animations on weak phones.
+let isLowEndDevice = false;
+try {
+    const mem = navigator.deviceMemory || 0;
+    const cores = navigator.hardwareConcurrency || 0;
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    isLowEndDevice = mem <= 2 || cores <= 2 || isCoarse;
+} catch (_) {}
+window.isLowEndDevice = isLowEndDevice;
+if (isLowEndDevice && document.body) document.body.classList.add('low-end-device');
 
 let _prospaceToastTimer = null;
 window.showToast = function showToast(message, duration = 2800) {
@@ -192,6 +203,7 @@ function recenterDefaultLayout(widgets, cols) {
 
 async function init() {
     window.__prospaceBooted = true;
+    if (document.body) document.body.classList.toggle('low-end-device', !!isLowEndDevice);
     try { sessionStorage.removeItem('prospace_auto_recover'); } catch (_) {}
     container = document.getElementById('grid-container');
     blurOverlay = document.getElementById('blur-overlay');
@@ -557,8 +569,8 @@ function syncAllWidgetsDomWithoutRebuild() {
 // Shorter than the drop/settle springs: siblings must track the pointer closely
 // during an active drag instead of trailing ~300ms behind it.
 const DRAG_SPRING_TRANSITION = 'transform 0.18s cubic-bezier(0.22, 1.1, 0.36, 1)';
-const DROP_SPRING_TRANSITION = 'transform 0.34s cubic-bezier(0.22, 1.12, 0.36, 1)';
-const REJECT_SPRING_TRANSITION = 'transform 0.32s cubic-bezier(0.22, 1.08, 0.36, 1)';
+const DROP_SPRING_TRANSITION = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+const REJECT_SPRING_TRANSITION = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
 
 function setSiblingShift(entry, shiftX, shiftY) {
     if (!entry) return;
@@ -2800,7 +2812,14 @@ window.toggleEditMode = function(forceState = null) {
     const nextEditMode = forceState !== null ? !!forceState : !state.editMode;
     if (nextEditMode === state.editMode) return;
     state.editMode = nextEditMode;
+    // Freeze all widget/layout transitions during the edit-mode toggle so widgets don't
+    // "dance" (simultaneously animate left/top/width/height) when entering or leaving edit mode.
+    document.body.classList.add('edit-mode-transitioning');
     document.body.classList.toggle('edit-mode', state.editMode);
+    // Release the freeze after one frame so subsequent drags/reorders animate normally.
+    requestAnimationFrame(() => {
+        document.body.classList.remove('edit-mode-transitioning');
+    });
     if (!state.editMode) {
         closeModal();
         const editPanel = document.getElementById('edit-panel');

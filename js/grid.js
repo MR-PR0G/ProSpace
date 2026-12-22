@@ -32,10 +32,13 @@ export class GridEngine {
         const overrideGap = hasOverride ? Math.max(0, Math.min(64, Math.round(Number(gapOverride)))) : null;
 
         if (isMobile) {
-            // L gap: slightly larger grid footprint at every density (cells shrink a touch more, grid grows a touch).
+            // #app-container pads 16px on both sides in normal mode, so the grid's exact
+            // content width is viewport - 32. The footprint fills it precisely at every
+            // density/gap, which keeps the grid perfectly centered with symmetric margins
+            // and lets density/gap changes only redistribute cell vs gap size, never total size.
             const isLargeGap = overrideGap !== null && overrideGap >= 28;
-            const availableW = Math.max(280, width - 24) + (isLargeGap ? 14 : 0);
-            const availableH = Math.max(300, height - (height < 700 ? 70 : 90)) + (isLargeGap ? 10 : 0);
+            const availableW = Math.max(280, width - 32);
+            const availableH = Math.max(300, height - (height < 700 ? 70 : 90));
 
             let cols = 4;
             let gap = 12;
@@ -60,19 +63,36 @@ export class GridEngine {
             }
             if (overrideGap !== null) gap = overrideGap;
 
+            // Extreme combos (e.g. Dense 6 cols + 32px gap on a 320px phone) physically
+            // cannot fit the requested gap. Clamp the EFFECTIVE gap only when cells would
+            // drop below a density floor — the requested gap wins at normal sizes, and is
+            // remembered in customGap so it returns on wider screens / other densities.
+            const cellFloor = mode === 'dense' ? 36 : mode === 'compact' ? 40 : mode === 'spacious' ? 56 : 48;
+            let effGap = gap;
+            const gapMaxForFloor = Math.floor((availableW - cols * cellFloor) / Math.max(1, cols - 1));
+            if (effGap > gapMaxForFloor) effGap = Math.max(0, gapMaxForFloor);
+
             const cellFor = (g, aw) => {
-                const c = Math.floor((aw - ((cols - 1) * g)) / cols);
-                return Math.max(Math.min(minCell, Math.max(36, c)), Math.min(maxCell, c));
+                // Largest cell that still fits the exact content width.
+                const fit = Math.floor((aw - ((cols - 1) * g)) / cols);
+                if (fit < minCell) return Math.max(36, fit);
+                let cell = Math.min(maxCell, fit);
+                // Redistribute leftover width into cells so the footprint always fills
+                // availableW. Without this, "Large" (3 cols, capped at 98px) rendered a
+                // SMALLER grid than Standard — the cap left the row underfilled.
+                const slack = aw - (cols * cell + (cols - 1) * g);
+                if (slack > 0) cell += Math.floor(slack / cols);
+                return cell;
             };
-            const cellSize = cellFor(gap, availableW);
-            let minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + gap) / (cellSize + gap)));
-            if (overrideGap !== null && overrideGap >= 28) {
+            const cellSize = cellFor(effGap, availableW);
+            let minRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + effGap) / (cellSize + effGap)));
+            if (isLargeGap) {
                 // Keep at least the M row count so the L grid footprint never shrinks vs M.
-                const refCell = cellFor(16, availableW - 14);
-                const refRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor(((availableH - 10) + 16) / (refCell + 16)));
+                const refCell = cellFor(16, availableW);
+                const refRows = Math.max(mode === 'spacious' ? 4 : 6, Math.floor((availableH + 16) / (refCell + 16)));
                 minRows = Math.max(minRows, refRows);
             }
-            return { mode, cols, minRows, cellSize, gap };
+            return { mode, cols, minRows, cellSize, gap: effGap };
         }
 
         const scaleMap = {
@@ -146,7 +166,9 @@ export class GridEngine {
         this.cols = m.cols;
         this.minRows = m.minRows;
         this.CELL_SIZE = m.cellSize;
-        this.GAP = this.customGap !== null ? this.customGap : m.gap;
+        // Effective gap (may be clamped on extreme density+gap+width combos) so every
+        // position/size computation stays consistent with CELL_SIZE and never overflows.
+        this.GAP = m.gap;
         this.rows = this.minRows;
         this.syncContainerDimensions();
     }
