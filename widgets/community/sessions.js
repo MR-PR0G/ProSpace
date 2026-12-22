@@ -66,12 +66,12 @@ export function computeMarketSessionsStatus(now = new Date()) {
         } else if (isOpen) {
             const elapsed = z.totalMins - openM;
             progress = Math.max(3, Math.min(99, Math.round((elapsed / durationM) * 100)));
-            subLabel = `Closes in ${formatDuration(closeM - z.totalMins)}`;
+            subLabel = `${formatDuration(closeM - z.totalMins)} left`;
         } else {
             let minsToOpen = openM - z.totalMins;
             if (minsToOpen <= 0) minsToOpen += 24 * 60;
             if (isCityWeekend) subLabel = 'Next Week';
-            else subLabel = `Opens in ${formatDuration(minsToOpen)}`;
+            else subLabel = `in ${formatDuration(minsToOpen)}`;
         }
 
         const timeStr = `${String(z.hour).padStart(2, '0')}:${String(z.minute).padStart(2, '0')}`;
@@ -336,7 +336,7 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
                     <span class="wms-dot"></span>
                 </div>
                 <div class="wms-time">${s.timeStr}</div>
-                <div class="wms-sub">${s.isOpen ? 'OPEN · ' + s.subLabel.replace('Closes in ', '') : s.subLabel}</div>
+                <div class="wms-sub">${s.isOpen ? 'OPEN · ' + s.subLabel : s.subLabel}</div>
                 ${s.isOpen ? `<div class="wms-bar"><div class="wms-bar-fill" style="width:${s.progress}%"></div></div>` : ''}
             </div>
         `).join('');
@@ -344,7 +344,7 @@ export default class WorldMarketSessionsWidget extends BaseWidget {
             <div class="wms-wrap" id="wms-wrap-${id}">
                 <div class="wms-head">
                     <div class="wms-title-group">
-                        <span class="wms-title">Market Sessions</span>
+                        <span class="wms-title">${w >= 3 ? 'Market Sessions' : 'Sessions'}</span>
                     </div>
                     ${badgeHtml}
                 </div>

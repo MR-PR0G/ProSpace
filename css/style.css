@@ -74,7 +74,7 @@ body, html {
     position: relative;
     z-index: 10;
     overflow: hidden;
-    padding: max(22px, calc(env(safe-area-inset-top, 0px) + 12px)) 16px max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px)) 16px;
+    padding: max(22px, calc(env(safe-area-inset-top, 0px) + 12px)) 16px max(22px, calc(env(safe-area-inset-bottom, 0px) + 12px)) 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -124,6 +124,11 @@ body.low-end-device #edit-modal,
 body.low-end-device #folder-overlay-view.active .folder-expanded-item,
 body.low-end-device .widget-wrapper {
     animation: none !important;
+}
+/* Weak GPUs: the shared edit-mode frost layer also drops to a cheap radius. */
+body.low-end-device.edit-mode #blur-overlay {
+    backdrop-filter: blur(4px) saturate(110%);
+    -webkit-backdrop-filter: blur(4px) saturate(110%);
 }
 
 body.edit-mode #blur-overlay {

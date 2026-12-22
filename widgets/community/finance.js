@@ -2652,7 +2652,6 @@ export default class FinanceWidget extends BaseWidget {
                     </span>
                     <span class="fin-asset-sym">${badgeSymbol}</span>
                     ${(count === 1 && !isNarrow) ? `<span class="fin-asset-fullname">${trackedAssets[0].name}</span>` : ''}
-                    <span class="fin-currency-indicator">${hasAnyIRT ? 'TMN' : 'USD'}</span>
                 </div>
                 <div class="fin-controls-right">
                     <button type="button" class="fin-icon-btn" id="fin-tv-${id}" title="Open Full Pro Terminal & TradingView" aria-label="TradingView Chart">

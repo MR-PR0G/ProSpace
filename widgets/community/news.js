@@ -121,7 +121,8 @@ const NEWS_STYLES_CSS = `
         border: 1px solid rgba(255, 255, 255, 0.12);
         color: var(--text-primary); font-size: 10.5px; font-weight: 700;
         cursor: pointer; transition: background 0.15s, border-color 0.15s;
-        max-width: 76%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        max-width: 76%; overflow: hidden; line-height: 1.35;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     }
     .news-region-pill:hover {
         background: rgba(255, 255, 255, 0.15);
@@ -222,7 +223,8 @@ const NEWS_STYLES_CSS = `
     }
     .news-source-tag {
         font-weight: 700; color: #38bdf8;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%;
+        overflow: hidden; max-width: 65%; line-height: 1.35;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     }
     body.light-mode .news-source-tag {
         color: #0284c7;
@@ -233,7 +235,8 @@ const NEWS_STYLES_CSS = `
     }
     .news-compact-title {
         font-size: 11.5px; font-weight: 600; color: var(--text-primary);
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
+        overflow: hidden; flex: 1; min-width: 0; line-height: 1.4;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     }
     .news-empty-state {
         flex: 1; display: flex; flex-direction: column; align-items: center;
