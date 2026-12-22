@@ -16,29 +16,29 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.40" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.40">
-    <link rel="modulepreload" href="js/grid.js?v=0.7.40">
-    <link rel="modulepreload" href="js/storage.js?v=0.7.40">
-    <link rel="modulepreload" href="js/hub.js?v=0.7.40">
-    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.40">
+    <link rel="preload" href="css/style.css?v=0.7.41" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.41">
+    <link rel="modulepreload" href="js/grid.js?v=0.7.41">
+    <link rel="modulepreload" href="js/storage.js?v=0.7.41">
+    <link rel="modulepreload" href="js/hub.js?v=0.7.41">
+    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.41">
     <link rel="modulepreload" href="js/icon_cache.js">
     <link rel="modulepreload" href="widgets/base.js">
-    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/search.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/folder.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/clock.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/notes.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.40">
-    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.40">
-    <link rel="stylesheet" href="css/style.css?v=0.7.40">
+    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/search.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/folder.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/clock.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/notes.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.41">
+    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.41">
+    <link rel="stylesheet" href="css/style.css?v=0.7.41">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -99,7 +99,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.40', { updateViaCache: 'none' }).then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.41', { updateViaCache: 'none' }).then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -347,6 +347,18 @@
                             <button type="button" class="ws-gap-btn" data-gap="32" title="Large gap">L</button>
                         </div>
                     </div>
+                    <div style="margin-top:12px; display:flex; flex-direction:column; gap:6px;">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" id="export-cfg-btn" style="flex:1; min-width:64px; padding:7px 6px; border-radius:9px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:11px; font-weight:600; cursor:pointer;">Export</button>
+                            <button type="button" id="import-cfg-btn" style="flex:1; min-width:64px; padding:7px 6px; border-radius:9px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:11px; font-weight:600; cursor:pointer;">Import</button>
+                            <button type="button" id="gist-push-btn" title="Push workspace backup to a private GitHub Gist" style="flex:1; min-width:64px; padding:7px 6px; border-radius:9px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.16); color:#7db4ff; font-size:11px; font-weight:600; cursor:pointer;">Push Gist</button>
+                            <button type="button" id="gist-pull-btn" title="Restore workspace backup from GitHub Gist" style="flex:1; min-width:64px; padding:7px 6px; border-radius:9px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.16); color:#7db4ff; font-size:11px; font-weight:600; cursor:pointer;">Pull Gist</button>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <input type="password" id="gist-token-input" placeholder="GitHub token (gist)" autocomplete="off" style="flex:1; min-width:0; padding:7px 8px; border-radius:9px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:11px; box-sizing:border-box;">
+                            <input type="text" id="gist-id-input" placeholder="Gist ID" autocomplete="off" style="flex:1; min-width:0; padding:7px 8px; border-radius:9px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:11px; box-sizing:border-box;">
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -446,21 +458,6 @@
                         <span class="theme-card-badge soon-badge">Soon</span>
                     </div>
                 </div>
-            </div>
-
-            <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px;">
-                <div style="font-size: 10.5px; font-weight: 700; color: var(--text-secondary); letter-spacing: 0.06em;">BACKUP &amp; CLOUD SYNC</div>
-                <div style="display: flex; gap: 8px;">
-                    <button type="button" id="export-cfg-btn" style="flex:1; padding:9px 10px; border-radius:10px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:12px; font-weight:600; cursor:pointer;">Export JSON</button>
-                    <button type="button" id="import-cfg-btn" style="flex:1; padding:9px 10px; border-radius:10px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:12px; font-weight:600; cursor:pointer;">Import JSON</button>
-                </div>
-                <input type="password" id="gist-token-input" placeholder="GitHub token (gist scope)" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:12px; box-sizing:border-box; width:100%;">
-                <input type="text" id="gist-id-input" placeholder="Gist ID (auto-filled after first push)" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:12px; box-sizing:border-box; width:100%;">
-                <div style="display: flex; gap: 8px;">
-                    <button type="button" id="gist-push-btn" style="flex:1; padding:9px 10px; border-radius:10px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.16); color:#7db4ff; font-size:12px; font-weight:600; cursor:pointer;">Push to GitHub Gist</button>
-                    <button type="button" id="gist-pull-btn" style="flex:1; padding:9px 10px; border-radius:10px; border:1px solid rgba(59,130,246,0.45); background:rgba(59,130,246,0.16); color:#7db4ff; font-size:12px; font-weight:600; cursor:pointer;">Pull from GitHub Gist</button>
-                </div>
-                <div style="font-size: 9.5px; line-height: 1.45; color: var(--text-secondary);">Optional cloud sync: create a GitHub token with Gist read/write access. It is stored only on this device and used solely to sync your workspace backup.</div>
             </div>
 
             <input type="file" id="import-cfg-input" accept=".json" style="display: none;">
@@ -1061,7 +1058,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.40</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.41</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -1095,7 +1092,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.40 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.41 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn" data-update-state="idle">
@@ -1361,7 +1358,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.40</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.41</span>
             <div id="update-splash-actions" class="update-splash-actions" style="display: none;">
                 <button type="button" id="update-splash-retry" class="update-splash-btn primary">Retry Update</button>
                 <button type="button" id="update-splash-dismiss" class="update-splash-btn">Close</button>
@@ -1374,7 +1371,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.40 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.41 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1398,7 +1395,7 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.40"></script>
+    <script type="module" src="js/app.js?v=0.7.41"></script>
     <script>
         // Zero-overhead boot recovery watchdog: ONLY runs if ES module boot fails (e.g. partial/stale CDN cache)
         setTimeout(function() {

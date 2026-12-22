@@ -1,39 +1,41 @@
-import { GridEngine } from './grid.js?v=0.7.40';
-import { StorageEngine } from './storage.js?v=0.7.40';
-import { widgetHub } from './hub.js?v=0.7.40';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.40';
+import { GridEngine } from './grid.js?v=0.7.41';
+import { StorageEngine } from './storage.js?v=0.7.41';
+import { widgetHub } from './hub.js?v=0.7.41';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.41';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.40';
-import '../widgets/shortcut.js?v=0.7.40';
-import '../widgets/search.js?v=0.7.40';
-import '../widgets/checklist.js?v=0.7.40';
-import '../widgets/folder.js?v=0.7.40';
-import '../widgets/clock.js?v=0.7.40';
-import '../widgets/notes.js?v=0.7.40';
-import '../widgets/community/finance.js?v=0.7.40';
-import '../widgets/community/sessions.js?v=0.7.40';
-import '../widgets/community/pomodoro.js?v=0.7.40';
-import '../widgets/community/quote.js?v=0.7.40';
-import '../widgets/community/weather.js?v=0.7.40';
-import '../widgets/community/news.js?v=0.7.40';
-import '../widgets/community/calendar.js?v=0.7.40';
-import '../widgets/community/sober.js?v=0.7.40';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.41';
+import '../widgets/shortcut.js?v=0.7.41';
+import '../widgets/search.js?v=0.7.41';
+import '../widgets/checklist.js?v=0.7.41';
+import '../widgets/folder.js?v=0.7.41';
+import '../widgets/clock.js?v=0.7.41';
+import '../widgets/notes.js?v=0.7.41';
+import '../widgets/community/finance.js?v=0.7.41';
+import '../widgets/community/sessions.js?v=0.7.41';
+import '../widgets/community/pomodoro.js?v=0.7.41';
+import '../widgets/community/quote.js?v=0.7.41';
+import '../widgets/community/weather.js?v=0.7.41';
+import '../widgets/community/news.js?v=0.7.41';
+import '../widgets/community/calendar.js?v=0.7.41';
+import '../widgets/community/sober.js?v=0.7.41';
 
-const APP_VERSION = '0.7.40';
+const APP_VERSION = '0.7.41';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
 window.state = state;
 window.appState = state;
 
-// Low-end device detection: skip entrance/jitter animations on weak phones.
+// Low-end device detection: skip entrance/jitter animations ONLY on genuinely weak
+// devices. NOTE: touch/coarse-pointer alone must NOT flag a phone — every flagship is
+// coarse. Unknown deviceMemory (iOS Safari reports nothing) is not evidence either.
 let isLowEndDevice = false;
 try {
     const mem = navigator.deviceMemory || 0;
     const cores = navigator.hardwareConcurrency || 0;
-    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
-    isLowEndDevice = mem <= 2 || cores <= 2 || isCoarse;
+    const saveData = !!(navigator.connection && navigator.connection.saveData);
+    isLowEndDevice = saveData || (mem > 0 && mem <= 2) || (cores > 0 && cores <= 3);
 } catch (_) {}
 window.isLowEndDevice = isLowEndDevice;
 if (isLowEndDevice && document.body) document.body.classList.add('low-end-device');
