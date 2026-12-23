@@ -24,6 +24,15 @@ function saveSearchHistory(query) {
     }
 }
 
+function escapeSearchHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function removeSearchHistoryItem(query) {
     let history = getSearchHistory().filter(item => item !== query);
     try {
@@ -766,19 +775,27 @@ export function computeDropdownPlacement({
 
     // Keep the suggestions below the bar whenever the first 5–6 options fit in the
     // currently visible viewport (keyboard included). Only flip upward when the
-    // lower area genuinely cannot show those first options.
-    const rowH = 34;
+    // lower area genuinely cannot show those first options. With the soft keyboard
+    // open (or the bar lifted above it), require room for the full visible set below
+    // before staying underneath — otherwise the list would slide under the keyboard.
+    const rowH = 36;
     const pad = 12;
     const footerH = hasFooter ? 28 : 0;
     const visibleRows = Math.max(1, Math.min(itemCount || 1, 6));
     const fullNeeded = pad + visibleRows * rowH + footerH;
     const minimumUseful = pad + Math.min(itemCount || 1, 5) * rowH + footerH;
-    const fitsBelowUsefully = spaceBelow >= Math.min(minimumUseful, fullNeeded);
+    // The dropdown is offset from the form edge (top/bottom: 50% + 30px in CSS), so
+    // reserve that gap instead of letting the menu spill past the visible viewport.
+    const edgeGap = 8;
+    const keyboardAware = keyboardOpen || isLifted || isFocusedMobile;
+    const fitsBelow = keyboardAware
+        ? spaceBelow >= fullNeeded + edgeGap
+        : spaceBelow >= Math.min(minimumUseful, fullNeeded) + edgeGap;
 
-    const openUpward = !fitsBelowUsefully && spaceAbove > spaceBelow && spaceAbove >= 96;
+    const openUpward = !fitsBelow && spaceAbove > spaceBelow && spaceAbove >= 96;
 
-    const availableSpace = openUpward ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(80, Math.min(280, Math.floor(availableSpace)));
+    const availableSpace = Math.max(0, (openUpward ? spaceAbove : spaceBelow) - edgeGap);
+    const maxHeight = Math.max(72, Math.min(280, Math.floor(availableSpace)));
     return { openUpward, maxHeight };
 }
 
@@ -963,7 +980,7 @@ export default class SearchWidget extends BaseWidget {
                     <div class="search-suggest-item" data-index="${index}" data-text="${encodeURIComponent(item)}" dir="auto">
                         <div class="suggest-left">
                             ${iconSvg}
-                            <span class="suggest-text" dir="auto">${item}</span>
+                            <span class="suggest-text" dir="auto">${escapeSearchHtml(item)}</span>
                         </div>
                         ${delBtnHtml}
                     </div>

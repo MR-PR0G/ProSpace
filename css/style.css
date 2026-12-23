@@ -115,11 +115,12 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* ONE shared edit-mode glass frost layer for every translucent widget.
+/* ONE shared glass frost layer for every translucent widget.
    JS clips this single full-screen layer to the union of glass widget rounded rects
    with clip-path: path(...), so all glass widgets look individually frosted without
    N per-widget backdrop-filter passes or per-frame re-blur during jiggle/drag.
-   In normal mode it is display:none (zero GPU cost). */
+   JS activates it in edit mode, and in normal mode only when the wallpaper itself
+   is sharp (low blur slider on a photo); otherwise it stays display:none. */
 #glass-frost-layer {
     position: fixed;
     inset: 0;
@@ -128,9 +129,14 @@ body.edit-mode.shelf-collapsed #app-container {
     z-index: 2;
     pointer-events: none;
     display: none;
-    background: rgba(255, 255, 255, 0.015);
+    /* Subtle scrim inside the widget footprints only: keeps white text readable
+       over bright, busy photos without touching the wallpaper outside widgets. */
+    background: rgba(8, 10, 16, 0.08);
 }
-body.edit-mode #glass-frost-layer.is-ready { display: block; }
+body.light-mode #glass-frost-layer {
+    background: rgba(255, 255, 255, 0.10);
+}
+#glass-frost-layer.is-ready { display: block; }
 body.theme-material3 #glass-frost-layer { display: none !important; }
 /* While a widget is being dragged/resized, let the same single layer frost the whole
    viewport instead of moving its clip each frame. It stays static/cheap mid-gesture. */
@@ -138,13 +144,13 @@ body.is-interacting #glass-frost-layer {
     clip-path: none !important;
     -webkit-clip-path: none !important;
 }
-body:not(.low-end-device).edit-mode #glass-frost-layer {
-    -webkit-backdrop-filter: blur(12px) saturate(140%);
-    backdrop-filter: blur(12px) saturate(140%);
+body:not(.low-end-device) #glass-frost-layer {
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(150%);
 }
-body.low-end-device.edit-mode #glass-frost-layer {
-    -webkit-backdrop-filter: blur(4px) saturate(110%);
-    backdrop-filter: blur(4px) saturate(110%);
+body.low-end-device #glass-frost-layer {
+    -webkit-backdrop-filter: blur(6px) saturate(115%);
+    backdrop-filter: blur(6px) saturate(115%);
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
@@ -389,6 +395,39 @@ body.edit-mode .widget-content * {
 #grid-container[data-compact-cells="1"] .fw-direct-title {
     font-size: clamp(6.5px, calc(var(--gc) * 0.16), 9px) !important;
     line-height: 1.05 !important;
+}
+
+/* --- Search (h=1 strips: fixed 48px form no longer clips in small cells) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-widget-container {
+    padding: 2px 6px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-form {
+    height: clamp(22px, calc(var(--gc) * 0.72), 44px) !important;
+    padding: 0 4px 0 9px !important;
+    gap: 5px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-input-field {
+    font-size: clamp(11px, calc(var(--gc) * 0.30), 14px) !important;
+    min-width: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-leading-icon svg {
+    width: clamp(12px, calc(var(--gc) * 0.34), 16px) !important;
+    height: clamp(12px, calc(var(--gc) * 0.34), 16px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-submit-btn {
+    width: clamp(22px, calc(var(--gc) * 0.62), 34px) !important;
+    height: clamp(22px, calc(var(--gc) * 0.62), 34px) !important;
+    flex: 0 0 auto !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-submit-btn svg {
+    width: clamp(11px, calc(var(--gc) * 0.30), 14px) !important;
+    height: clamp(11px, calc(var(--gc) * 0.30), 14px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-dropdown-menu {
+    top: calc(50% + clamp(18px, calc(var(--gc) * 0.5), 27px)) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .search-dropdown-menu.open-upward {
+    bottom: calc(50% + clamp(18px, calc(var(--gc) * 0.5), 27px)) !important;
 }
 
 /* --- Clock (1×1 / 1×N narrow, plus compact horizontal strips) --- */
