@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.46';
-import { StorageEngine } from './storage.js?v=0.7.46';
-import { widgetHub } from './hub.js?v=0.7.46';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.46';
+import { GridEngine } from './grid.js?v=0.7.47';
+import { StorageEngine } from './storage.js?v=0.7.47';
+import { widgetHub } from './hub.js?v=0.7.47';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.47';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.46';
-import '../widgets/shortcut.js?v=0.7.46';
-import '../widgets/search.js?v=0.7.46';
-import '../widgets/checklist.js?v=0.7.46';
-import '../widgets/folder.js?v=0.7.46';
-import '../widgets/clock.js?v=0.7.46';
-import '../widgets/notes.js?v=0.7.46';
-import '../widgets/community/finance.js?v=0.7.46';
-import '../widgets/community/sessions.js?v=0.7.46';
-import '../widgets/community/pomodoro.js?v=0.7.46';
-import '../widgets/community/quote.js?v=0.7.46';
-import '../widgets/community/weather.js?v=0.7.46';
-import '../widgets/community/news.js?v=0.7.46';
-import '../widgets/community/calendar.js?v=0.7.46';
-import '../widgets/community/sober.js?v=0.7.46';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.47';
+import '../widgets/shortcut.js?v=0.7.47';
+import '../widgets/search.js?v=0.7.47';
+import '../widgets/checklist.js?v=0.7.47';
+import '../widgets/folder.js?v=0.7.47';
+import '../widgets/clock.js?v=0.7.47';
+import '../widgets/notes.js?v=0.7.47';
+import '../widgets/community/finance.js?v=0.7.47';
+import '../widgets/community/sessions.js?v=0.7.47';
+import '../widgets/community/pomodoro.js?v=0.7.47';
+import '../widgets/community/quote.js?v=0.7.47';
+import '../widgets/community/weather.js?v=0.7.47';
+import '../widgets/community/news.js?v=0.7.47';
+import '../widgets/community/calendar.js?v=0.7.47';
+import '../widgets/community/sober.js?v=0.7.47';
 
-const APP_VERSION = '0.7.46';
+const APP_VERSION = '0.7.47';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -64,6 +64,7 @@ window.showToast = function showToast(message, duration = 2800) {
 const grid = new GridEngine();
 let container, blurOverlay, glassFrostLayer, ghost, deleteZone, folderOverlay, dynamicBgLayer;
 let _glassFrostRaf = 0;
+let glassFrostNeededForSharpBg = false;
 
 // Single source of truth for square-track geometry. The mobile matrix has one square
 // pitch (cell + gap) and a centered offset; all DOM, drag, resize and ghost math goes
@@ -465,14 +466,19 @@ function applyGlobalStyles() {
     // Animated/smooth gradients need no blur filter; applying one to .bg-dynamic forces a
     // full-screen re-filter on every animation frame.
     const skipBgBlur = state.presetBg === '2' || customIsGradient;
+    const effectiveBgBlur = (bv > 0 && !skipBgBlur) ? (isLowEndDevice ? Math.min(bv, 12) : bv) : 0;
+    // If the wallpaper itself is left sharp (low/zero blur slider on a photo),
+    // glass widgets need the shared frost layer in normal mode too — otherwise
+    // busy photos show straight through the translucent panels. Animated/smooth
+    // gradients (skipBgBlur) stay exempt: they have no sharp detail to frost and
+    // a backdrop blur over them would re-blur on every animation frame.
+    glassFrostNeededForSharpBg = !skipBgBlur && effectiveBgBlur < 6;
     if (dynamicBgLayer) {
-        if (bv > 0 && !skipBgBlur) {
+        if (effectiveBgBlur > 0) {
             // Saturation is folded into the single background filter so translucent glass
             // widgets keep their rich frosted colour without a backdrop-filter per widget.
-            // Low-end GPUs: cap the blur radius — full 27px Gaussian on weak GPUs drops frames.
-            const effBv = isLowEndDevice ? Math.min(bv, 12) : bv;
             const effSat = isLowEndDevice ? 115 : 140;
-            dynamicBgLayer.style.filter = `blur(${effBv}px) saturate(${effSat}%)`;
+            dynamicBgLayer.style.filter = `blur(${effectiveBgBlur}px) saturate(${effSat}%)`;
             dynamicBgLayer.style.transform = 'scale(1.06)';
         } else {
             dynamicBgLayer.style.filter = 'none';
@@ -1132,18 +1138,24 @@ function clearGlassFrostLayer(layer) {
     layer.classList.remove('is-ready');
     layer.style.clipPath = '';
     layer.style.webkitClipPath = '';
+    layer.style.left = '';
+    layer.style.top = '';
+    layer.style.width = '';
+    layer.style.height = '';
 }
 
-// ONE shared edit-mode glass frosting layer. Instead of giving every translucent widget
+// ONE shared glass frosting layer. Instead of giving every translucent widget
 // its own expensive backdrop-filter (re-blurred every jiggle/drag frame), this single
 // fixed layer owns the only backdrop-filter and is clipped to the union of visible glass
-// widget rounded rects. During an active drag/resize, CSS drops the clip (body.is-interacting)
-// so the same static layer frosts the viewport with zero per-frame JS work.
+// widget rounded rects. It runs in edit mode, and in normal mode only when the wallpaper
+// itself is sharp (see glassFrostNeededForSharpBg). During an active drag/resize, CSS
+// drops the clip (body.is-interacting) so the same static layer frosts the viewport
+// with zero per-frame JS work.
 function updateGlassFrostLayer() {
     const layer = glassFrostLayer || document.getElementById('glass-frost-layer');
     if (!layer || !container) return;
     const theme = state.designTheme || 'frosted-glass';
-    if (!state.editMode || theme === 'material3') {
+    if (theme === 'material3' || (!state.editMode && !glassFrostNeededForSharpBg)) {
         clearGlassFrostLayer(layer);
         return;
     }
@@ -1161,6 +1173,25 @@ function updateGlassFrostLayer() {
     }
     const sx = gridRect.width / gridW;
     const sy = gridRect.height / gridH;
+    const supportsPathClip = (typeof CSS === 'undefined' || !CSS.supports)
+        ? true
+        : CSS.supports('clip-path', 'path("M0 0H1V1Z")');
+    if (!supportsPathClip) {
+        // Older engines without clip-path: path() — fall back to one frosted layer
+        // bounded by the grid frame itself instead of blurring the whole viewport.
+        layer.style.clipPath = 'none';
+        layer.style.webkitClipPath = 'none';
+        layer.style.left = `${gridRect.left}px`;
+        layer.style.top = `${gridRect.top}px`;
+        layer.style.width = `${gridRect.width}px`;
+        layer.style.height = `${gridRect.height}px`;
+        layer.classList.add('is-ready');
+        return;
+    }
+    layer.style.left = '';
+    layer.style.top = '';
+    layer.style.width = '';
+    layer.style.height = '';
     const cs = window.getComputedStyle(container);
     const baseRadius = parseFloat(cs.getPropertyValue('--grid-radius')) || 24;
     const viewportRadius = Math.max(0, baseRadius * Math.min(sx, sy));
@@ -1172,8 +1203,19 @@ function updateGlassFrostLayer() {
         const width = parseFloat(wrapper.style.width) || wrapper.offsetWidth || 0;
         const height = parseFloat(wrapper.style.height) || wrapper.offsetHeight || 0;
         if (!(width > 0 && height > 0)) return;
-        const x = gridRect.left + left * sx;
-        const y = gridRect.top + top * sy;
+        // Follow a keyboard-lifted wrapper (inline translate) so its frost footprint
+        // moves with it; animated edit-mode jiggle is CSS-only and intentionally ignored.
+        let tx = 0;
+        let ty = 0;
+        const inlineTransform = wrapper.style.transform || '';
+        const translateMatch = inlineTransform.match(/translate3d\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/)
+            || inlineTransform.match(/translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/);
+        if (translateMatch) {
+            tx = parseFloat(translateMatch[1]) || 0;
+            ty = parseFloat(translateMatch[2]) || 0;
+        }
+        const x = gridRect.left + (left + tx) * sx;
+        const y = gridRect.top + (top + ty) * sy;
         path += roundedRectClipSubpath(x, y, width * sx, height * sy, viewportRadius);
         count++;
     });
@@ -2193,6 +2235,8 @@ function resetKeyboardContainerScroll() {
 }
 
 function notifyKeyboardLayout(detail) {
+    // Keep the shared glass frost footprint aligned with a lifted/settling widget.
+    scheduleGlassFrostSync();
     try {
         window.dispatchEvent(new CustomEvent('progrid:keyboardlayout', { detail }));
     } catch (e) {}
@@ -2209,10 +2253,23 @@ function updateKeyboardWidgetLift() {
     const keyboardOpen = keyboardHeight > 90;
     document.documentElement.dataset.keyboardOpen = keyboardOpen ? '1' : '0';
 
+    const clearLiftedSoon = () => {
+        if (!activeKeyboardWrapper.classList.contains('widget-keyboard-lifted')) return;
+        activeKeyboardWrapper.style.transform = 'translate3d(0, 0, 0)';
+        if (kbReturnCleanupTimer) clearTimeout(kbReturnCleanupTimer);
+        kbReturnCleanupTimer = setTimeout(() => {
+            kbReturnCleanupTimer = null;
+            if (activeKeyboardWrapper
+                && activeKeyboardWrapper.classList.contains('widget-keyboard-lifted')
+                && document.documentElement.dataset.keyboardOpen !== '1') {
+                activeKeyboardWrapper.classList.remove('widget-keyboard-lifted');
+                activeKeyboardWrapper.style.transform = '';
+            }
+        }, 260);
+    };
+
     if (!keyboardOpen) {
-        if (activeKeyboardWrapper.classList.contains('widget-keyboard-lifted')) {
-            activeKeyboardWrapper.style.transform = 'translate3d(0, 0, 0)';
-        }
+        clearLiftedSoon();
         notifyKeyboardLayout({ keyboardOpen: false, lifted: false, vh, vTop });
         return;
     }
@@ -2238,7 +2295,7 @@ function updateKeyboardWidgetLift() {
         notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop });
         setTimeout(() => notifyKeyboardLayout({ keyboardOpen: true, lifted: true, vh, vTop }), 220);
     } else {
-        activeKeyboardWrapper.style.transform = 'translate3d(0, 0, 0)';
+        clearLiftedSoon();
         notifyKeyboardLayout({ keyboardOpen: true, lifted: false, vh, vTop });
     }
 }
