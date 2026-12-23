@@ -83,7 +83,7 @@ test('mobile density order: cells grow monotonically dense < compact < standard 
     }
 });
 
-test('mobile frame is fixed, fills the screen exactly and is centered on its content box', () => {
+test('mobile frame is fixed; square cells + centered square tracks fit inside it at every density and gap', () => {
     const g = new GridEngine();
     for (const [w, h] of FRAME_SIZES) {
         const { frameW, frameH } = expectedFrame(w, h);
@@ -93,17 +93,26 @@ test('mobile frame is fixed, fills the screen exactly and is centered on its con
                 assert.equal(m.frameW, frameW, `${w}x${h} ${d} gap${gap}: frameW`);
                 assert.equal(m.frameH, frameH, `${w}x${h} ${d} gap${gap}: frameH`);
                 assert.equal(m.gap, gap, `${w}x${h} ${d} gap${gap}: gap exact`);
-                const fw = m.cols * m.cellW + (m.cols - 1) * m.gap;
-                const fh = m.minRows * m.cellH + (m.minRows - 1) * m.gap;
-                assert.ok(Math.abs(fw - frameW) < 0.02, `${w}x${h} ${d} gap${gap}: footprint width ${fw} == ${frameW}`);
-                assert.ok(Math.abs(fh - frameH) < 0.02, `${w}x${h} ${d} gap${gap}: footprint height ${fh} == ${frameH}`);
+                assert.equal(m.cellW, m.cellH, `${w}x${h} ${d} gap${gap}: 1:1 square cell`);
+                assert.ok(Math.abs(m.cellW + m.gap - m.pitch) < 0.002, `${w}x${h} ${d} gap${gap}: square pitch = cell + gap`);
+                assert.ok(m.trackW <= frameW + 0.002, `${w}x${h} ${d} gap${gap}: tracks fit frame width`);
+                assert.ok(m.trackH <= frameH + 0.002, `${w}x${h} ${d} gap${gap}: tracks fit frame height`);
+                assert.ok(frameW - m.trackW < m.pitch, `${w}x${h} ${d} gap${gap}: tracks fill width`);
+                assert.ok(frameH - m.trackH < m.pitch, `${w}x${h} ${d} gap${gap}: tracks fill height`);
+                const fillsAxis = Math.abs(frameW - m.trackW) < 0.02 || Math.abs(frameH - m.trackH) < 0.02;
+                assert.ok(fillsAxis, `${w}x${h} ${d} gap${gap}: square matrix fills the frame on at least one axis`);
+                // Symmetric centered offsets (matrix centered + half-gap inset).
+                const rightMargin = frameW - (m.offsetX + (m.cols - 1) * m.pitch + m.cellW);
+                const bottomMargin = frameH - (m.offsetY + (m.minRows - 1) * m.pitch + m.cellH);
+                assert.ok(Math.abs(m.offsetX - rightMargin) < 0.01, `${w}x${h} ${d} gap${gap}: symmetric horizontal margins`);
+                assert.ok(Math.abs(m.offsetY - bottomMargin) < 0.01, `${w}x${h} ${d} gap${gap}: symmetric vertical margins`);
                 assert.ok(m.cellW > 0 && m.cellH > 0, 'cells stay positive');
             }
         }
     }
 });
 
-test('grid gap NEVER changes frame size, columns, rows or matrix shape', () => {
+test('grid gap NEVER changes frame size, columns, rows or 1:1 cell ratio', () => {
     const g = new GridEngine();
     for (const [w, h] of FRAME_SIZES) {
         for (const d of DENSITIES) {
@@ -115,13 +124,29 @@ test('grid gap NEVER changes frame size, columns, rows or matrix shape', () => {
                 assert.equal(m.minRows, base.minRows, `${w}x${h} ${d} gap${gap}: rows invariant`);
                 assert.equal(m.frameW, base.frameW, `${w}x${h} ${d} gap${gap}: frameW invariant`);
                 assert.equal(m.frameH, base.frameH, `${w}x${h} ${d} gap${gap}: frameH invariant`);
-                // Same footprint width for every gap even when recomputed from cells.
-                const fw = m.cols * m.cellW + (m.cols - 1) * m.gap;
-                assert.ok(Math.abs(fw - base.frameW) < 0.02, `${w}x${h} ${d} gap${gap}: footprint width unchanged`);
+                assert.equal(m.cellW, m.cellH, `${w}x${h} ${d} gap${gap}: cells stay 1:1 square`);
+                assert.ok(Math.abs(m.cellW + m.gap - m.pitch) < 0.002, `${w}x${h} ${d} gap${gap}: square pitch = cell + gap`);
+                assert.ok(m.trackW <= m.frameW + 0.01 && m.trackH <= m.frameH + 0.01, `${w}x${h} ${d} gap${gap}: matrix fits fixed frame`);
+                // Gap only redistributes spacing: cell size shrinks, pitch shifts minimally.
                 assert.ok(m.cellW < prevCellW, `${w}x${h} ${d}: larger gap shrinks cells (${gap})`);
+                assert.ok(Math.abs(m.pitch - base.pitch) <= 10, `${w}x${h} ${d} gap${gap}: pitch stable (${m.pitch} vs ${base.pitch})`);
                 prevCellW = m.cellW;
             }
         }
+    }
+});
+
+test('adaptive corner radius keeps dense + large-gap cells from becoming circular', () => {
+    const g = new GridEngine();
+    for (const [w, h] of [[320, 568], [360, 800], [390, 844], [430, 932]]) {
+        const denseL = g.computeMetricsForDensity('dense', w, h, 32);
+        const standardM = g.computeMetricsForDensity('standard', w, h, 16);
+        const spaciousL = g.computeMetricsForDensity('spacious', w, h, 32);
+        for (const m of [denseL, standardM, spaciousL]) {
+            assert.ok(m.radius >= 4 && m.radius <= 26, `${w}x${h}: radius in adaptive range`);
+            assert.ok(m.radius * 2 <= m.cellW, `${w}x${h}: radius never turns a cell into a circle`);
+        }
+        assert.ok(denseL.radius < spaciousL.radius, `${w}x${h}: dense cells get a smaller radius than spacious cells`);
     }
 });
 
@@ -198,6 +223,7 @@ test('changing Grid Gap keeps container, columns and rows identical in the live 
             h: container.style.height,
             cols: g.cols,
             rows: g.rows,
+            pitch: g.pitch,
             layout: JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h]))
         };
         for (const gap of GAPS) {
@@ -208,6 +234,8 @@ test('changing Grid Gap keeps container, columns and rows identical in the live 
             assert.equal(container.style.height, snap.h, `${W}x${H} gap${gap}: container height unchanged`);
             assert.equal(g.cols, snap.cols, `${W}x${H} gap${gap}: columns unchanged`);
             assert.equal(g.rows, snap.rows, `${W}x${H} gap${gap}: rows unchanged`);
+            assert.equal(g.cellW, g.cellH, `${W}x${H} gap${gap}: cells remain 1:1 square`);
+            assert.ok(Math.abs(g.pitch - snap.pitch) <= 10, `${W}x${H} gap${gap}: square pitch stays stable`);
             assert.equal(JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h])), snap.layout, `${W}x${H} gap${gap}: layout unchanged`);
         }
         clearDom();
@@ -224,6 +252,36 @@ test('resolveAllFinalOverlaps repairs a deliberately overlapped layout', () => {
     ws[2].x = 9;              // c out of bounds
     g.resolveAllFinalOverlaps(ws, g.cols);
     assertValidLayout(ws, g.cols, 'repaired layout');
+});
+
+test('narrowing to spacious keeps the square grid on the base rows (no width-stealing row growth)', () => {
+    setViewport(390, 844);
+    mockDom();
+    const g = new GridEngine();
+    const ws = makeWidgets();
+    g.setDensity('standard');
+    g.updateMetrics('standard', 16);
+    g.captureIdealLayouts(ws, g.cols);
+    g.resolveAllFinalOverlaps(ws);
+    const baseline = JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h]));
+
+    const oldCols = g.cols;
+    g.setDensity('spacious');
+    g.updateMetrics('spacious', 16);
+    g.resolveAllFinalOverlaps(ws, oldCols);
+    assertValidLayout(ws, g.cols, 'spacious compact projection');
+    assert.equal(g.cols, 3);
+    assert.ok(g.rows <= g.minRows, `spacious rows (${g.rows}) stay on base rows (${g.minRows})`);
+    assert.equal(g.cellW, g.cellH, 'spacious cells stay square 1:1');
+    assert.equal(g.pitch, g.cellW + g.gap, 'spacious track pitch stays uniform');
+
+    // Returning to standard restores the exact canonical layout.
+    const spaciousCols = g.cols;
+    g.setDensity('standard');
+    g.updateMetrics('standard', 16);
+    g.resolveAllFinalOverlaps(ws, spaciousCols);
+    assert.equal(JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h])), baseline, 'round-trip back to standard');
+    clearDom();
 });
 
 // --- Live drag solver (collision cascade / swap) ---------------------------

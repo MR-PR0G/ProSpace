@@ -1,28 +1,26 @@
 /**
- * ProSpace Matrix Engine v2.0.1 LTS
+ * ProSpace Matrix Engine v2.1.0 LTS
  * Smart magnetic chain displacement, locality-preserving bounded solver,
  * automatic red-warning rejection only on genuinely impossible fits, and 60fps zero-GC drag dynamics.
  */
 
 export const GRID_DENSITY_LEVELS = ['dense', 'compact', 'standard', 'spacious'];
 
-// Mobile Grid Scale is an engineering-grade fixed-frame matrix:
+// Mobile Grid Scale is an engineering-grade fixed-frame square-cell matrix:
 //   • The frame (content width × content height of #app-container) is IDENTICAL for every
 //     density and every gap — it always fills the screen, centered, and never grows/tall.
-//   • Density only picks the column count (6 / 5 / 4 / 3). Rows are derived from the frame
-//     aspect with a fixed reference gap so changing Grid Gap can NEVER change the matrix.
-//   • Cell width/height are solved to fit the frame EXACTLY:
-//         cellW = (frameW - (cols-1)*gap) / cols
-//         cellH = (frameH - (rows-1)*gap) / rows
-//     so changing Grid Gap redistributes cell/gap sizes inside the same frame without ever
-//     altering the grid's outer size, columns or rows.
+//   • Density only picks the column count (6 / 5 / 4 / 3). The row count is derived from
+//     frame + density only, never from Grid Gap.
+//   • One square cell size feeds both axes (cellW === cellH) and Grid Gap only redistributes
+//     the free space between cells inside the fixed matrix. At least one axis fills the
+//     fixed frame exactly and the small remainder on the other axis is centered, so cells
+//     can NEVER stretch into rectangles or become circles, and columns/rows/frame never change.
 const MOBILE_DENSITY_COLS = {
     dense: 6,
     compact: 5,
     standard: 4,
     spacious: 3
 };
-const MOBILE_REF_GAP = 16;
 let _safeProbeEl = null;
 function readSafeAreaInsets() {
     if (typeof document === 'undefined' || !document.body) return { top: 0, right: 0, bottom: 0, left: 0 };
@@ -62,9 +60,49 @@ function roundMetric(v) {
     return Math.round(v * 1000) / 1000;
 }
 
+function solveSquareTrackGeometry(frameW, frameH, cols, rows, gap) {
+    const safeCols = Math.max(1, cols);
+    const safeRows = Math.max(1, rows);
+    // Clamp only absurd gaps on tiny frames so square cells stay positive.
+    const maxGapW = safeCols > 1 ? (frameW - safeCols * 2) / (safeCols - 1) : 64;
+    const maxGapH = safeRows > 1 ? (frameH - safeRows * 2) / (safeRows - 1) : 64;
+    const safeGap = roundMetric(Math.max(0, Math.min(gap, Math.max(0, Math.min(64, maxGapW, maxGapH)))));
+    // Solve ONE square cell size that fits both axes with uniform inter-cell gaps.
+    // At least one axis fills the fixed frame EXACTLY; the tiny leftover on the other
+    // axis is centered. Cells never stretch into rectangles and the matrix (cols/rows)
+    // never changes with Grid Gap.
+    const widthFit = (frameW - (safeCols - 1) * safeGap) / safeCols;
+    const heightFit = (frameH - (safeRows - 1) * safeGap) / safeRows;
+    const rawCell = Math.max(1, Math.min(widthFit, heightFit));
+    const cell = Math.floor(rawCell * 1000 + 1e-9) / 1000;
+    const pitch = roundMetric(cell + safeGap);
+    const trackW = roundMetric(safeCols * cell + (safeCols - 1) * safeGap);
+    const trackH = roundMetric(safeRows * cell + (safeRows - 1) * safeGap);
+    const offsetX = roundMetric((frameW - trackW) / 2);
+    const offsetY = roundMetric((frameH - trackH) / 2);
+    return {
+        pitch,
+        gap: safeGap,
+        cellW: cell,
+        cellH: cell,
+        cellSize: cell,
+        trackW,
+        trackH,
+        offsetX,
+        offsetY,
+        // Adaptive corner radius keeps dense / large-gap cells from collapsing into circles.
+        radius: Math.max(4, Math.min(26, Math.round(cell * 0.28)))
+    };
+}
+
+function mobileRowsForFrame(frameW, frameH, cols) {
+    const idealPitch = frameW / Math.max(1, cols);
+    return Math.max(1, Math.round(frameH / idealPitch));
+}
+
 export class GridEngine {
     constructor() {
-        this.version = '2.0.1 ProSpace Matrix Engine';
+        this.version = '2.1.0 ProSpace Matrix Engine';
         this.BASE_CELL_SIZE = 96;
         this.BASE_GAP = 16;
         this.CELL_SIZE = 96;
@@ -72,6 +110,10 @@ export class GridEngine {
         this.CELL_H = 96;
         this.FRAME_W = null;
         this.FRAME_H = null;
+        this.TRACK = 112;
+        this.OFFSET_X = 0;
+        this.OFFSET_Y = 0;
+        this.RADIUS = 26;
         this.GAP = 16;
         this.customGap = 16;
         this.cols = 4;
@@ -95,20 +137,28 @@ export class GridEngine {
             const { frameW, frameH } = mobileFrame(width, height);
             const cols = MOBILE_DENSITY_COLS[mode];
             const rawGap = overrideGap !== null ? overrideGap : this.BASE_GAP;
-            // UI gaps (4/8/16/32) always fit exactly; only an absurd >fit gap is capped so
-            // cells stay positive while the grid frame/columns remain untouched.
-            const maxGap = cols > 1 ? Math.max(0, (frameW - cols * 8) / (cols - 1)) : 64;
-            const gap = roundMetric(Math.min(rawGap, maxGap));
-
-            // Square-ish rows from the frame aspect at the density's reference cell width.
-            // Computed ONLY from frame + density (never from the actual gap) so Grid Gap
-            // can never alter the number of rows or the matrix shape.
-            const refCellW = (frameW - (cols - 1) * MOBILE_REF_GAP) / cols;
-            const minRows = Math.max(1, Math.round((frameH + MOBILE_REF_GAP) / (refCellW + MOBILE_REF_GAP)));
-
-            const cellW = roundMetric(Math.max(1, (frameW - (cols - 1) * gap) / cols));
-            const cellH = roundMetric(Math.max(1, (frameH - (minRows - 1) * gap) / minRows));
-            return { mode, cols, minRows, cellW, cellH, cellSize: cellW, gap, frameW, frameH };
+            // Rows are derived from the frame + density ONLY (never Grid Gap), so the matrix
+            // shape stays fixed across XS/S/M/L gaps. One square cell size is then solved to
+            // fit inside the fixed frame; cells always stay 1:1 and gaps redistribute spacing.
+            const minRows = mobileRowsForFrame(frameW, frameH, cols);
+            const geo = solveSquareTrackGeometry(frameW, frameH, cols, minRows, rawGap);
+            return {
+                mode,
+                cols,
+                minRows,
+                cellW: geo.cellW,
+                cellH: geo.cellH,
+                cellSize: geo.cellW,
+                gap: geo.gap,
+                frameW,
+                frameH,
+                pitch: geo.pitch,
+                trackW: geo.trackW,
+                trackH: geo.trackH,
+                offsetX: geo.offsetX,
+                offsetY: geo.offsetY,
+                radius: geo.radius
+            };
         }
 
         const scaleMap = {
@@ -148,7 +198,7 @@ export class GridEngine {
             const fitH = Math.floor((effAvailH - (minRows - 1) * baseGap) / minRows);
             const cellCap = baseCell + (isLargeGap ? 4 : 0);
             const cellSize = Math.max(40, Math.min(cellCap, fitW, fitH));
-            return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap: baseGap, frameW: null, frameH: null };
+            return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap: baseGap, frameW: null, frameH: null, pitch: cellSize + baseGap, offsetX: 0, offsetY: 0, radius: Math.max(10, Math.min(26, Math.round(cellSize * 0.28))) };
         }
 
         let scale = 1;
@@ -158,7 +208,7 @@ export class GridEngine {
 
         const cellSize = Math.round(baseCell * scale);
         const gap = Math.round(baseGap * scale);
-        return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap, frameW: null, frameH: null };
+        return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap, frameW: null, frameH: null, pitch: cellSize + gap, offsetX: 0, offsetY: 0, radius: Math.max(10, Math.min(26, Math.round(cellSize * 0.28))) };
     }
 
     applyGap(gap) {
@@ -189,6 +239,10 @@ export class GridEngine {
         // Effective gap (may be clamped on extreme density+gap+width combos) so every
         // position/size computation stays consistent with CELL_W/CELL_H and never overflows.
         this.GAP = m.gap;
+        this.TRACK = m.pitch ?? (this.CELL_W + this.GAP);
+        this.OFFSET_X = m.offsetX || 0;
+        this.OFFSET_Y = m.offsetY || 0;
+        this.RADIUS = m.radius || 26;
         this.rows = this.minRows;
         this.syncContainerDimensions();
     }
@@ -196,11 +250,23 @@ export class GridEngine {
     syncContainerDimensions() {
         if (typeof document === 'undefined') return;
         if (this.FRAME_W && this.FRAME_H) {
-            // Fixed-screen mobile frame: recompute cells for the current row count so the
-            // outer grid NEVER exceeds or stretches past the viewport frame.
-            this.CELL_W = roundMetric(Math.max(1, (this.FRAME_W - (this.cols - 1) * this.GAP) / this.cols));
-            this.CELL_H = roundMetric(Math.max(1, (this.FRAME_H - (this.rows - 1) * this.GAP) / this.rows));
-            this.CELL_SIZE = this.CELL_W;
+            // Fixed-screen mobile frame: keep ONE square cell size for both axes even if
+            // content ever needs extra rows. Cells stay 1:1 (never stretched into rectangles)
+            // and the gap only redistributes content inside the fixed matrix.
+            const safeRows = Math.max(1, this.rows || this.minRows);
+            const geo = solveSquareTrackGeometry(this.FRAME_W, this.FRAME_H, this.cols, safeRows, this.GAP);
+            this.CELL_W = geo.cellW;
+            this.CELL_H = geo.cellH;
+            this.CELL_SIZE = geo.cellW;
+            this.GAP = geo.gap;
+            this.TRACK = geo.pitch;
+            this.OFFSET_X = geo.offsetX;
+            this.OFFSET_Y = geo.offsetY;
+            this.RADIUS = geo.radius;
+        } else {
+            this.OFFSET_X = 0;
+            this.OFFSET_Y = 0;
+            this.RADIUS = Math.max(10, Math.min(26, Math.round(Math.min(this.CELL_W, this.CELL_H) * 0.28)));
         }
         const finalGridW = this.FRAME_W || (this.cols * this.CELL_W + (this.cols - 1) * this.GAP);
         const finalGridH = this.FRAME_H || (this.rows * this.CELL_H + (this.rows - 1) * this.GAP);
@@ -213,8 +279,16 @@ export class GridEngine {
             container.setAttribute('data-grid-cols', String(this.cols));
             container.setAttribute('data-grid-rows', String(this.rows));
             container.setAttribute('data-compact-cells', Math.min(this.CELL_W, this.CELL_H) < 66 ? '1' : '0');
+            if (container.style.setProperty) {
+                container.style.setProperty('--grid-radius', `${this.RADIUS}px`);
+            }
         }
-        document.body.setAttribute('data-grid-density', this.density || 'standard');
+        if (document.body) {
+            if (document.body.style && document.body.style.setProperty) {
+                document.body.style.setProperty('--grid-radius', `${this.RADIUS}px`);
+            }
+            document.body.setAttribute('data-grid-density', this.density || 'standard');
+        }
     }
 
     calculateMaxY(widgets) {
@@ -233,6 +307,10 @@ export class GridEngine {
     get frameWidth() { return this.FRAME_W; }
     get frameHeight() { return this.FRAME_H; }
     get gap() { return this.GAP; }
+    get pitch() { return this.TRACK; }
+    get offsetX() { return this.OFFSET_X || 0; }
+    get offsetY() { return this.OFFSET_Y || 0; }
+    get cellRadius() { return this.RADIUS; }
 
     getRenderCoords(w) {
         return {
@@ -882,16 +960,9 @@ export class GridEngine {
         return null;
     }
 
-    /**
-     * Re-project every widget from its canonical idealLayout into the current column count.
-     * Horizontal placement is proportional, widget footprints stay in grid cells, vertical
-     * order is preserved, and rows are allowed to grow (the UI fit-scales the grid) so no
-     * widget is ever dropped or shuffled into an unrelated hole.
-     */
-    projectLayoutFromIdeal(widgets, oldCols = null) {
-        if (!Array.isArray(widgets) || widgets.length === 0) return;
+    /** Build one projection variant from canonical ideal layouts. */
+    _buildProjectionCandidates(widgets, oldCols, proportionalEdges) {
         const cols = this.cols;
-        const minRows = Math.max(1, this.minRows || 4);
         const globals = typeof window !== 'undefined' ? window.WidgetGlobals : null;
         const candidates = [];
 
@@ -917,29 +988,45 @@ export class GridEngine {
             if (w.type === 'calendar' && hh >= 2 && ww < 2 && cols >= 2) ww = 2;
             if (w.type === 'finance' && cols >= 3 && ww < Math.min(3, maxW)) ww = Math.min(3, maxW);
 
-            const projectedX = baseCols === cols
-                ? (ideal.x || 0)
-                : Math.round((ideal.x || 0) * cols / baseCols);
-            const x = Math.max(0, Math.min(projectedX, cols - ww));
+            let x;
+            if (proportionalEdges && baseCols !== cols) {
+                // Compact projection: map both rectangle edges proportionally. When a
+                // right-hand widget would not fit beside a left-hand block in a narrower
+                // density (e.g. 4 -> 3), its footprint trims naturally instead of
+                // overflowing into extra rows that would squeeze the square grid.
+                const left = Math.round((ideal.x || 0) * cols / baseCols);
+                const right = Math.round(((ideal.x || 0) + (ideal.w || 1)) * cols / baseCols);
+                ww = Math.max(minW, Math.min(Math.max(1, right - left), maxW, cols));
+                if (w.type === 'calendar' && hh >= 2 && ww < 2 && cols >= 2) ww = 2;
+                if (w.type === 'finance' && cols >= 3 && ww < Math.min(3, maxW)) ww = Math.min(3, maxW);
+                x = Math.max(0, Math.min(left, cols - ww));
+            } else {
+                const projectedX = baseCols === cols
+                    ? (ideal.x || 0)
+                    : Math.round((ideal.x || 0) * cols / baseCols);
+                x = Math.max(0, Math.min(projectedX, cols - ww));
+            }
             const y = Math.max(0, ideal.y || 0);
-            candidates.push({ w, x, y, ww, hh, order: index });
+            candidates.push({ w, x, y, ww, hh, order: index, baseCols });
         });
+        return candidates;
+    }
 
-        candidates.sort((a, b) => (a.y !== b.y ? a.y - b.y : (a.x !== b.x ? a.x - b.x : a.order - b.order)));
-
+    /** Pure flow placement of a projection variant; returns final slots + used rows. */
+    _runProjectionCandidates(candidates, minRows) {
+        const sorted = candidates.slice().sort((a, b) => (a.y !== b.y ? a.y - b.y : (a.x !== b.x ? a.x - b.x : a.order - b.order)));
         let maxRows = minRows;
         let extraRows = 0;
-        candidates.forEach(c => {
+        sorted.forEach(c => {
             maxRows = Math.max(maxRows, c.y + c.hh);
             extraRows += c.hh;
         });
         maxRows = Math.max(minRows, maxRows + extraRows);
         const occ = this._createOcc(maxRows);
+        const slots = new Map();
+        let usedRows = minRows;
 
-        candidates.forEach(c => {
-            const w = c.w;
-            w.w = c.ww;
-            w.h = c.hh;
+        sorted.forEach(c => {
             let slot = null;
             if (this._canPlaceOcc(occ, c.x, c.y, c.ww, c.hh, maxRows)) {
                 slot = { x: c.x, y: c.y };
@@ -947,12 +1034,50 @@ export class GridEngine {
                 slot = this._findFlowSlotOcc(occ, c.ww, c.hh, c.x, c.y, maxRows);
             }
             if (!slot) {
-                // Guaranteed to exist with the generous row budget; keep a safe bottom slot as last resort.
+                // Generous row budget guarantees this; keep a safe bottom slot as last resort.
                 slot = { x: 0, y: Math.max(0, maxRows - c.hh) };
             }
+            slots.set(c, slot);
+            this._markOcc(occ, slot.x, slot.y, c.ww, c.hh, 1, maxRows);
+            if (slot.y + c.hh > usedRows) usedRows = slot.y + c.hh;
+        });
+
+        return { sorted, slots, rows: usedRows };
+    }
+
+    /**
+     * Re-project every widget from its canonical idealLayout into the current column count.
+     * Preserves widget footprints when they fit the base row budget; if narrowing columns
+     * would force extra rows (which steals square-track width from the fixed frame), it
+     * retries with proportional-edge footprints so the fixed matrix stays square and
+     * on-screen. Layout round-trips at the same density are exact.
+     */
+    projectLayoutFromIdeal(widgets, oldCols = null) {
+        if (!Array.isArray(widgets) || widgets.length === 0) return;
+        const minRows = Math.max(1, this.minRows || 4);
+        const preserve = this._buildProjectionCandidates(widgets, oldCols, false);
+        const preserveRun = this._runProjectionCandidates(preserve, minRows);
+
+        let chosen = preserve;
+        let chosenRun = preserveRun;
+        const narrowed = preserve.some(c => c.baseCols > this.cols);
+        if (narrowed && preserveRun.rows > minRows) {
+            const compact = this._buildProjectionCandidates(widgets, oldCols, true);
+            const compactRun = this._runProjectionCandidates(compact, minRows);
+            if (compactRun.rows < preserveRun.rows) {
+                chosen = compact;
+                chosenRun = compactRun;
+            }
+        }
+
+        chosenRun.sorted.forEach(c => {
+            const slot = chosenRun.slots.get(c);
+            const w = c.w;
+            if (!w || !slot) return;
+            w.w = c.ww;
+            w.h = c.hh;
             w.x = slot.x;
             w.y = slot.y;
-            this._markOcc(occ, slot.x, slot.y, c.ww, c.hh, 1, maxRows);
         });
 
         this.rows = Math.max(minRows, this.calculateMaxY(widgets));

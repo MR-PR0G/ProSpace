@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.44';
-import { StorageEngine } from './storage.js?v=0.7.44';
-import { widgetHub } from './hub.js?v=0.7.44';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.44';
+import { GridEngine } from './grid.js?v=0.7.45';
+import { StorageEngine } from './storage.js?v=0.7.45';
+import { widgetHub } from './hub.js?v=0.7.45';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.45';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.44';
-import '../widgets/shortcut.js?v=0.7.44';
-import '../widgets/search.js?v=0.7.44';
-import '../widgets/checklist.js?v=0.7.44';
-import '../widgets/folder.js?v=0.7.44';
-import '../widgets/clock.js?v=0.7.44';
-import '../widgets/notes.js?v=0.7.44';
-import '../widgets/community/finance.js?v=0.7.44';
-import '../widgets/community/sessions.js?v=0.7.44';
-import '../widgets/community/pomodoro.js?v=0.7.44';
-import '../widgets/community/quote.js?v=0.7.44';
-import '../widgets/community/weather.js?v=0.7.44';
-import '../widgets/community/news.js?v=0.7.44';
-import '../widgets/community/calendar.js?v=0.7.44';
-import '../widgets/community/sober.js?v=0.7.44';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.45';
+import '../widgets/shortcut.js?v=0.7.45';
+import '../widgets/search.js?v=0.7.45';
+import '../widgets/checklist.js?v=0.7.45';
+import '../widgets/folder.js?v=0.7.45';
+import '../widgets/clock.js?v=0.7.45';
+import '../widgets/notes.js?v=0.7.45';
+import '../widgets/community/finance.js?v=0.7.45';
+import '../widgets/community/sessions.js?v=0.7.45';
+import '../widgets/community/pomodoro.js?v=0.7.45';
+import '../widgets/community/quote.js?v=0.7.45';
+import '../widgets/community/weather.js?v=0.7.45';
+import '../widgets/community/news.js?v=0.7.45';
+import '../widgets/community/calendar.js?v=0.7.45';
+import '../widgets/community/sober.js?v=0.7.45';
 
-const APP_VERSION = '0.7.44';
+const APP_VERSION = '0.7.45';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -63,6 +63,16 @@ window.showToast = function showToast(message, duration = 2800) {
 
 const grid = new GridEngine();
 let container, blurOverlay, ghost, deleteZone, folderOverlay, dynamicBgLayer;
+
+// Single source of truth for square-track geometry. The mobile matrix has one square
+// pitch (cell + gap) and a centered offset; all DOM, drag, resize and ghost math goes
+// through these helpers so Grid Gap can never shift the matrix or stretch cells.
+function gridStepX() { return grid.cellW + grid.gap; }
+function gridStepY() { return grid.cellH + grid.gap; }
+function gridCellLeft(x) { return (grid.offsetX || 0) + x * gridStepX(); }
+function gridCellTop(y) { return (grid.offsetY || 0) + y * gridStepY(); }
+function gridSpanW(w) { return w * grid.cellW + (w - 1) * grid.gap; }
+function gridSpanH(h) { return h * grid.cellH + (h - 1) * grid.gap; }
 
 let initialWidgetsState = null;
 let currentShapeSelection = '20px';
@@ -461,10 +471,9 @@ function applyGlobalStyles() {
             dynamicBgLayer.style.transform = 'scale(1)';
         }
     }
-    if (blurOverlay) {
-        blurOverlay.style.backdropFilter = 'none';
-        blurOverlay.style.webkitBackdropFilter = 'none';
-    }
+    // The shared #blur-overlay frost is styled purely in CSS (normal mode: transparent;
+    // edit mode: one cached full-screen frosted layer). Never write inline backdropFilter
+    // here — inline styles would override and disable the edit-mode shared frost layer.
     const slider = document.getElementById('blur-slider');
     if (slider) slider.value = state.blurValue;
     const blurValLabel = document.getElementById('blur-val-label');
@@ -523,8 +532,8 @@ function ensureGridCellVisuals() {
             cell.className = 'grid-cell-visual';
             cell.style.width = `${grid.cellW}px`;
             cell.style.height = `${grid.cellH}px`;
-            cell.style.left = `${c * (grid.cellW + grid.gap)}px`;
-            cell.style.top = `${r * (grid.cellH + grid.gap)}px`;
+            cell.style.left = `${gridCellLeft(c)}px`;
+            cell.style.top = `${gridCellTop(r)}px`;
             frag.appendChild(cell);
         }
     }
@@ -541,10 +550,10 @@ function syncWidgetDomGeometry(w, wrapper) {
     wrapper.setAttribute('data-w', coords.w);
     wrapper.setAttribute('data-h', coords.h);
     wrapper.classList.toggle('is-h1', coords.h === 1);
-    wrapper.style.width = `${coords.w * grid.cellW + (coords.w - 1) * grid.gap}px`;
-    wrapper.style.height = `${coords.h * grid.cellH + (coords.h - 1) * grid.gap}px`;
-    wrapper.style.left = `${coords.x * (grid.cellW + grid.gap)}px`;
-    wrapper.style.top = `${coords.y * (grid.cellH + grid.gap)}px`;
+    wrapper.style.width = `${gridSpanW(coords.w)}px`;
+    wrapper.style.height = `${gridSpanH(coords.h)}px`;
+    wrapper.style.left = `${gridCellLeft(coords.x)}px`;
+    wrapper.style.top = `${gridCellTop(coords.y)}px`;
     if (prevW !== coords.w || prevH !== coords.h) {
         renderSingleWidget(w, wrapper);
     }
@@ -582,24 +591,46 @@ const REJECT_SPRING_TRANSITION = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
 
 function setSiblingShift(entry, shiftX, shiftY) {
     if (!entry) return;
+    const hasShift = Math.abs(shiftX) > 0.01 || Math.abs(shiftY) > 0.01;
+    if (!hasShift) {
+        // Zero-shift siblings were previously marked .sibling-shifting too, which froze
+        // the jiggle of EVERY widget as soon as one widget was grabbed. Only actually
+        // displaced siblings pause now; everyone else keeps dancing.
+        clearSiblingShift(entry);
+        return;
+    }
     const transform = `translate3d(${shiftX}px, ${shiftY}px, 0)`;
-    if (entry.style.transform === transform) return;
+    if (entry.style.transform === transform) {
+        if (!entry.classList.contains('sibling-shifting')) entry.classList.add('sibling-shifting');
+        return;
+    }
     if (entry.style.transition !== DRAG_SPRING_TRANSITION) entry.style.transition = DRAG_SPRING_TRANSITION;
     entry.style.transform = transform;
-    // This sibling is being displaced: pause its jiggle+blur just for the shift,
-    // everyone else keeps dancing. Class is removed shortly after the shift clears.
+    // This sibling is being displaced: pause its jiggle only for the shift; class is
+    // removed shortly after its shift clears.
     if (entry._shiftTimer) { clearTimeout(entry._shiftTimer); entry._shiftTimer = null; }
     entry.classList.add('sibling-shifting');
 }
 
 function clearSiblingShift(entry) {
-    if (!entry || !entry.style.transform) return;
+    if (!entry) return;
+    const current = entry.style.transform;
+    if (!current || current === 'translate3d(0, 0, 0)' || current === 'translate3d(0px, 0px, 0px)') {
+        if (entry._shiftTimer) { clearTimeout(entry._shiftTimer); entry._shiftTimer = null; }
+        entry.classList.remove('sibling-shifting');
+        if (entry.style.transition === DRAG_SPRING_TRANSITION) entry.style.transition = '';
+        return;
+    }
     if (entry.style.transition !== DRAG_SPRING_TRANSITION) entry.style.transition = DRAG_SPRING_TRANSITION;
     entry.style.transform = 'translate3d(0, 0, 0)';
     if (entry._shiftTimer) clearTimeout(entry._shiftTimer);
     entry._shiftTimer = setTimeout(() => {
         entry._shiftTimer = null;
         entry.classList.remove('sibling-shifting');
+        if (entry.style.transform === 'translate3d(0, 0, 0)') {
+            entry.style.transform = '';
+            if (entry.style.transition === DRAG_SPRING_TRANSITION) entry.style.transition = '';
+        }
     }, 200);
 }
 
@@ -674,10 +705,10 @@ function commitGridDomLayout(activeId, previousMap, activeVisual, animateActive)
         el.setAttribute('data-w', coords.w);
         el.setAttribute('data-h', coords.h);
         el.classList.toggle('is-h1', coords.h === 1);
-        el.style.width = `${coords.w * grid.cellW + (coords.w - 1) * grid.gap}px`;
-        el.style.height = `${coords.h * grid.cellH + (coords.h - 1) * grid.gap}px`;
-        el.style.left = `${coords.x * (grid.cellW + grid.gap)}px`;
-        el.style.top = `${coords.y * (grid.cellH + grid.gap)}px`;
+        el.style.width = `${gridSpanW(coords.w)}px`;
+        el.style.height = `${gridSpanH(coords.h)}px`;
+        el.style.left = `${gridCellLeft(coords.x)}px`;
+        el.style.top = `${gridCellTop(coords.y)}px`;
         if (prev && (prev.w !== coords.w || prev.h !== coords.h)) {
             const inst = el._widgetInstance;
             if (inst) {
@@ -774,8 +805,8 @@ function settleRejectedInteraction(el, activeVisual, wasResizing) {
         const w = state.widgets.find(item => item.id === el.id);
         if (w) {
             const coords = grid.getRenderCoords(w);
-            const targetW = coords.w * grid.cellW + (coords.w - 1) * grid.gap;
-            const targetH = coords.h * grid.cellH + (coords.h - 1) * grid.gap;
+            const targetW = gridSpanW(coords.w);
+            const targetH = gridSpanH(coords.h);
             el.style.transition = 'width 0.3s cubic-bezier(0.22, 1.1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1.1, 0.36, 1)';
             el.style.width = `${targetW}px`;
             el.style.height = `${targetH}px`;
@@ -881,10 +912,10 @@ function createWidgetDOM(w) {
     wrapper.setAttribute('data-h', coords.h);
     wrapper.setAttribute('data-w', coords.w);
     wrapper.classList.toggle('is-h1', coords.h === 1);
-    wrapper.style.width = `${coords.w * grid.cellW + (coords.w - 1) * grid.gap}px`;
-    wrapper.style.height = `${coords.h * grid.cellH + (coords.h - 1) * grid.gap}px`;
-    wrapper.style.left = `${coords.x * (grid.cellW + grid.gap)}px`;
-    wrapper.style.top = `${coords.y * (grid.cellH + grid.gap)}px`;
+    wrapper.style.width = `${gridSpanW(coords.w)}px`;
+    wrapper.style.height = `${gridSpanH(coords.h)}px`;
+    wrapper.style.left = `${gridCellLeft(coords.x)}px`;
+    wrapper.style.top = `${gridCellTop(coords.y)}px`;
     
     const currentTheme = state.designTheme || 'frosted-glass';
     const isGlass = currentTheme !== 'material3';
@@ -1063,10 +1094,10 @@ function getWrapperScale() {
 function updateGhost(pos) {
     if (!ghost) return;
     const coords = grid.getRenderCoords(pos);
-    ghost.style.width = `${coords.w * grid.cellW + (coords.w - 1) * grid.gap}px`;
-    ghost.style.height = `${coords.h * grid.cellH + (coords.h - 1) * grid.gap}px`;
-    ghost.style.left = `${coords.x * (grid.cellW + grid.gap)}px`;
-    ghost.style.top = `${coords.y * (grid.cellH + grid.gap)}px`;
+    ghost.style.width = `${gridSpanW(coords.w)}px`;
+    ghost.style.height = `${gridSpanH(coords.h)}px`;
+    ghost.style.left = `${gridCellLeft(coords.x)}px`;
+    ghost.style.top = `${gridCellTop(coords.y)}px`;
 }
 
 function checkCollisionWithDeleteZone(clientX, clientY) {
@@ -1250,8 +1281,8 @@ function attachInteractionEngine(el, w, instance) {
                 }
 
                 // Snap ghost
-                let targetCol = Math.round(targetLeft / stepX);
-                let targetRow = Math.round(targetTop / stepY);
+                let targetCol = Math.round((targetLeft - (grid.offsetX || 0)) / stepX);
+                let targetRow = Math.round((targetTop - (grid.offsetY || 0)) / stepY);
 
                 const effW = Math.max(minW, Math.min(w.w, grid.columns));
                 const effH = Math.max(minH, w.h);
@@ -1508,8 +1539,8 @@ function attachInteractionEngine(el, w, instance) {
                 grid.rows = Math.max(grid.minRows, grid.calculateMaxY(state.widgets));
                 grid.syncContainerDimensions();
             } else if (ghost) {
-                const finalCol = Math.round(parseFloat(ghost.style.left) / stepX);
-                const finalRow = Math.round(parseFloat(ghost.style.top) / stepY);
+                const finalCol = Math.round((parseFloat(ghost.style.left) - (grid.offsetX || 0)) / stepX);
+                const finalRow = Math.round((parseFloat(ghost.style.top) - (grid.offsetY || 0)) / stepY);
                 const maxDragRows = Math.max(grid.minRows, grid.calculateMaxY(state.widgets));
                 const candX = Math.max(0, Math.min(finalCol, grid.columns - w.w));
                 const candY = Math.max(0, Math.min(finalRow, Math.max(0, maxDragRows - w.h)));
@@ -2943,6 +2974,8 @@ window.toggleEditMode = function(forceState = null) {
         document.body.classList.remove('edit-mode-transitioning');
     });
     if (!state.editMode) {
+        // Guides are edit-only: drop them from the DOM on exit to save memory.
+        if (container) container.querySelectorAll('.grid-cell-visual').forEach(c => c.remove());
         closeModal();
         const editPanel = document.getElementById('edit-panel');
         if (editPanel) editPanel.classList.remove('collapsed', 'expanded');
@@ -4339,10 +4372,11 @@ function applyGridLayoutChange() {
     StorageEngine.save(state);
     // Fast in-place geometry sync (falls back to full renderGrid only if widget visibility changed)
     const rebuilt = syncAllWidgetsDomWithoutRebuild();
-    if (state.editMode) {
-        container.querySelectorAll('.grid-cell-visual').forEach(c => c.remove());
-        ensureGridCellVisuals();
-    }
+    // Rebuild grid guides whenever the matrix changes; in normal mode remove stale ones
+    // so hidden guide DOM doesn't linger in memory.
+    const staleVisuals = container.querySelectorAll('.grid-cell-visual');
+    if (staleVisuals.length) staleVisuals.forEach(c => c.remove());
+    if (state.editMode) ensureGridCellVisuals();
     updateEditModeScale();
     requestAnimationFrame(() => {
         requestAnimationFrame(() => document.body.classList.remove('grid-layout-changing'));
@@ -4789,8 +4823,8 @@ function setupStoreDrag(itemEl) {
 
                 dummy = document.createElement('div');
                 dummy.className = 'widget-wrapper dragging';
-                dummy.style.width = `${effectiveW * grid.cellW + (effectiveW - 1) * grid.gap}px`;
-                dummy.style.height = `${effectiveH * grid.cellH + (effectiveH - 1) * grid.gap}px`;
+                dummy.style.width = `${gridSpanW(effectiveW)}px`;
+                dummy.style.height = `${gridSpanH(effectiveH)}px`;
                 dummy.style.left = '0';
                 dummy.style.top = '0';
                 dummy.style.transform = `translate3d(${posX}px, ${posY}px, 0)`;
@@ -4833,8 +4867,8 @@ function setupStoreDrag(itemEl) {
                 if (ghost) ghost.classList.add('active');
             }
 
-            let liveX = Math.round((lastDummyLeft + 46) / dragStepX);
-            let liveY = Math.round((lastDummyTop + 46) / dragStepY);
+            let liveX = Math.round((lastDummyLeft + 46 - (grid.offsetX || 0)) / dragStepX);
+            let liveY = Math.round((lastDummyTop + 46 - (grid.offsetY || 0)) / dragStepY);
             liveX = Math.max(0, Math.min(liveX, grid.columns - effectiveW));
             liveY = Math.max(0, Math.min(liveY, grid.rowsCount - effectiveH));
             updateGhost({ x: liveX, y: liveY, w: effectiveW, h: effectiveH });
@@ -4874,8 +4908,8 @@ function setupStoreDrag(itemEl) {
         let finalX = 0;
         let finalY = 0;
         if (ghost) {
-            finalX = Math.round(parseFloat(ghost.style.left) / dragStepX);
-            finalY = Math.round(parseFloat(ghost.style.top) / dragStepY);
+            finalX = Math.round((parseFloat(ghost.style.left) - (grid.offsetX || 0)) / dragStepX);
+            finalY = Math.round((parseFloat(ghost.style.top) - (grid.offsetY || 0)) / dragStepY);
         }
 
         if (!grid.canFit(effectiveW, effectiveH, state.widgets)) {
@@ -5031,8 +5065,8 @@ window.openFolderPopup = function(folderId) {
                         if (ghost) ghost.classList.add('active');
                     }
 
-                    let liveX = Math.round(posX / (grid.cellW + grid.gap));
-                    let liveY = Math.round(posY / (grid.cellH + grid.gap));
+                    let liveX = Math.round((posX - (grid.offsetX || 0)) / (grid.cellW + grid.gap));
+                    let liveY = Math.round((posY - (grid.offsetY || 0)) / (grid.cellH + grid.gap));
                     liveX = Math.max(0, Math.min(liveX, grid.columns - 1));
                     liveY = Math.max(0, Math.min(liveY, grid.rowsCount - 1));
                     updateGhost({ x: liveX, y: liveY, w: 1, h: 1 });
@@ -5062,8 +5096,8 @@ window.openFolderPopup = function(folderId) {
                 let finalX = 0;
                 let finalY = 0;
                 if (ghost) {
-                    finalX = Math.round(parseFloat(ghost.style.left) / (grid.cellW + grid.gap));
-                    finalY = Math.round(parseFloat(ghost.style.top) / (grid.cellH + grid.gap));
+                    finalX = Math.round((parseFloat(ghost.style.left) - (grid.offsetX || 0)) / (grid.cellW + grid.gap));
+                    finalY = Math.round((parseFloat(ghost.style.top) - (grid.offsetY || 0)) / (grid.cellH + grid.gap));
                 }
 
                 ch.x = finalX;
