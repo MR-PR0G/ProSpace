@@ -36,10 +36,30 @@ function makeWidgets() {
 }
 
 function mockDom() {
-    const container = { style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+    const style = {
+        _props: {},
+        setProperty(k, v) { this._props[k] = v; },
+        removeProperty(k) { delete this._props[k]; }
+    };
+    const bodyStyle = {
+        _props: {},
+        setProperty(k, v) { this._props[k] = v; },
+        removeProperty(k) { delete this._props[k]; }
+    };
+    const container = {
+        style,
+        attrs: {},
+        setAttribute(k, v) { this.attrs[k] = v; },
+        getAttribute(k) { return this.attrs[k]; }
+    };
     globalThis.document = {
         getElementById: (id) => (id === 'grid-container' ? container : null),
-        body: { setAttribute() {} }
+        body: {
+            style: bodyStyle,
+            attrs: {},
+            setAttribute(k, v) { this.attrs[k] = v; },
+            getAttribute(k) { return this.attrs[k]; }
+        }
     };
     return container;
 }
@@ -148,6 +168,41 @@ test('adaptive corner radius keeps dense + large-gap cells from becoming circula
         }
         assert.ok(denseL.radius < spaciousL.radius, `${w}x${h}: dense cells get a smaller radius than spacious cells`);
     }
+});
+
+test('live sync publishes --grid-cell, compact flag and cell tier for smart 1x1 widgets', () => {
+    setViewport(390, 844);
+    const container = mockDom();
+    const g = new GridEngine();
+    g.updateMetrics('dense', 16);
+
+    const expectTier = (tier, compact) => {
+        assert.equal(container.attrs['data-cell-tier'], tier, `${g.density}/gap${g.gap}: container tier`);
+        assert.equal(document.body.attrs['data-cell-tier'], tier, `${g.density}/gap${g.gap}: body tier`);
+        assert.equal(container.attrs['data-compact-cells'], compact ? '1' : '0', `${g.density}/gap${g.gap}: compact flag`);
+        assert.equal(container.style._props['--grid-cell'], `${g.cellW}px`, `${g.density}/gap${g.gap}: --grid-cell`);
+        assert.equal(document.body.style._props['--grid-cell'], `${g.cellW}px`, `${g.density}/gap${g.gap}: inherited --grid-cell`);
+        assert.equal(container.style._props['--grid-radius'], `${g.RADIUS}px`, `${g.density}/gap${g.gap}: --grid-radius`);
+    };
+
+    expectTier('compact', true);
+    assert.ok(g.cellW >= 38 && g.cellW < 66, 'dense M cell is compact tier');
+
+    g.updateMetrics('dense', 32);
+    expectTier('micro', true);
+    assert.ok(g.cellW < 38, 'dense L cell reaches micro tier');
+
+    g.updateMetrics('compact', 16);
+    expectTier('compact', true);
+    assert.ok(g.cellW < 66, 'compact M cell uses compact layout');
+
+    g.updateMetrics('standard', 16);
+    expectTier('regular', false);
+    assert.ok(g.cellW >= 66, 'standard M cell keeps regular layout');
+
+    g.updateMetrics('spacious', 16);
+    expectTier('regular', false);
+    clearDom();
 });
 
 test('density changes only matrix density + cell size; grid frame is identical at every scale', () => {

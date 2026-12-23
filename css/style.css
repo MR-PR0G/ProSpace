@@ -115,6 +115,37 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
+/* ONE shared edit-mode glass frost layer for every translucent widget.
+   JS clips this single full-screen layer to the union of glass widget rounded rects
+   with clip-path: path(...), so all glass widgets look individually frosted without
+   N per-widget backdrop-filter passes or per-frame re-blur during jiggle/drag.
+   In normal mode it is display:none (zero GPU cost). */
+#glass-frost-layer {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 2;
+    pointer-events: none;
+    display: none;
+    background: rgba(255, 255, 255, 0.015);
+}
+body.edit-mode #glass-frost-layer.is-ready { display: block; }
+body.theme-material3 #glass-frost-layer { display: none !important; }
+/* While a widget is being dragged/resized, let the same single layer frost the whole
+   viewport instead of moving its clip each frame. It stays static/cheap mid-gesture. */
+body.is-interacting #glass-frost-layer {
+    clip-path: none !important;
+    -webkit-clip-path: none !important;
+}
+body:not(.low-end-device).edit-mode #glass-frost-layer {
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+}
+body.low-end-device.edit-mode #glass-frost-layer {
+    -webkit-backdrop-filter: blur(4px) saturate(110%);
+    backdrop-filter: blur(4px) saturate(110%);
+}
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
     transition: none !important;
@@ -125,25 +156,10 @@ body.low-end-device #folder-overlay-view.active .folder-expanded-item,
 body.low-end-device .widget-wrapper {
     animation: none !important;
 }
-/* Weak GPUs: the shared edit-mode frost layer also drops to a cheap radius. */
-body.low-end-device.edit-mode #blur-overlay {
-    backdrop-filter: blur(4px) saturate(110%);
-    -webkit-backdrop-filter: blur(4px) saturate(110%);
-}
-/* Capable devices: richer frost falloff in edit mode (static layer, cached — no drag cost). */
-body:not(.low-end-device).edit-mode #blur-overlay {
-    background: rgba(8, 10, 16, 0.22);
-    backdrop-filter: blur(14px) saturate(150%);
-    -webkit-backdrop-filter: blur(14px) saturate(150%);
-}
-
+/* Dim layer only — no backdrop-filter here; the single shared #glass-frost-layer
+   carries the glass blur for the glass themes. */
 body.edit-mode #blur-overlay {
     background: rgba(8, 10, 16, 0.26);
-    /* One shared static frosted layer behind the whole grid instead of one backdrop-filter
-       per widget. Widgets move above it, so its backdrop never changes during a drag and
-       the compositor can cache it — blur stays visible without per-frame re-blurring. */
-    backdrop-filter: blur(8px) saturate(115%);
-    -webkit-backdrop-filter: blur(8px) saturate(115%);
 }
 
 #grid-scale-wrapper {
@@ -221,9 +237,10 @@ body.grid-layout-changing .widget-wrapper,
 body.edit-mode-transitioning .widget-wrapper {
     animation: none !important;
 }
-/* Performance: edit-mode frost comes from the ONE shared static #blur-overlay layer.
-   Per-widget backdrop-filter + animated jiggle forced a fresh blur for every widget on
-   every frame (high GPU/RAM, sluggish touch); widgets deliberately stay compositor-only. */
+/* Performance: edit-mode glass frost comes from the ONE shared static #glass-frost-layer
+   clipped to the glass widget union (plus the dim-only #blur-overlay). Per-widget
+   backdrop-filter + animated jiggle forced a fresh blur for every widget on every frame
+   (high GPU/RAM, sluggish touch); widgets deliberately stay compositor-only. */
 body.light-mode.edit-mode .widget-wrapper {
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
 }
@@ -284,6 +301,397 @@ body.is-interacting .bg-dynamic {
 
 body.edit-mode .widget-content * {
     pointer-events: none !important;
+}
+
+/* ==========================================================================
+   Smart Compact 1×1 Cells (dense/compact Grid Scale)
+   --grid-cell is published by js/grid.js. When cells drop under 66px, 1×1
+   widgets stop using desktop icon/type sizes that overflow their square box
+   and switch to a proportional, readable mini-layout: essential value first,
+   secondary chips hidden, icons/buttons/labels scaled via clamp() so text
+   never collides or gets clipped by a fixed 42px icon.
+   ========================================================================== */
+#grid-container[data-compact-cells="1"] {
+    --gc: var(--grid-cell, 44px);
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] {
+    /* Reclaim a pixel of inner padding so mini content gets more breathing room */
+    padding: 1px;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .widget-content {
+    border-radius: calc(var(--grid-radius, 26px) - 1px);
+}
+
+/* --- Shortcut (1×1 vertical + 2×1 horizontal) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .shortcut-link-wrapper {
+    padding: clamp(1px, calc(var(--gc) * 0.045), 3px) !important;
+    justify-content: center !important;
+    gap: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .shortcut-icon-container {
+    width: clamp(13px, calc(var(--gc) * 0.54), 30px) !important;
+    height: clamp(13px, calc(var(--gc) * 0.54), 30px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .shortcut-icon-container > span {
+    font-size: clamp(9px, calc(var(--gc) * 0.32), 17px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .shortcut-label-text {
+    font-size: clamp(6px, calc(var(--gc) * 0.185), 10px) !important;
+    margin-top: clamp(1px, calc(var(--gc) * 0.04), 2.5px) !important;
+    line-height: 1.05 !important;
+    max-width: 96% !important;
+    flex: 0 0 auto;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="2"][data-h="1"] .shortcut-link-wrapper {
+    padding: 0 clamp(4px, calc(var(--gc) * 0.12), 12px) !important;
+    gap: clamp(5px, calc(var(--gc) * 0.1), 10px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="2"][data-h="1"] .shortcut-icon-container {
+    width: clamp(20px, calc(var(--gc) * 0.58), 36px) !important;
+    height: clamp(20px, calc(var(--gc) * 0.58), 36px) !important;
+    min-width: clamp(20px, calc(var(--gc) * 0.58), 36px) !important;
+    flex: 0 0 auto !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="2"][data-h="1"] .shortcut-label-text {
+    font-size: clamp(9px, calc(var(--gc) * 0.2), 12px) !important;
+    max-width: calc(100% - clamp(20px, calc(var(--gc) * 0.58), 36px) - 14px) !important;
+}
+
+/* --- Folder (1×1 mini-grid + compact direct cells) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .fw-layout-1x1 .fw-more-cell {
+    padding: clamp(2px, calc(var(--gc) * 0.1), 7px) !important;
+    gap: clamp(1.5px, calc(var(--gc) * 0.055), 4px) !important;
+}
+#grid-container[data-compact-cells="1"] .fw-mini-icon {
+    font-size: clamp(8px, calc(var(--gc) * 0.28), 15px) !important;
+    border-radius: clamp(3px, calc(var(--gc) * 0.1), 6px) !important;
+}
+#grid-container[data-compact-cells="1"] .fw-container {
+    padding: clamp(2px, calc(var(--gc) * 0.07), 5px) !important;
+    gap: clamp(2px, calc(var(--gc) * 0.05), 4px) !important;
+}
+#grid-container[data-compact-cells="1"] .fw-direct-item {
+    border-radius: clamp(6px, calc(var(--gc) * 0.16), 12px) !important;
+    padding: 1px 2px !important;
+}
+#grid-container[data-compact-cells="1"] .fw-direct-icon {
+    width: clamp(15px, calc(var(--gc) * 0.48), 26px) !important;
+    height: clamp(15px, calc(var(--gc) * 0.48), 26px) !important;
+    min-width: clamp(15px, calc(var(--gc) * 0.48), 26px) !important;
+    min-height: clamp(15px, calc(var(--gc) * 0.48), 26px) !important;
+    font-size: clamp(9px, calc(var(--gc) * 0.26), 16px) !important;
+    margin-bottom: 1px !important;
+}
+#grid-container[data-compact-cells="1"] .fw-direct-title {
+    font-size: clamp(6.5px, calc(var(--gc) * 0.16), 9px) !important;
+    line-height: 1.05 !important;
+}
+
+/* --- Clock (1×1 / 1×N narrow, plus compact horizontal strips) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-container {
+    padding: 2px 4px !important;
+    gap: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-time-row {
+    gap: 1px !important;
+    max-width: 100% !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-time {
+    font-size: clamp(11px, calc(var(--gc) * 0.42), 24px) !important;
+    line-height: 1.05 !important;
+    letter-spacing: -0.4px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-sec {
+    font-size: clamp(8px, calc(var(--gc) * 0.28), 13px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-ampm {
+    font-size: clamp(8px, calc(var(--gc) * 0.26), 11px) !important;
+    margin-left: 2px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-tz-pill {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .clock-w-date {
+    font-size: clamp(6.5px, calc(var(--gc) * 0.17), 10px) !important;
+    margin-top: 1px !important;
+    line-height: 1.05 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"] .clock-w-container {
+    padding: 2px 1px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"] .clock-w-time {
+    font-size: clamp(8.5px, calc(var(--gc) * 0.29), 18px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"] .clock-w-sec,
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"] .clock-w-ampm,
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"] .clock-w-tz-pill {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"] .clock-w-date {
+    font-size: clamp(6px, calc(var(--gc) * 0.145), 9.5px) !important;
+    margin-top: 1px !important;
+}
+
+/* --- Weather (1×1 micro tile: weather icon + temperature + city only) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-box.wtr-size-1x1 {
+    padding: clamp(1px, calc(var(--gc) * 0.03), 2px) clamp(1px, calc(var(--gc) * 0.04), 3px) !important;
+    gap: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-body {
+    align-items: center !important;
+    justify-content: space-between !important;
+    text-align: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    gap: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-top {
+    justify-content: center !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    flex: 0 0 auto !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-top .wtr-pill-badge {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-top svg {
+    width: clamp(9px, calc(var(--gc) * 0.30), 20px) !important;
+    height: clamp(9px, calc(var(--gc) * 0.30), 20px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-temp {
+    font-size: clamp(10px, calc(var(--gc) * 0.38), 22px) !important;
+    line-height: 0.9 !important;
+    letter-spacing: -0.5px !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-align: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-city {
+    font-size: clamp(6px, calc(var(--gc) * 0.16), 9px) !important;
+    line-height: 1.05 !important;
+    text-align: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .wtr-micro-sub {
+    display: none !important;
+}
+
+/* --- Calendar (1×1 date stack + compact strips) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-w-box {
+    padding: 3px 6px !important;
+    gap: 2px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-compact-row {
+    gap: 4px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-compact-date {
+    gap: 4px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-compact-date .cal-day-num {
+    font-size: clamp(16px, calc(var(--gc) * 0.46), 24px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-month-tag {
+    font-size: clamp(7px, calc(var(--gc) * 0.18), 10px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-weekday {
+    font-size: clamp(6px, calc(var(--gc) * 0.15), 9px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-next-title {
+    font-size: clamp(8px, calc(var(--gc) * 0.20), 11px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"] .cal-next-cd {
+    font-size: clamp(7px, calc(var(--gc) * 0.17), 9.5px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .cal-w-box {
+    padding: clamp(1.5px, calc(var(--gc) * 0.05), 4px) !important;
+    gap: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .cal-1x1 {
+    gap: 0 !important;
+    justify-content: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .cal-1x1 .cal-day-num {
+    font-size: clamp(11px, calc(var(--gc) * 0.40), 25px) !important;
+    line-height: 0.95 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .cal-1x1 .cal-month-tag,
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .cal-1x1 .cal-weekday {
+    font-size: clamp(5.5px, calc(var(--gc) * 0.14), 9px) !important;
+    line-height: 1.05 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .cal-event-pill {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-w-box {
+    padding: 3px !important;
+    gap: 3px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-vert-top {
+    padding-bottom: 2px !important;
+    gap: 0 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-vert-top .cal-day-num {
+    font-size: clamp(13px, calc(var(--gc) * 0.42), 26px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-month-tag {
+    font-size: clamp(6px, calc(var(--gc) * 0.16), 9px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-vert-list {
+    gap: 2px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-vert-chip {
+    padding: 2px 3px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-vert-chip > span {
+    font-size: clamp(7px, calc(var(--gc) * 0.19), 10px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"]:not([data-h="1"]) .cal-vert-chip .cal-next-cd {
+    font-size: clamp(6px, calc(var(--gc) * 0.16), 8.5px) !important;
+}
+
+/* --- Pomodoro / Timer (1×1 essential time + primary control; compact strips) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-box.is-1x1 {
+    padding: clamp(1px, calc(var(--gc) * 0.045), 3px) !important;
+    gap: clamp(1px, calc(var(--gc) * 0.02), 2px) !important;
+    justify-content: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-session-pill,
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-edit-hint,
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-reset {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-time-btn {
+    padding: 0 !important;
+    border: none !important;
+    gap: 2px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-digits {
+    font-size: clamp(8.5px, calc(var(--gc) * 0.28), 19px) !important;
+    letter-spacing: -0.4px !important;
+    line-height: 1 !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-controls {
+    gap: 3px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-fab {
+    width: clamp(13px, calc(var(--gc) * 0.42), 24px) !important;
+    height: clamp(13px, calc(var(--gc) * 0.42), 24px) !important;
+    border-radius: clamp(4px, calc(var(--gc) * 0.14), 8px) !important;
+    box-shadow: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-fab svg {
+    width: clamp(6px, calc(var(--gc) * 0.22), 10px) !important;
+    height: clamp(6px, calc(var(--gc) * 0.22), 10px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .pomo-m3-track {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact {
+    padding: 3px 6px !important;
+    gap: 2px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-header {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-digits {
+    font-size: clamp(14px, calc(var(--gc) * 0.42), 24px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-time-btn {
+    padding: 1px 3px !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-edit-hint {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-fab {
+    width: clamp(16px, calc(var(--gc) * 0.48), 26px) !important;
+    height: clamp(16px, calc(var(--gc) * 0.48), 26px) !important;
+    border-radius: clamp(5px, calc(var(--gc) * 0.16), 8px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-reset {
+    width: clamp(14px, calc(var(--gc) * 0.42), 22px) !important;
+    height: clamp(14px, calc(var(--gc) * 0.42), 22px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-h="1"]:not([data-w="1"]) .pomo-m3-box.is-compact .pomo-m3-reset svg {
+    width: clamp(7px, calc(var(--gc) * 0.22), 10px) !important;
+    height: clamp(7px, calc(var(--gc) * 0.22), 10px) !important;
+}
+
+/* --- I Am Sober (1×1 micro counter) --- */
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-box.sb-layout-micro {
+    padding: clamp(1px, calc(var(--gc) * 0.045), 3px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-layout-micro .sb-micro {
+    gap: 0 !important;
+    justify-content: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro-top {
+    min-height: 0 !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro .sb-icon-chip {
+    width: clamp(10px, calc(var(--gc) * 0.26), 20px) !important;
+    height: clamp(10px, calc(var(--gc) * 0.26), 20px) !important;
+    border-radius: clamp(3px, calc(var(--gc) * 0.09), 8px) !important;
+    font-size: clamp(6.5px, calc(var(--gc) * 0.17), 12px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-more-badge {
+    display: none !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro-days {
+    gap: 1px !important;
+    flex: 0 0 auto !important;
+    justify-content: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro-num {
+    font-size: clamp(9px, calc(var(--gc) * 0.40), 24px) !important;
+    line-height: 0.9 !important;
+    letter-spacing: -0.05em !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro.is-3num .sb-micro-num {
+    font-size: clamp(8px, calc(var(--gc) * 0.34), 21px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro.is-wide-num .sb-micro-num {
+    font-size: clamp(7.5px, calc(var(--gc) * 0.29), 18px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro.is-xwide-num .sb-micro-num {
+    font-size: clamp(7px, calc(var(--gc) * 0.25), 15px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro.is-tiny-num .sb-micro-num {
+    font-size: clamp(6.5px, calc(var(--gc) * 0.21), 13px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro-unit {
+    font-size: clamp(5px, calc(var(--gc) * 0.13), 8px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-micro-name {
+    font-size: clamp(5.5px, calc(var(--gc) * 0.14), 9px) !important;
+    line-height: 1.05 !important;
+    flex: 0 0 auto !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-empty-micro {
+    gap: 1px !important;
+    justify-content: center !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-empty-micro .sb-empty-icon {
+    font-size: clamp(8px, calc(var(--gc) * 0.26), 16px) !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-empty-micro .sb-empty-title {
+    font-size: clamp(5.5px, calc(var(--gc) * 0.14), 8.5px) !important;
+    line-height: 1.05 !important;
+    max-width: 100% !important;
+}
+#grid-container[data-compact-cells="1"] .widget-wrapper[data-w="1"][data-h="1"] .sb-empty-micro .sb-empty-plus {
+    width: clamp(11px, calc(var(--gc) * 0.32), 20px) !important;
+    height: clamp(11px, calc(var(--gc) * 0.32), 20px) !important;
+    font-size: clamp(7.5px, calc(var(--gc) * 0.23), 13px) !important;
 }
 
 .widget-wrapper.dragging, .widget-wrapper.resizing {

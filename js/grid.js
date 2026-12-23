@@ -270,6 +270,8 @@ export class GridEngine {
         }
         const finalGridW = this.FRAME_W || (this.cols * this.CELL_W + (this.cols - 1) * this.GAP);
         const finalGridH = this.FRAME_H || (this.rows * this.CELL_H + (this.rows - 1) * this.GAP);
+        const cellSize = Math.min(this.CELL_W, this.CELL_H);
+        const compactTier = cellSize < 38 ? 'micro' : (cellSize < 66 ? 'compact' : 'regular');
 
         const container = document.getElementById('grid-container');
         if (container) {
@@ -278,16 +280,20 @@ export class GridEngine {
             container.setAttribute('data-grid-density', this.density || 'standard');
             container.setAttribute('data-grid-cols', String(this.cols));
             container.setAttribute('data-grid-rows', String(this.rows));
-            container.setAttribute('data-compact-cells', Math.min(this.CELL_W, this.CELL_H) < 66 ? '1' : '0');
+            container.setAttribute('data-compact-cells', cellSize < 66 ? '1' : '0');
+            container.setAttribute('data-cell-tier', compactTier);
             if (container.style.setProperty) {
                 container.style.setProperty('--grid-radius', `${this.RADIUS}px`);
+                container.style.setProperty('--grid-cell', `${cellSize}px`);
             }
         }
         if (document.body) {
             if (document.body.style && document.body.style.setProperty) {
                 document.body.style.setProperty('--grid-radius', `${this.RADIUS}px`);
+                document.body.style.setProperty('--grid-cell', `${cellSize}px`);
             }
             document.body.setAttribute('data-grid-density', this.density || 'standard');
+            document.body.setAttribute('data-cell-tier', compactTier);
         }
     }
 
