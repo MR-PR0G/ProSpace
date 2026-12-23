@@ -4,8 +4,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GridEngine } from '../js/grid.js';
 
+const DENSITIES = ['dense', 'compact', 'standard', 'spacious'];
+const GAPS = [4, 8, 16, 32];
+const FRAME_SIZES = [[320, 568], [360, 700], [360, 800], [390, 844], [430, 932], [480, 900], [599, 900], [568, 320]];
+
 function setViewport(w, h) {
     globalThis.window = { innerWidth: w, innerHeight: h };
+}
+
+function expectedFrame(w, h) {
+    // Node has no DOM/safe-area insets: #app-container content box = viewport - 16px sides,
+    // minus the CSS top/bottom padding (22px each on non-notched screens).
+    return {
+        frameW: Math.max(160, Math.floor(w - 32)),
+        frameH: Math.max(160, Math.floor(h - 22 - 22))
+    };
 }
 
 function makeWidgets() {
@@ -20,6 +33,19 @@ function makeWidgets() {
         { id: 'h', x: 2, y: 5, w: 1, h: 1 },
         { id: 'i', x: 3, y: 5, w: 1, h: 1 },
     ];
+}
+
+function mockDom() {
+    const container = { style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+    globalThis.document = {
+        getElementById: (id) => (id === 'grid-container' ? container : null),
+        body: { setAttribute() {} }
+    };
+    return container;
+}
+
+function clearDom() {
+    delete globalThis.document;
 }
 
 function assertValidLayout(widgets, cols, label) {
@@ -39,74 +65,92 @@ function assertValidLayout(widgets, cols, label) {
 
 // --- Metrics formula -------------------------------------------------------
 
-test('mobile density order: cell grows dense < compact < standard < spacious', () => {
+test('mobile density order: cells grow monotonically dense < compact < standard < spacious', () => {
     const g = new GridEngine();
-    for (const w of [320, 360, 390, 430, 480]) {
-        const cell = {};
-        for (const d of ['dense', 'compact', 'standard', 'spacious']) {
-            cell[d] = g.computeMetricsForDensity(d, w, 844, 16).cellSize;
-        }
-        assert.ok(cell.dense < cell.compact, `w=${w} dense<compact`);
-        assert.ok(cell.compact < cell.standard, `w=${w} compact<standard`);
-        assert.ok(cell.standard < cell.spacious, `w=${w} standard<spacious (Large must enlarge)`);
-    }
-});
-
-test('mobile gap is never clamped and footprint never exceeds content width', () => {
-    const g = new GridEngine();
-    for (const w of [320, 360, 390, 430, 599]) {
-        const availW = Math.max(280, w - 32);
-        for (const d of ['dense', 'compact', 'standard', 'spacious']) {
-            for (const gap of [4, 8, 16, 32]) {
+    for (const w of [320, 360, 390, 430, 480, 599]) {
+        for (const gap of GAPS) {
+            let prevW = 0;
+            let prevArea = 0;
+            for (const d of DENSITIES) {
                 const m = g.computeMetricsForDensity(d, w, 844, gap);
-                assert.equal(m.gap, gap, `w=${w} ${d} gap=${gap} must stay exact`);
-                const fw = m.cols * m.cellSize + (m.cols - 1) * m.gap;
-                assert.ok(fw <= availW, `w=${w} ${d} gap=${gap} footprint ${fw} <= ${availW}`);
+                assert.ok(m.cellW > prevW, `w=${w} gap=${gap} ${d}: cellW ${m.cellW} > ${prevW}`);
+                const area = m.cellW * m.cellH;
+                assert.ok(area > prevArea, `w=${w} gap=${gap} ${d}: cell area grows`);
+                prevW = m.cellW;
+                prevArea = area;
             }
         }
     }
 });
 
-test('changing gap never changes column count (except physically impossible combos)', () => {
+test('mobile frame is fixed, fills the screen exactly and is centered on its content box', () => {
     const g = new GridEngine();
-    for (const w of [360, 390, 480, 599]) {
-        const availW = Math.max(280, w - 32);
-        for (const d of ['dense', 'compact', 'standard', 'spacious']) {
-            const base = g.computeMetricsForDensity(d, w, 844, 16).cols;
-            for (const gap of [4, 8, 32]) {
-                const cols = g.computeMetricsForDensity(d, w, 844, gap).cols;
-                if (cols === base) continue;
-                // Only allowed when keeping `base` columns at this gap is physically
-                // impossible (cell would drop below the 32px absolute floor) — then a
-                // virtual column is dropped instead of clamping the gap.
-                const cellAtBase = Math.floor((availW - (base - 1) * gap) / base);
-                assert.ok(cellAtBase < 32, `w=${w} ${d} gap=${gap}: cols ${base}->${cols} unjustified (cell would be ${cellAtBase})`);
+    for (const [w, h] of FRAME_SIZES) {
+        const { frameW, frameH } = expectedFrame(w, h);
+        for (const d of DENSITIES) {
+            for (const gap of GAPS) {
+                const m = g.computeMetricsForDensity(d, w, h, gap);
+                assert.equal(m.frameW, frameW, `${w}x${h} ${d} gap${gap}: frameW`);
+                assert.equal(m.frameH, frameH, `${w}x${h} ${d} gap${gap}: frameH`);
+                assert.equal(m.gap, gap, `${w}x${h} ${d} gap${gap}: gap exact`);
+                const fw = m.cols * m.cellW + (m.cols - 1) * m.gap;
+                const fh = m.minRows * m.cellH + (m.minRows - 1) * m.gap;
+                assert.ok(Math.abs(fw - frameW) < 0.02, `${w}x${h} ${d} gap${gap}: footprint width ${fw} == ${frameW}`);
+                assert.ok(Math.abs(fh - frameH) < 0.02, `${w}x${h} ${d} gap${gap}: footprint height ${fh} == ${frameH}`);
+                assert.ok(m.cellW > 0 && m.cellH > 0, 'cells stay positive');
             }
         }
     }
 });
 
-test('one screenful of rows fits the height budget (no fit-scale shrink needed)', () => {
+test('grid gap NEVER changes frame size, columns, rows or matrix shape', () => {
     const g = new GridEngine();
-    for (const [w, h] of [[320, 568], [360, 700], [390, 844], [430, 600]]) {
-        const availH = Math.max(300, h - (h < 700 ? 70 : 90));
-        for (const d of ['dense', 'compact', 'standard', 'spacious']) {
+    for (const [w, h] of FRAME_SIZES) {
+        for (const d of DENSITIES) {
+            const base = g.computeMetricsForDensity(d, w, h, 16);
+            let prevCellW = Infinity;
+            for (const gap of GAPS) {
+                const m = g.computeMetricsForDensity(d, w, h, gap);
+                assert.equal(m.cols, base.cols, `${w}x${h} ${d} gap${gap}: columns invariant`);
+                assert.equal(m.minRows, base.minRows, `${w}x${h} ${d} gap${gap}: rows invariant`);
+                assert.equal(m.frameW, base.frameW, `${w}x${h} ${d} gap${gap}: frameW invariant`);
+                assert.equal(m.frameH, base.frameH, `${w}x${h} ${d} gap${gap}: frameH invariant`);
+                // Same footprint width for every gap even when recomputed from cells.
+                const fw = m.cols * m.cellW + (m.cols - 1) * m.gap;
+                assert.ok(Math.abs(fw - base.frameW) < 0.02, `${w}x${h} ${d} gap${gap}: footprint width unchanged`);
+                assert.ok(m.cellW < prevCellW, `${w}x${h} ${d}: larger gap shrinks cells (${gap})`);
+                prevCellW = m.cellW;
+            }
+        }
+    }
+});
+
+test('density changes only matrix density + cell size; grid frame is identical at every scale', () => {
+    const g = new GridEngine();
+    for (const [w, h] of FRAME_SIZES) {
+        const frames = [];
+        const cols = [];
+        for (const d of DENSITIES) {
             const m = g.computeMetricsForDensity(d, w, h, 16);
-            const gh = m.minRows * m.cellSize + (m.minRows - 1) * m.gap;
-            assert.ok(gh <= availH, `${w}x${h} ${d}: gridH ${gh} <= availH ${availH}`);
+            frames.push(`${m.frameW}x${m.frameH}`);
+            cols.push(m.cols);
         }
+        assert.equal(new Set(frames).size, 1, `${w}x${h}: all densities share one fixed frame`);
+        assert.deepEqual(cols, [6, 5, 4, 3], `${w}x${h}: deterministic column counts`);
     }
 });
 
 // --- Layout resolution -----------------------------------------------------
 
-test('density+gap round-trip restores the exact layout with no overlap/hidden', () => {
-    for (const [W, H] of [[390, 844], [360, 800], [320, 700], [844, 390], [1280, 800]]) {
+test('density+gap round-trip restores the exact layout with no overlap/hidden and fixed frame', () => {
+    for (const [W, H] of [[390, 844], [360, 800], [320, 568], [844, 390], [1280, 800]]) {
         setViewport(W, H);
+        const container = mockDom();
         const g = new GridEngine();
         const ws = makeWidgets();
         g.setDensity('standard');
         g.updateMetrics('standard', 16);
+        const frameAtStart = { w: g.frameWidth, h: g.frameHeight };
         let curCols = g.cols;
         g.captureIdealLayouts(ws, curCols);
         const before = JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h]));
@@ -118,13 +162,55 @@ test('density+gap round-trip restores the exact layout with no overlap/hidden', 
             g.resolveAllFinalOverlaps(ws, oldCols);
             curCols = g.cols;
             assertValidLayout(ws, g.cols, `${W}x${H} -> ${density}/gap${gap}`);
+            if (W < 640) {
+                // Outer grid container always matches the fixed viewport frame regardless of
+                // density/gap/widgets — it never stretches taller or gets fit-scaled down.
+                assert.equal(g.frameWidth, frameAtStart.w, `${W}x${H}: frameW fixed`);
+                assert.equal(g.frameHeight, frameAtStart.h, `${W}x${H}: frameH fixed`);
+                assert.equal(container.style.width, `${g.frameWidth}px`, `${W}x${H}: container width fixed`);
+                assert.equal(container.style.height, `${g.frameHeight}px`, `${W}x${H}: container height fixed`);
+            }
         };
 
-        for (const d of ['dense', 'compact', 'spacious', 'standard']) change(d, 16);
-        for (const gap of [4, 8, 32, 16]) change('standard', gap);
+        for (const d of DENSITIES) change(d, 16);
+        for (const gap of GAPS) change('standard', gap);
+        for (const d of DENSITIES) change(d, 32);
         change('standard', 16);
 
         assert.equal(JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h])), before, `${W}x${H} exact round-trip`);
+        clearDom();
+    }
+});
+
+test('changing Grid Gap keeps container, columns and rows identical in the live engine', () => {
+    const sizes = [[390, 844], [360, 800], [430, 932], [568, 320]];
+    for (const [W, H] of sizes) {
+        setViewport(W, H);
+        const container = mockDom();
+        const g = new GridEngine();
+        const ws = makeWidgets();
+        g.setDensity('standard');
+        g.updateMetrics('standard', 16);
+        g.captureIdealLayouts(ws, g.cols);
+        g.resolveAllFinalOverlaps(ws);
+        const snap = {
+            w: container.style.width,
+            h: container.style.height,
+            cols: g.cols,
+            rows: g.rows,
+            layout: JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h]))
+        };
+        for (const gap of GAPS) {
+            const oldCols = g.cols;
+            g.updateMetrics('standard', gap);
+            g.resolveAllFinalOverlaps(ws, oldCols);
+            assert.equal(container.style.width, snap.w, `${W}x${H} gap${gap}: container width unchanged`);
+            assert.equal(container.style.height, snap.h, `${W}x${H} gap${gap}: container height unchanged`);
+            assert.equal(g.cols, snap.cols, `${W}x${H} gap${gap}: columns unchanged`);
+            assert.equal(g.rows, snap.rows, `${W}x${H} gap${gap}: rows unchanged`);
+            assert.equal(JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h])), snap.layout, `${W}x${H} gap${gap}: layout unchanged`);
+        }
+        clearDom();
     }
 });
 
@@ -202,11 +288,12 @@ test('findFirstAvailablePos finds the first free slot and null when full', () =>
     g.setDensity('standard');
     g.updateMetrics('standard', 16);
     const ws = makeWidgets();
-    // The search is bounded by the current row count: the default layout fills rows 0-5.
-    assert.equal(g.findFirstAvailablePos(1, 1, ws), null, 'fully packed rows have no slot');
-    // Freeing one cell makes exactly that slot available.
+    // Default layout fills rows 0-5; the fixed screen frame gives more rows below.
+    assert.deepEqual(g.findFirstAvailablePos(1, 1, ws), { x: 0, y: 6 });
+    // Freeing one cell makes exactly that slot available first.
     const withHole = ws.filter(w => w.id !== 'i');
     assert.deepEqual(g.findFirstAvailablePos(1, 1, withHole), { x: 3, y: 5 });
-    const full = [{ id: 'x', x: 0, y: 0, w: g.cols, h: 40 }];
+    // A widget covering the whole frame leaves no slot.
+    const full = [{ id: 'x', x: 0, y: 0, w: g.cols, h: g.minRows }];
     assert.equal(g.findFirstAvailablePos(1, 1, full), null, 'no slot in a full grid');
 });
