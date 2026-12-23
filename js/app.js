@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.48';
-import { StorageEngine } from './storage.js?v=0.7.48';
-import { widgetHub } from './hub.js?v=0.7.48';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.48';
+import { GridEngine } from './grid.js?v=0.7.49';
+import { StorageEngine } from './storage.js?v=0.7.49';
+import { widgetHub } from './hub.js?v=0.7.49';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.49';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.48';
-import '../widgets/shortcut.js?v=0.7.48';
-import '../widgets/search.js?v=0.7.48';
-import '../widgets/checklist.js?v=0.7.48';
-import '../widgets/folder.js?v=0.7.48';
-import '../widgets/clock.js?v=0.7.48';
-import '../widgets/notes.js?v=0.7.48';
-import '../widgets/community/finance.js?v=0.7.48';
-import '../widgets/community/sessions.js?v=0.7.48';
-import '../widgets/community/pomodoro.js?v=0.7.48';
-import '../widgets/community/quote.js?v=0.7.48';
-import '../widgets/community/weather.js?v=0.7.48';
-import '../widgets/community/news.js?v=0.7.48';
-import '../widgets/community/calendar.js?v=0.7.48';
-import '../widgets/community/sober.js?v=0.7.48';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.49';
+import '../widgets/shortcut.js?v=0.7.49';
+import '../widgets/search.js?v=0.7.49';
+import '../widgets/checklist.js?v=0.7.49';
+import '../widgets/folder.js?v=0.7.49';
+import '../widgets/clock.js?v=0.7.49';
+import '../widgets/notes.js?v=0.7.49';
+import '../widgets/community/finance.js?v=0.7.49';
+import '../widgets/community/sessions.js?v=0.7.49';
+import '../widgets/community/pomodoro.js?v=0.7.49';
+import '../widgets/community/quote.js?v=0.7.49';
+import '../widgets/community/weather.js?v=0.7.49';
+import '../widgets/community/news.js?v=0.7.49';
+import '../widgets/community/calendar.js?v=0.7.49';
+import '../widgets/community/sober.js?v=0.7.49';
 
-const APP_VERSION = '0.7.48';
+const APP_VERSION = '0.7.49';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -64,6 +64,9 @@ window.showToast = function showToast(message, duration = 2800) {
 const grid = new GridEngine();
 let container, blurOverlay, glassFrostLayer, ghost, deleteZone, folderOverlay, dynamicBgLayer;
 let _glassFrostRaf = 0;
+let _glassFrostFollowRaf = 0;
+let _glassFrostFollowOn = false;
+let _glassFrostPathSig = '';
 let glassFrostNeededForSharpBg = false;
 
 // Single source of truth for square-track geometry. The mobile matrix has one square
@@ -228,6 +231,9 @@ async function init() {
         glassFrostLayer.setAttribute('aria-hidden', 'true');
         blurOverlay.parentNode.insertBefore(glassFrostLayer, blurOverlay.nextSibling);
     }
+    // Keep the frost clip tracking live wrapper positions on every frame so
+    // CSS-driven movement (edit-mode jiggle, transitions) stays synced.
+    if (glassFrostLayer) ensureGlassFrostFollowLoop();
     ghost = document.getElementById('ghost-guide');
     deleteZone = document.getElementById('delete-zone');
     folderOverlay = document.getElementById('folder-overlay-view');
@@ -1135,6 +1141,7 @@ function roundedRectClipSubpath(x, y, w, h, r) {
 
 function clearGlassFrostLayer(layer) {
     if (!layer) return;
+    _glassFrostPathSig = '';
     layer.classList.remove('is-ready');
     layer.style.clipPath = '';
     layer.style.webkitClipPath = '';
@@ -1148,6 +1155,56 @@ function clearGlassFrostLayer(layer) {
     layer.style.top = '';
     layer.style.width = '';
     layer.style.height = '';
+}
+
+// Live footprint of one glass wrapper: getBoundingClientRect() reflects every
+// transform that can move/resize a wrapper (inline translate3d from drag grab or
+// keyboard lift, edit-mode jiggle CSS animation, scale-wrapper scale, density /
+// gap changes). This replaces the fragile manual left/top + parsed translate3d
+// math that left the frost region stuck at base positions while widgets move.
+function glassFrostWrapperBounds(wrapper) {
+    let rect;
+    try { rect = wrapper.getBoundingClientRect(); } catch (e) { return null; }
+    if (!(rect.width > 0 && rect.height > 0)) return null;
+
+    // Corner radius: use the wrapper's own computed border-radius (already px),
+    // scaled by the live-vs-layout ratio so scaled/jittered wrappers keep their
+    // rounding in viewport pixels. Fallback: container --grid-radius.
+    let baseR = 0;
+    try {
+        const cs = window.getComputedStyle(wrapper);
+        const parts = String(cs.borderRadius || '').match(/-?[\d.]+px/g) || [];
+        if (parts.length) baseR = Math.max.apply(null, parts.map(p => parseFloat(p)));
+    } catch (e) {}
+    if (!(baseR > 0)) {
+        const csC = window.getComputedStyle(container);
+        const m = String(csC.getPropertyValue('--grid-radius') || '').match(/-?[\d.]+/);
+        baseR = (m ? parseFloat(m[0]) : 0) || 24;
+    }
+    const layoutW = wrapper.offsetWidth || rect.width;
+    const layoutH = wrapper.offsetHeight || rect.height;
+    const sxR = rect.width > 0 && layoutW > 0 ? rect.width / layoutW : 1;
+    const syR = rect.height > 0 && layoutH > 0 ? rect.height / layoutH : 1;
+    let r = baseR * Math.min(sxR, syR);
+    r = Math.max(0, Math.min(r, rect.width / 2, rect.height / 2));
+
+    return { x: rect.left, y: rect.top, w: rect.width, h: rect.height, r };
+}
+
+// Persistent frame loop that keeps the frost clip tracking every widget movement
+// (CSS animation jiggle, transitions, any transform) without needing per-site
+// event hooks. updateGlassFrostLayer only writes styles when the clip changes.
+function ensureGlassFrostFollowLoop() {
+    if (_glassFrostFollowOn || typeof requestAnimationFrame !== 'function') return;
+    _glassFrostFollowOn = true;
+    const tick = () => {
+        if (!_glassFrostFollowOn) return;
+        if (!document.body || !document.body.classList.contains('is-interacting')) {
+            updateGlassFrostLayer();
+        }
+        _glassFrostFollowRaf = requestAnimationFrame(tick);
+    };
+    _glassFrostFollowRaf = requestAnimationFrame(tick);
 }
 
 // ONE shared glass frosting layer for every glass-themed widget, in every mode.
@@ -1171,15 +1228,11 @@ function updateGlassFrostLayer() {
         clearGlassFrostLayer(layer);
         return;
     }
-    const gridRect = container.getBoundingClientRect();
-    const gridW = container.offsetWidth || 0;
-    const gridH = container.offsetHeight || 0;
-    if (!(gridRect.width > 0 && gridRect.height > 0 && gridW > 0 && gridH > 0)) {
-        clearGlassFrostLayer(layer);
-        return;
-    }
-    const sx = gridRect.width / gridW;
-    const sy = gridRect.height / gridH;
+
+    // Start the continuous follow loop so the clip stays in sync with CSS-driven
+    // movement (edit-mode jiggle, transitions) that fires no DOM events.
+    ensureGlassFrostFollowLoop();
+
     const supportsPathClip = (typeof CSS === 'undefined' || !CSS.supports)
         ? true
         : CSS.supports('clip-path', 'path("M0 0H1V1Z")');
@@ -1187,35 +1240,17 @@ function updateGlassFrostLayer() {
     layer.style.top = '';
     layer.style.width = '';
     layer.style.height = '';
-    const cs = window.getComputedStyle(container);
-    const baseRadius = parseFloat(cs.getPropertyValue('--grid-radius')) || 24;
-    const viewportRadius = Math.max(0, baseRadius * Math.min(sx, sy));
+
+    // Union of live wrapper footprints (viewport coords, matching the fixed full-
+    // viewport frost layer). Every transform affecting the wrapper is captured.
     let path = '';
     let count = 0;
     const rects = [];
     wrappers.forEach(wrapper => {
-        const left = parseFloat(wrapper.style.left) || 0;
-        const top = parseFloat(wrapper.style.top) || 0;
-        const width = parseFloat(wrapper.style.width) || wrapper.offsetWidth || 0;
-        const height = parseFloat(wrapper.style.height) || wrapper.offsetHeight || 0;
-        if (!(width > 0 && height > 0)) return;
-        // Follow a keyboard-lifted wrapper (inline translate) so its frost footprint
-        // moves with it; animated edit-mode jiggle is CSS-only and intentionally ignored.
-        let tx = 0;
-        let ty = 0;
-        const inlineTransform = wrapper.style.transform || '';
-        const translateMatch = inlineTransform.match(/translate3d\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/)
-            || inlineTransform.match(/translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/);
-        if (translateMatch) {
-            tx = parseFloat(translateMatch[1]) || 0;
-            ty = parseFloat(translateMatch[2]) || 0;
-        }
-        const x = gridRect.left + (left + tx) * sx;
-        const y = gridRect.top + (top + ty) * sy;
-        const wpx = width * sx;
-        const hpx = height * sy;
-        path += roundedRectClipSubpath(x, y, wpx, hpx, viewportRadius);
-        rects.push({ x, y, w: wpx, h: hpx, r: Math.min(viewportRadius, wpx / 2, hpx / 2) });
+        const bounds = glassFrostWrapperBounds(wrapper);
+        if (!bounds) return;
+        path += roundedRectClipSubpath(bounds.x, bounds.y, bounds.w, bounds.h, bounds.r);
+        rects.push({ x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h, r: bounds.r });
         count++;
     });
     if (!count || !path) {
@@ -1223,25 +1258,30 @@ function updateGlassFrostLayer() {
         return;
     }
     layer.dataset.frostStrength = glassFrostNeededForSharpBg ? 'strong' : 'light';
-    if (supportsPathClip) {
-        layer.style.maskImage = '';
-        layer.style.webkitMaskImage = '';
-        layer.style.clipPath = `path('${path}')`;
-        layer.style.webkitClipPath = `path('${path}')`;
-    } else {
-        // Older engines without clip-path: path() — precise fallback: the same rounded
-        // rects as an SVG mask, so gaps between widgets stay unfrosted.
-        const rectsSvg = rects.map(r => `<rect x="${r.x.toFixed(2)}" y="${r.y.toFixed(2)}" width="${r.w.toFixed(2)}" height="${r.h.toFixed(2)}" rx="${r.r.toFixed(2)}"/>`).join('');
-        const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${window.innerWidth}' height='${window.innerHeight}'><g fill='white'>${rectsSvg}</g></svg>`;
-        const maskUri = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-        layer.style.clipPath = 'none';
-        layer.style.webkitClipPath = 'none';
-        layer.style.maskImage = maskUri;
-        layer.style.webkitMaskImage = maskUri;
-        layer.style.maskSize = '100vw 100vh';
-        layer.style.webkitMaskSize = '100vw 100vh';
-        layer.style.maskRepeat = 'no-repeat';
-        layer.style.webkitMaskRepeat = 'no-repeat';
+    // Only touch clip styles when the clipped geometry actually changed: keeps
+    // styling stable and avoids per-frame invalidation while jiggle/transitions run.
+    if (path !== _glassFrostPathSig) {
+        _glassFrostPathSig = path;
+        if (supportsPathClip) {
+            layer.style.maskImage = '';
+            layer.style.webkitMaskImage = '';
+            layer.style.clipPath = `path('${path}')`;
+            layer.style.webkitClipPath = `path('${path}')`;
+        } else {
+            // Older engines without clip-path: path() — precise fallback: the same rounded
+            // rects as an SVG mask, so gaps between widgets stay unfrosted.
+            const rectsSvg = rects.map(r => `<rect x="${r.x.toFixed(2)}" y="${r.y.toFixed(2)}" width="${r.w.toFixed(2)}" height="${r.h.toFixed(2)}" rx="${r.r.toFixed(2)}"/>`).join('');
+            const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${window.innerWidth}' height='${window.innerHeight}'><g fill='white'>${rectsSvg}</g></svg>`;
+            const maskUri = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+            layer.style.clipPath = 'none';
+            layer.style.webkitClipPath = 'none';
+            layer.style.maskImage = maskUri;
+            layer.style.webkitMaskImage = maskUri;
+            layer.style.maskSize = '100vw 100vh';
+            layer.style.webkitMaskSize = '100vw 100vh';
+            layer.style.maskRepeat = 'no-repeat';
+            layer.style.webkitMaskRepeat = 'no-repeat';
+        }
     }
     layer.classList.add('is-ready');
 }
