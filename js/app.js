@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.49';
-import { StorageEngine } from './storage.js?v=0.7.49';
-import { widgetHub } from './hub.js?v=0.7.49';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.49';
+import { GridEngine } from './grid.js?v=0.7.50';
+import { StorageEngine } from './storage.js?v=0.7.50';
+import { widgetHub } from './hub.js?v=0.7.50';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.50';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.49';
-import '../widgets/shortcut.js?v=0.7.49';
-import '../widgets/search.js?v=0.7.49';
-import '../widgets/checklist.js?v=0.7.49';
-import '../widgets/folder.js?v=0.7.49';
-import '../widgets/clock.js?v=0.7.49';
-import '../widgets/notes.js?v=0.7.49';
-import '../widgets/community/finance.js?v=0.7.49';
-import '../widgets/community/sessions.js?v=0.7.49';
-import '../widgets/community/pomodoro.js?v=0.7.49';
-import '../widgets/community/quote.js?v=0.7.49';
-import '../widgets/community/weather.js?v=0.7.49';
-import '../widgets/community/news.js?v=0.7.49';
-import '../widgets/community/calendar.js?v=0.7.49';
-import '../widgets/community/sober.js?v=0.7.49';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.50';
+import '../widgets/shortcut.js?v=0.7.50';
+import '../widgets/search.js?v=0.7.50';
+import '../widgets/checklist.js?v=0.7.50';
+import '../widgets/folder.js?v=0.7.50';
+import '../widgets/clock.js?v=0.7.50';
+import '../widgets/notes.js?v=0.7.50';
+import '../widgets/community/finance.js?v=0.7.50';
+import '../widgets/community/sessions.js?v=0.7.50';
+import '../widgets/community/pomodoro.js?v=0.7.50';
+import '../widgets/community/quote.js?v=0.7.50';
+import '../widgets/community/weather.js?v=0.7.50';
+import '../widgets/community/news.js?v=0.7.50';
+import '../widgets/community/calendar.js?v=0.7.50';
+import '../widgets/community/sober.js?v=0.7.50';
 
-const APP_VERSION = '0.7.49';
+const APP_VERSION = '0.7.50';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -62,11 +62,7 @@ window.showToast = function showToast(message, duration = 2800) {
 };
 
 const grid = new GridEngine();
-let container, blurOverlay, glassFrostLayer, ghost, deleteZone, folderOverlay, dynamicBgLayer;
-let _glassFrostRaf = 0;
-let _glassFrostFollowRaf = 0;
-let _glassFrostFollowOn = false;
-let _glassFrostPathSig = '';
+let container, blurOverlay, ghost, deleteZone, folderOverlay, dynamicBgLayer;
 let glassFrostNeededForSharpBg = false;
 
 // Single source of truth for square-track geometry. The mobile matrix has one square
@@ -224,16 +220,6 @@ async function init() {
     try { sessionStorage.removeItem('prospace_auto_recover'); } catch (_) {}
     container = document.getElementById('grid-container');
     blurOverlay = document.getElementById('blur-overlay');
-    glassFrostLayer = document.getElementById('glass-frost-layer');
-    if (!glassFrostLayer && blurOverlay && blurOverlay.parentNode) {
-        glassFrostLayer = document.createElement('div');
-        glassFrostLayer.id = 'glass-frost-layer';
-        glassFrostLayer.setAttribute('aria-hidden', 'true');
-        blurOverlay.parentNode.insertBefore(glassFrostLayer, blurOverlay.nextSibling);
-    }
-    // Keep the frost clip tracking live wrapper positions on every frame so
-    // CSS-driven movement (edit-mode jiggle, transitions) stays synced.
-    if (glassFrostLayer) ensureGlassFrostFollowLoop();
     ghost = document.getElementById('ghost-guide');
     deleteZone = document.getElementById('delete-zone');
     folderOverlay = document.getElementById('folder-overlay-view');
@@ -474,15 +460,15 @@ function applyGlobalStyles() {
     const skipBgBlur = state.presetBg === '2' || customIsGradient;
     const effectiveBgBlur = (bv > 0 && !skipBgBlur) ? (isLowEndDevice ? Math.min(bv, 12) : bv) : 0;
     // If the wallpaper itself is left sharp (low/zero blur slider on a photo),
-    // glass widgets need the shared frost layer in normal mode too — otherwise
-    // busy photos show straight through the translucent panels. Animated/smooth
-    // gradients (skipBgBlur) stay exempt: they have no sharp detail to frost and
-    // a backdrop blur over them would re-blur on every animation frame.
+    // glass widgets need a stronger frost of their own — otherwise busy photos show
+    // straight through the translucent panels. Animated/smooth gradients (skipBgBlur)
+    // stay exempt: they have no sharp detail to frost and a backdrop blur over them
+    // would re-blur on every animation frame.
     glassFrostNeededForSharpBg = !skipBgBlur && effectiveBgBlur < 6;
     if (dynamicBgLayer) {
         if (effectiveBgBlur > 0) {
             // Saturation is folded into the single background filter so translucent glass
-            // widgets keep their rich frosted colour without a backdrop-filter per widget.
+            // widgets keep their rich frosted colour on top of their own per-widget frost.
             const effSat = isLowEndDevice ? 115 : 140;
             dynamicBgLayer.style.filter = `blur(${effectiveBgBlur}px) saturate(${effSat}%)`;
             dynamicBgLayer.style.transform = 'scale(1.06)';
@@ -491,17 +477,10 @@ function applyGlobalStyles() {
             dynamicBgLayer.style.transform = 'scale(1)';
         }
     }
-    // The shared #blur-overlay is dim-only; #glass-frost-layer carries the single
-    // shared edit-mode backdrop-filter for every glass widget. Never write inline
-    // backdropFilter here — it would disable that shared glass frost layer.
-    const gridScaleWrapper = document.getElementById('grid-scale-wrapper');
-    if (gridScaleWrapper && !gridScaleWrapper._glassFrostBound) {
-        gridScaleWrapper._glassFrostBound = true;
-        gridScaleWrapper.addEventListener('transitionend', (ev) => {
-            if (ev.propertyName === 'transform' && state.editMode) scheduleGlassFrostSync();
-        });
-    }
-    scheduleGlassFrostSync();
+    // Per-widget glass frost strength: sharp wallpapers need a stronger blur, an
+    // already-blurred background only a light frost. Applied by CSS to each glass
+    // wrapper's own compositor-native backdrop-filter (no shared layer, no JS loop).
+    document.body.classList.toggle('glass-frost-strong', glassFrostNeededForSharpBg);
     const slider = document.getElementById('blur-slider');
     if (slider) slider.value = state.blurValue;
     const blurValLabel = document.getElementById('blur-val-label');
@@ -796,7 +775,6 @@ function commitGridDomLayout(activeId, previousMap, activeVisual, animateActive)
                         activeEl.style.transition = '';
                         activeEl.style.transform = '';
                         activeEl.classList.remove('is-settling');
-                        scheduleGlassFrostSync();
                     };
                     const onEnd = (ev) => {
                         if (ev.target === activeEl && ev.propertyName === 'transform') finish();
@@ -862,7 +840,6 @@ function settleRejectedInteraction(el, activeVisual, wasResizing) {
                 wrapper.style.transform = '';
             }
         });
-        scheduleGlassFrostSync();
     };
     const onEnd = (ev) => {
         if (ev.target === el && (ev.propertyName === 'transform' || ev.propertyName === 'width' || ev.propertyName === 'height')) cleanup();
@@ -971,11 +948,9 @@ function createWidgetDOM(w) {
                 ? '0 10px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.86)'
                 : '0 12px 28px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.18)';
         }
-        // No per-widget backdrop-filter: the background layer is already blurred once
-        // (applyGlobalStyles) and per-widget blur forced a full-screen re-blur on every
-        // drag, sibling shift and popup open/close. Translucent gradients keep the frost.
-        wrapper.style.backdropFilter = 'none';
-        wrapper.style.webkitBackdropFilter = 'none';
+        // Per-widget backdrop-filter comes from CSS on .widget-wrapper: it lives on the
+        // wrapper, so the blur moves with the widget on the compositor (no lag) and
+        // frosts overlapping widgets, not just the wallpaper.
     } else {
         // Solid Material 3 surface (Dark or Light) — gently lifted surfaces
         if (isLightMode) {
@@ -987,8 +962,6 @@ function createWidgetDOM(w) {
             wrapper.style.border = '1px solid rgba(255, 255, 255, 0.07)';
             wrapper.style.boxShadow = '0 8px 22px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.06)';
         }
-        wrapper.style.backdropFilter = 'none';
-        wrapper.style.webkitBackdropFilter = 'none';
     }
 
     const content = document.createElement('div');
@@ -1065,7 +1038,6 @@ function updateEditModeScale() {
             applyNormalScale();
             requestAnimationFrame(() => { scaleWrapper.style.transition = ''; });
         }
-        scheduleGlassFrostSync();
         return;
     }
 
@@ -1103,7 +1075,6 @@ function updateEditModeScale() {
         editPanel.style.setProperty('--edit-ws-w', `${renderedWsW}px`);
         editPanel.style.setProperty('--edit-ws-h', `${renderedWsH}px`);
     }
-    scheduleGlassFrostSync();
 }
 
 function getWrapperScale() {
@@ -1121,181 +1092,6 @@ function getWrapperScale() {
         return matrix.a || 1;
     }
     return 1;
-}
-
-// Rounded-rectangle subpath for CSS clip-path: path(...). Multiple subpaths with the
-// same winding union into one clip region (all glass widget footprints share one layer).
-function roundedRectClipSubpath(x, y, w, h, r) {
-    if (!(w > 0 && h > 0)) return '';
-    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-    const f = (n) => n.toFixed(2);
-    if (rr < 0.1) {
-        return `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
-    }
-    return `M${f(x + rr)} ${f(y)}H${f(x + w - rr)}`
-        + `A${f(rr)} ${f(rr)} 0 0 1 ${f(x + w)} ${f(y + rr)}`
-        + `V${f(y + h - rr)}A${f(rr)} ${f(rr)} 0 0 1 ${f(x + w - rr)} ${f(y + h)}`
-        + `H${f(x + rr)}A${f(rr)} ${f(rr)} 0 0 1 ${f(x)} ${f(y + h - rr)}`
-        + `V${f(y + rr)}A${f(rr)} ${f(rr)} 0 0 1 ${f(x + rr)} ${f(y)}Z`;
-}
-
-function clearGlassFrostLayer(layer) {
-    if (!layer) return;
-    _glassFrostPathSig = '';
-    layer.classList.remove('is-ready');
-    layer.style.clipPath = '';
-    layer.style.webkitClipPath = '';
-    layer.style.maskImage = '';
-    layer.style.webkitMaskImage = '';
-    layer.style.maskSize = '';
-    layer.style.webkitMaskSize = '';
-    layer.style.maskRepeat = '';
-    layer.style.webkitMaskRepeat = '';
-    layer.style.left = '';
-    layer.style.top = '';
-    layer.style.width = '';
-    layer.style.height = '';
-}
-
-// Live footprint of one glass wrapper: getBoundingClientRect() reflects every
-// transform that can move/resize a wrapper (inline translate3d from drag grab or
-// keyboard lift, edit-mode jiggle CSS animation, scale-wrapper scale, density /
-// gap changes). This replaces the fragile manual left/top + parsed translate3d
-// math that left the frost region stuck at base positions while widgets move.
-function glassFrostWrapperBounds(wrapper) {
-    let rect;
-    try { rect = wrapper.getBoundingClientRect(); } catch (e) { return null; }
-    if (!(rect.width > 0 && rect.height > 0)) return null;
-
-    // Corner radius: use the wrapper's own computed border-radius (already px),
-    // scaled by the live-vs-layout ratio so scaled/jittered wrappers keep their
-    // rounding in viewport pixels. Fallback: container --grid-radius.
-    let baseR = 0;
-    try {
-        const cs = window.getComputedStyle(wrapper);
-        const parts = String(cs.borderRadius || '').match(/-?[\d.]+px/g) || [];
-        if (parts.length) baseR = Math.max.apply(null, parts.map(p => parseFloat(p)));
-    } catch (e) {}
-    if (!(baseR > 0)) {
-        const csC = window.getComputedStyle(container);
-        const m = String(csC.getPropertyValue('--grid-radius') || '').match(/-?[\d.]+/);
-        baseR = (m ? parseFloat(m[0]) : 0) || 24;
-    }
-    const layoutW = wrapper.offsetWidth || rect.width;
-    const layoutH = wrapper.offsetHeight || rect.height;
-    const sxR = rect.width > 0 && layoutW > 0 ? rect.width / layoutW : 1;
-    const syR = rect.height > 0 && layoutH > 0 ? rect.height / layoutH : 1;
-    let r = baseR * Math.min(sxR, syR);
-    r = Math.max(0, Math.min(r, rect.width / 2, rect.height / 2));
-
-    return { x: rect.left, y: rect.top, w: rect.width, h: rect.height, r };
-}
-
-// Persistent frame loop that keeps the frost clip tracking every widget movement
-// (CSS animation jiggle, transitions, any transform) without needing per-site
-// event hooks. updateGlassFrostLayer only writes styles when the clip changes.
-function ensureGlassFrostFollowLoop() {
-    if (_glassFrostFollowOn || typeof requestAnimationFrame !== 'function') return;
-    _glassFrostFollowOn = true;
-    const tick = () => {
-        if (!_glassFrostFollowOn) return;
-        if (!document.body || !document.body.classList.contains('is-interacting')) {
-            updateGlassFrostLayer();
-        }
-        _glassFrostFollowRaf = requestAnimationFrame(tick);
-    };
-    _glassFrostFollowRaf = requestAnimationFrame(tick);
-}
-
-// ONE shared glass frosting layer for every glass-themed widget, in every mode.
-// Instead of giving every translucent widget its own expensive backdrop-filter
-// (re-blurred every jiggle/drag frame), this single fixed layer owns the only
-// backdrop-filter and is clipped to the union of visible glass widget rounded
-// rects. Strength adapts: strong over sharp wallpapers, light over an already
-// blurred background (see glassFrostNeededForSharpBg). During an active
-// drag/resize, CSS drops the clip (body.is-interacting) so the same static layer
-// frosts the viewport with zero per-frame JS work.
-function updateGlassFrostLayer() {
-    const layer = glassFrostLayer || document.getElementById('glass-frost-layer');
-    if (!layer || !container) return;
-    const theme = state.designTheme || 'frosted-glass';
-    if (theme === 'material3') {
-        clearGlassFrostLayer(layer);
-        return;
-    }
-    const wrappers = container.querySelectorAll('.widget-wrapper');
-    if (!wrappers.length) {
-        clearGlassFrostLayer(layer);
-        return;
-    }
-
-    // Start the continuous follow loop so the clip stays in sync with CSS-driven
-    // movement (edit-mode jiggle, transitions) that fires no DOM events.
-    ensureGlassFrostFollowLoop();
-
-    const supportsPathClip = (typeof CSS === 'undefined' || !CSS.supports)
-        ? true
-        : CSS.supports('clip-path', 'path("M0 0H1V1Z")');
-    layer.style.left = '';
-    layer.style.top = '';
-    layer.style.width = '';
-    layer.style.height = '';
-
-    // Union of live wrapper footprints (viewport coords, matching the fixed full-
-    // viewport frost layer). Every transform affecting the wrapper is captured.
-    let path = '';
-    let count = 0;
-    const rects = [];
-    wrappers.forEach(wrapper => {
-        const bounds = glassFrostWrapperBounds(wrapper);
-        if (!bounds) return;
-        path += roundedRectClipSubpath(bounds.x, bounds.y, bounds.w, bounds.h, bounds.r);
-        rects.push({ x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h, r: bounds.r });
-        count++;
-    });
-    if (!count || !path) {
-        clearGlassFrostLayer(layer);
-        return;
-    }
-    layer.dataset.frostStrength = glassFrostNeededForSharpBg ? 'strong' : 'light';
-    // Only touch clip styles when the clipped geometry actually changed: keeps
-    // styling stable and avoids per-frame invalidation while jiggle/transitions run.
-    if (path !== _glassFrostPathSig) {
-        _glassFrostPathSig = path;
-        if (supportsPathClip) {
-            layer.style.maskImage = '';
-            layer.style.webkitMaskImage = '';
-            layer.style.clipPath = `path('${path}')`;
-            layer.style.webkitClipPath = `path('${path}')`;
-        } else {
-            // Older engines without clip-path: path() — precise fallback: the same rounded
-            // rects as an SVG mask, so gaps between widgets stay unfrosted.
-            const rectsSvg = rects.map(r => `<rect x="${r.x.toFixed(2)}" y="${r.y.toFixed(2)}" width="${r.w.toFixed(2)}" height="${r.h.toFixed(2)}" rx="${r.r.toFixed(2)}"/>`).join('');
-            const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${window.innerWidth}' height='${window.innerHeight}'><g fill='white'>${rectsSvg}</g></svg>`;
-            const maskUri = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-            layer.style.clipPath = 'none';
-            layer.style.webkitClipPath = 'none';
-            layer.style.maskImage = maskUri;
-            layer.style.webkitMaskImage = maskUri;
-            layer.style.maskSize = '100vw 100vh';
-            layer.style.webkitMaskSize = '100vw 100vh';
-            layer.style.maskRepeat = 'no-repeat';
-            layer.style.webkitMaskRepeat = 'no-repeat';
-        }
-    }
-    layer.classList.add('is-ready');
-}
-
-function scheduleGlassFrostSync() {
-    if (_glassFrostRaf) return;
-    if (typeof requestAnimationFrame !== 'function') {
-        updateGlassFrostLayer();
-        return;
-    }
-    _glassFrostRaf = requestAnimationFrame(() => {
-        _glassFrostRaf = 0;
-        updateGlassFrostLayer();
-    });
 }
 
 function updateGhost(pos) {
@@ -1650,7 +1446,6 @@ function attachInteractionEngine(el, w, instance) {
         }
 
         document.body.classList.remove('is-interacting');
-        scheduleGlassFrostSync();
         if (widgetLongPressTimer) clearTimeout(widgetLongPressTimer);
         const tappedResizeHandle = isPointerDownOnHandle;
         isPointerDownOnHandle = false;
@@ -2293,8 +2088,6 @@ function resetKeyboardContainerScroll() {
 }
 
 function notifyKeyboardLayout(detail) {
-    // Keep the shared glass frost footprint aligned with a lifted/settling widget.
-    scheduleGlassFrostSync();
     try {
         window.dispatchEvent(new CustomEvent('progrid:keyboardlayout', { detail }));
     } catch (e) {}
@@ -5129,7 +4922,6 @@ function setupStoreDrag(itemEl) {
         dummy = null;
         isDraggingInitiated = false;
         document.body.classList.remove('is-interacting');
-        scheduleGlassFrostSync();
         if (ghost) ghost.classList.remove('active');
 
         if (deleteZone && deleteZone.classList.contains('hovered')) {
@@ -5177,7 +4969,6 @@ function setupStoreDrag(itemEl) {
         }
         isDraggingInitiated = false;
         document.body.classList.remove('is-interacting');
-        scheduleGlassFrostSync();
         if (ghost) ghost.classList.remove('active');
         try {
             if (itemEl.hasPointerCapture && itemEl.hasPointerCapture(e.pointerId)) {

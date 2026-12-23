@@ -115,52 +115,29 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* ONE shared glass frost layer for every translucent widget, in every mode.
-   JS clips this single full-screen layer to the union of glass widget rounded rects
-   with clip-path: path(...), so all glass widgets look individually frosted without
-   N per-widget backdrop-filter passes or per-frame re-blur during jiggle/drag.
-   JS activates it for glass themes in normal and edit mode; strength is light when
-   the wallpaper is already blurred, strong over sharp wallpapers. */
-#glass-frost-layer {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: 2;
-    pointer-events: none;
-    display: none;
-    /* Subtle scrim inside the widget footprints only: keeps white text readable
-       over bright, busy photos without touching the wallpaper outside widgets. */
-    background: rgba(8, 10, 16, 0.08);
+/* Per-widget glass frost: each glass widget owns its backdrop-filter, so the blur
+   is painted with the wrapper itself (compositor-native: zero lag during jiggle,
+   drag or keyboard lift) and frosts EVERYTHING behind it — including any widget a
+   lifted widget overlaps — instead of only the wallpaper. That keeps overlapping
+   widget text legible instead of mixing. Strength adapts: light over an already
+   blurred background, strong over sharp wallpapers. Material 3 is solid and opts out. */
+body:not(.theme-material3) .widget-wrapper {
+    --glass-frost-blur: 8px;
+    --glass-frost-sat: 130%;
+    -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
+    backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
 }
-body.light-mode #glass-frost-layer {
-    background: rgba(255, 255, 255, 0.10);
+body:not(.theme-material3).glass-frost-strong .widget-wrapper {
+    --glass-frost-blur: 14px;
+    --glass-frost-sat: 150%;
 }
-#glass-frost-layer.is-ready { display: block; }
-body.theme-material3 #glass-frost-layer { display: none !important; }
-/* While a widget is being dragged/resized, let the same single layer frost the whole
-   viewport instead of moving its clip each frame. It stays static/cheap mid-gesture. */
-body.is-interacting #glass-frost-layer {
-    clip-path: none !important;
-    -webkit-clip-path: none !important;
-    mask-image: none !important;
-    -webkit-mask-image: none !important;
+body.low-end-device:not(.theme-material3) .widget-wrapper {
+    --glass-frost-blur: 4px;
+    --glass-frost-sat: 110%;
 }
-body:not(.low-end-device) #glass-frost-layer {
-    -webkit-backdrop-filter: blur(8px) saturate(130%);
-    backdrop-filter: blur(8px) saturate(130%);
-}
-body:not(.low-end-device) #glass-frost-layer[data-frost-strength="strong"] {
-    -webkit-backdrop-filter: blur(14px) saturate(150%);
-    backdrop-filter: blur(14px) saturate(150%);
-}
-body.low-end-device #glass-frost-layer {
-    -webkit-backdrop-filter: blur(4px) saturate(110%);
-    backdrop-filter: blur(4px) saturate(110%);
-}
-body.low-end-device #glass-frost-layer[data-frost-strength="strong"] {
-    -webkit-backdrop-filter: blur(6px) saturate(115%);
-    backdrop-filter: blur(6px) saturate(115%);
+body.low-end-device:not(.theme-material3).glass-frost-strong .widget-wrapper {
+    --glass-frost-blur: 6px;
+    --glass-frost-sat: 115%;
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
@@ -172,8 +149,8 @@ body.low-end-device #folder-overlay-view.active .folder-expanded-item,
 body.low-end-device .widget-wrapper {
     animation: none !important;
 }
-/* Dim layer only — no backdrop-filter here; the single shared #glass-frost-layer
-   carries the glass blur for the glass themes. */
+/* Dim layer only — the glass blur lives on each widget's own backdrop-filter
+   (see the per-widget glass frost rules above). */
 body.edit-mode #blur-overlay {
     background: rgba(8, 10, 16, 0.26);
 }
@@ -253,10 +230,9 @@ body.grid-layout-changing .widget-wrapper,
 body.edit-mode-transitioning .widget-wrapper {
     animation: none !important;
 }
-/* Performance: edit-mode glass frost comes from the ONE shared static #glass-frost-layer
-   clipped to the glass widget union (plus the dim-only #blur-overlay). Per-widget
-   backdrop-filter + animated jiggle forced a fresh blur for every widget on every frame
-   (high GPU/RAM, sluggish touch); widgets deliberately stay compositor-only. */
+/* Edit-mode jiggle stays compositor-only: each widget's backdrop-filter lives on the
+   wrapper itself, so the frost rides the same transform animation with no JS clip
+   updates or one-frame lag. */
 body.light-mode.edit-mode .widget-wrapper {
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
 }
@@ -276,9 +252,8 @@ body.edit-mode-transitioning .grid-cell-visual {
 }
 
 /* Interaction fast-path: freeze inner widget animations/transitions while dragging/resizing
-   so contents don't repaint mid-gesture. Widgets intentionally have no backdrop-filter of
-   their own: the background layer is already blurred once, which keeps drag/popup frames
-   cheap instead of forcing a full-screen re-blur for every widget. */
+   so contents don't repaint mid-gesture. The wrapper's own backdrop-filter stays active
+   (compositor-native) so a dragged/lifted widget keeps frosting overlapping widgets. */
 body.is-interacting .widget-content *,
 .widget-wrapper.dragging .widget-content *,
 .widget-wrapper.resizing .widget-content * {
