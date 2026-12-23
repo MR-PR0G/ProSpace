@@ -115,12 +115,12 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* ONE shared glass frost layer for every translucent widget.
+/* ONE shared glass frost layer for every translucent widget, in every mode.
    JS clips this single full-screen layer to the union of glass widget rounded rects
    with clip-path: path(...), so all glass widgets look individually frosted without
    N per-widget backdrop-filter passes or per-frame re-blur during jiggle/drag.
-   JS activates it in edit mode, and in normal mode only when the wallpaper itself
-   is sharp (low blur slider on a photo); otherwise it stays display:none. */
+   JS activates it for glass themes in normal and edit mode; strength is light when
+   the wallpaper is already blurred, strong over sharp wallpapers. */
 #glass-frost-layer {
     position: fixed;
     inset: 0;
@@ -143,12 +143,22 @@ body.theme-material3 #glass-frost-layer { display: none !important; }
 body.is-interacting #glass-frost-layer {
     clip-path: none !important;
     -webkit-clip-path: none !important;
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
 }
 body:not(.low-end-device) #glass-frost-layer {
+    -webkit-backdrop-filter: blur(8px) saturate(130%);
+    backdrop-filter: blur(8px) saturate(130%);
+}
+body:not(.low-end-device) #glass-frost-layer[data-frost-strength="strong"] {
     -webkit-backdrop-filter: blur(14px) saturate(150%);
     backdrop-filter: blur(14px) saturate(150%);
 }
 body.low-end-device #glass-frost-layer {
+    -webkit-backdrop-filter: blur(4px) saturate(110%);
+    backdrop-filter: blur(4px) saturate(110%);
+}
+body.low-end-device #glass-frost-layer[data-frost-strength="strong"] {
     -webkit-backdrop-filter: blur(6px) saturate(115%);
     backdrop-filter: blur(6px) saturate(115%);
 }
