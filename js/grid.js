@@ -6,12 +6,72 @@
 
 export const GRID_DENSITY_LEVELS = ['dense', 'compact', 'standard', 'spacious'];
 
+// Mobile Grid Scale is an engineering-grade fixed-frame matrix:
+//   • The frame (content width × content height of #app-container) is IDENTICAL for every
+//     density and every gap — it always fills the screen, centered, and never grows/tall.
+//   • Density only picks the column count (6 / 5 / 4 / 3). Rows are derived from the frame
+//     aspect with a fixed reference gap so changing Grid Gap can NEVER change the matrix.
+//   • Cell width/height are solved to fit the frame EXACTLY:
+//         cellW = (frameW - (cols-1)*gap) / cols
+//         cellH = (frameH - (rows-1)*gap) / rows
+//     so changing Grid Gap redistributes cell/gap sizes inside the same frame without ever
+//     altering the grid's outer size, columns or rows.
+const MOBILE_DENSITY_COLS = {
+    dense: 6,
+    compact: 5,
+    standard: 4,
+    spacious: 3
+};
+const MOBILE_REF_GAP = 16;
+let _safeProbeEl = null;
+function readSafeAreaInsets() {
+    if (typeof document === 'undefined' || !document.body) return { top: 0, right: 0, bottom: 0, left: 0 };
+    try {
+        if (!_safeProbeEl || !_safeProbeEl.isConnected) {
+            _safeProbeEl = document.createElement('div');
+            _safeProbeEl.id = 'prospace-safe-probe';
+            _safeProbeEl.setAttribute('aria-hidden', 'true');
+            _safeProbeEl.style.cssText = 'position:fixed; visibility:hidden; pointer-events:none; top:0; left:0; padding-top:env(safe-area-inset-top,0px); padding-right:env(safe-area-inset-right,0px); padding-bottom:env(safe-area-inset-bottom,0px); padding-left:env(safe-area-inset-left,0px);';
+            document.body.appendChild(_safeProbeEl);
+        }
+        const cs = window.getComputedStyle(_safeProbeEl);
+        return {
+            top: parseFloat(cs.paddingTop) || 0,
+            right: parseFloat(cs.paddingRight) || 0,
+            bottom: parseFloat(cs.paddingBottom) || 0,
+            left: parseFloat(cs.paddingLeft) || 0
+        };
+    } catch (_) {
+        return { top: 0, right: 0, bottom: 0, left: 0 };
+    }
+}
+
+function mobileFrame(width, height) {
+    const safe = readSafeAreaInsets();
+    // Mirrors #app-container CSS padding: 16px sides, max(22px, safe+12px) top/bottom.
+    const padX = 16;
+    const padTop = Math.max(22, safe.top + 12);
+    const padBottom = Math.max(22, safe.bottom + 12);
+    return {
+        frameW: Math.max(160, Math.floor(width - padX * 2)),
+        frameH: Math.max(160, Math.floor(height - padTop - padBottom))
+    };
+}
+
+function roundMetric(v) {
+    return Math.round(v * 1000) / 1000;
+}
+
 export class GridEngine {
     constructor() {
         this.version = '2.0.1 ProSpace Matrix Engine';
         this.BASE_CELL_SIZE = 96;
         this.BASE_GAP = 16;
         this.CELL_SIZE = 96;
+        this.CELL_W = 96;
+        this.CELL_H = 96;
+        this.FRAME_W = null;
+        this.FRAME_H = null;
         this.GAP = 16;
         this.customGap = 16;
         this.cols = 4;
@@ -32,44 +92,23 @@ export class GridEngine {
         const overrideGap = hasOverride ? Math.max(0, Math.min(64, Math.round(Number(gapOverride)))) : null;
 
         if (isMobile) {
-            // Deterministic formula (per density spec), same philosophy as the desktop branch:
-            //   cell  = target size per density (dense 74 / compact 86 / standard 96 / spacious 110)
-            //   cols  = max(nominalCols, floor((availW + refGap) / (cell + refGap)))
-            //           — grows from the sides as the screen widens, computed at the REFERENCE
-            //             gap (16) so changing the gap NEVER changes the column count.
-            //   cellW = floor((availW - (cols-1)*gap) / cols)   (exact fit, symmetric slack)
-            //   cellH = same fit against the screen-height row budget, so one screenful of
-            //           rows fits WITHOUT the normal-mode fit-scale shrinking everything.
-            //   gap   = the requested gap, NEVER clamped. In physically impossible combos
-            //           (e.g. Dense + 32px gap on a 320px phone) a VIRTUAL column is dropped
-            //           instead — footprint stays exact and centered at every size.
-            // #app-container pads 16px per side in normal mode -> content width = viewport - 32.
-            const spec = {
-                dense:    { cols: 6, target: 74,  gap: 8 },
-                compact:  { cols: 5, target: 86,  gap: 10 },
-                standard: { cols: 4, target: 96,  gap: 12 },
-                spacious: { cols: 3, target: 110, gap: 14 }
-            }[mode];
-            const gap = overrideGap !== null ? overrideGap : spec.gap;
-            const refGap = 16;
-            const availableW = Math.max(280, width - 32);
-            const availableH = Math.max(300, height - (height < 700 ? 70 : 90));
+            const { frameW, frameH } = mobileFrame(width, height);
+            const cols = MOBILE_DENSITY_COLS[mode];
+            const rawGap = overrideGap !== null ? overrideGap : this.BASE_GAP;
+            // UI gaps (4/8/16/32) always fit exactly; only an absurd >fit gap is capped so
+            // cells stay positive while the grid frame/columns remain untouched.
+            const maxGap = cols > 1 ? Math.max(0, (frameW - cols * 8) / (cols - 1)) : 64;
+            const gap = roundMetric(Math.min(rawGap, maxGap));
 
-            let cols = Math.max(spec.cols, Math.floor((availableW + refGap) / (spec.target + refGap)));
-            // Safety: never more columns than fit with this gap at a 32px absolute cell floor.
-            cols = Math.min(cols, Math.max(2, Math.floor((availableW + gap) / (32 + gap))));
+            // Square-ish rows from the frame aspect at the density's reference cell width.
+            // Computed ONLY from frame + density (never from the actual gap) so Grid Gap
+            // can never alter the number of rows or the matrix shape.
+            const refCellW = (frameW - (cols - 1) * MOBILE_REF_GAP) / cols;
+            const minRows = Math.max(1, Math.round((frameH + MOBILE_REF_GAP) / (refCellW + MOBILE_REF_GAP)));
 
-            const cellW = Math.floor((availableW - ((cols - 1) * gap)) / cols);
-            const rowsRef = Math.max(4, Math.floor((availableH + gap) / (spec.target + gap)));
-            const cellH = Math.floor((availableH - ((rowsRef - 1) * gap)) / rowsRef);
-            const cellCap = Math.round(spec.target * 1.3);
-            const cellSize = Math.max(28, Math.min(cellW, Math.max(36, cellH), cellCap));
-
-            // Row budget comes from the screen height itself: a forced minimum row count
-            // taller than the viewport made the normal-mode fit-scale shrink every cell.
-            // Content taller than one screenful still grows rows via the layout solver.
-            const minRows = rowsRef;
-            return { mode, cols, minRows, cellSize, gap };
+            const cellW = roundMetric(Math.max(1, (frameW - (cols - 1) * gap) / cols));
+            const cellH = roundMetric(Math.max(1, (frameH - (minRows - 1) * gap) / minRows));
+            return { mode, cols, minRows, cellW, cellH, cellSize: cellW, gap, frameW, frameH };
         }
 
         const scaleMap = {
@@ -109,7 +148,7 @@ export class GridEngine {
             const fitH = Math.floor((effAvailH - (minRows - 1) * baseGap) / minRows);
             const cellCap = baseCell + (isLargeGap ? 4 : 0);
             const cellSize = Math.max(40, Math.min(cellCap, fitW, fitH));
-            return { mode, cols, minRows, cellSize, gap: baseGap };
+            return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap: baseGap, frameW: null, frameH: null };
         }
 
         let scale = 1;
@@ -119,7 +158,7 @@ export class GridEngine {
 
         const cellSize = Math.round(baseCell * scale);
         const gap = Math.round(baseGap * scale);
-        return { mode, cols, minRows, cellSize, gap };
+        return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap, frameW: null, frameH: null };
     }
 
     applyGap(gap) {
@@ -142,9 +181,13 @@ export class GridEngine {
         const m = this.computeMetricsForDensity(this.density, undefined, undefined, this.customGap);
         this.cols = m.cols;
         this.minRows = m.minRows;
-        this.CELL_SIZE = m.cellSize;
+        this.CELL_W = m.cellW ?? m.cellSize;
+        this.CELL_H = m.cellH ?? m.cellSize;
+        this.CELL_SIZE = this.CELL_W;
+        this.FRAME_W = m.frameW ?? null;
+        this.FRAME_H = m.frameH ?? null;
         // Effective gap (may be clamped on extreme density+gap+width combos) so every
-        // position/size computation stays consistent with CELL_SIZE and never overflows.
+        // position/size computation stays consistent with CELL_W/CELL_H and never overflows.
         this.GAP = m.gap;
         this.rows = this.minRows;
         this.syncContainerDimensions();
@@ -152,15 +195,24 @@ export class GridEngine {
 
     syncContainerDimensions() {
         if (typeof document === 'undefined') return;
-        const finalGridW = this.cols * this.CELL_SIZE + (this.cols - 1) * this.GAP;
-        const finalGridH = this.rows * this.CELL_SIZE + (this.rows - 1) * this.GAP;
+        if (this.FRAME_W && this.FRAME_H) {
+            // Fixed-screen mobile frame: recompute cells for the current row count so the
+            // outer grid NEVER exceeds or stretches past the viewport frame.
+            this.CELL_W = roundMetric(Math.max(1, (this.FRAME_W - (this.cols - 1) * this.GAP) / this.cols));
+            this.CELL_H = roundMetric(Math.max(1, (this.FRAME_H - (this.rows - 1) * this.GAP) / this.rows));
+            this.CELL_SIZE = this.CELL_W;
+        }
+        const finalGridW = this.FRAME_W || (this.cols * this.CELL_W + (this.cols - 1) * this.GAP);
+        const finalGridH = this.FRAME_H || (this.rows * this.CELL_H + (this.rows - 1) * this.GAP);
 
         const container = document.getElementById('grid-container');
         if (container) {
             container.style.width = `${finalGridW}px`;
             container.style.height = `${finalGridH}px`;
             container.setAttribute('data-grid-density', this.density || 'standard');
-            container.setAttribute('data-compact-cells', this.CELL_SIZE < 66 ? '1' : '0');
+            container.setAttribute('data-grid-cols', String(this.cols));
+            container.setAttribute('data-grid-rows', String(this.rows));
+            container.setAttribute('data-compact-cells', Math.min(this.CELL_W, this.CELL_H) < 66 ? '1' : '0');
         }
         document.body.setAttribute('data-grid-density', this.density || 'standard');
     }
@@ -175,7 +227,11 @@ export class GridEngine {
 
     get columns() { return this.cols; }
     get rowsCount() { return this.rows; }
-    get cellSize() { return this.CELL_SIZE; }
+    get cellSize() { return this.CELL_W; }
+    get cellW() { return this.CELL_W; }
+    get cellH() { return this.CELL_H; }
+    get frameWidth() { return this.FRAME_W; }
+    get frameHeight() { return this.FRAME_H; }
     get gap() { return this.GAP; }
 
     getRenderCoords(w) {
