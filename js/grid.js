@@ -250,10 +250,11 @@ export class GridEngine {
     syncContainerDimensions() {
         if (typeof document === 'undefined') return;
         if (this.FRAME_W && this.FRAME_H) {
-            // Fixed-screen mobile frame: keep ONE square cell size for both axes even if
-            // content ever needs extra rows. Cells stay 1:1 (never stretched into rectangles)
-            // and the gap only redistributes content inside the fixed matrix.
-            const safeRows = Math.max(1, this.rows || this.minRows);
+            // Fixed-screen mobile frame: capacity is exactly minRows (frame + density).
+            // Content can never grow the matrix — extra widgets are auto-hidden by the
+            // layout solvers instead of shrinking cells to squeeze everything in.
+            const safeRows = Math.max(1, this.minRows || this.rows || 1);
+            this.rows = safeRows;
             const geo = solveSquareTrackGeometry(this.FRAME_W, this.FRAME_H, this.cols, safeRows, this.GAP);
             this.CELL_W = geo.cellW;
             this.CELL_H = geo.cellH;
@@ -804,7 +805,13 @@ export class GridEngine {
 
         const safeW = Math.max(1, Math.min(targetW, this.cols));
         const rawH = Math.max(1, targetH);
-        const maxRows = Math.max(1, this.minRows || this.rows || 4, currentMaxY, Math.max(0, targetY || 0) + rawH);
+        // Mobile fixed frame: drag capacity is exactly minRows — drops that would need
+        // extra rows are rejected instead of growing/shrinking the matrix. Desktop
+        // (no fixed frame) keeps the historic content-grown row budget.
+        const fixedFrame = !!(this.FRAME_W && this.FRAME_H);
+        const maxRows = fixedFrame
+            ? Math.max(1, this.minRows || this.rows || 4)
+            : Math.max(1, this.minRows || this.rows || 4, currentMaxY, Math.max(0, targetY || 0) + rawH);
         const safeH = Math.max(1, Math.min(rawH, maxRows));
         const safeX = Math.max(0, Math.min(targetX, this.cols - safeW));
         const safeY = Math.max(0, Math.min(targetY || 0, Math.max(0, maxRows - safeH)));
@@ -1018,18 +1025,24 @@ export class GridEngine {
         return candidates;
     }
 
-    /** Pure flow placement of a projection variant; returns final slots + used rows. */
-    _runProjectionCandidates(candidates, minRows) {
+    /** Pure flow placement of a projection variant; returns final slots + used rows.
+     *  When bounded (mobile fixed frame), capacity is exactly minRows: candidates that
+     *  cannot be placed inside the frame are returned in `hidden` for auto-hide instead
+     *  of growing the matrix. Reading order (top-left first) decides priority. */
+    _runProjectionCandidates(candidates, minRows, bounded = false) {
         const sorted = candidates.slice().sort((a, b) => (a.y !== b.y ? a.y - b.y : (a.x !== b.x ? a.x - b.x : a.order - b.order)));
         let maxRows = minRows;
-        let extraRows = 0;
-        sorted.forEach(c => {
-            maxRows = Math.max(maxRows, c.y + c.hh);
-            extraRows += c.hh;
-        });
-        maxRows = Math.max(minRows, maxRows + extraRows);
+        if (!bounded) {
+            let extraRows = 0;
+            sorted.forEach(c => {
+                maxRows = Math.max(maxRows, c.y + c.hh);
+                extraRows += c.hh;
+            });
+            maxRows = Math.max(minRows, maxRows + extraRows);
+        }
         const occ = this._createOcc(maxRows);
         const slots = new Map();
+        const hidden = [];
         let usedRows = minRows;
 
         sorted.forEach(c => {
@@ -1040,6 +1053,10 @@ export class GridEngine {
                 slot = this._findFlowSlotOcc(occ, c.ww, c.hh, c.x, c.y, maxRows);
             }
             if (!slot) {
+                if (bounded) {
+                    hidden.push(c);
+                    return;
+                }
                 // Generous row budget guarantees this; keep a safe bottom slot as last resort.
                 slot = { x: 0, y: Math.max(0, maxRows - c.hh) };
             }
@@ -1048,7 +1065,7 @@ export class GridEngine {
             if (slot.y + c.hh > usedRows) usedRows = slot.y + c.hh;
         });
 
-        return { sorted, slots, rows: usedRows };
+        return { sorted, slots, rows: usedRows, hidden };
     }
 
     /**
@@ -1061,32 +1078,54 @@ export class GridEngine {
     projectLayoutFromIdeal(widgets, oldCols = null) {
         if (!Array.isArray(widgets) || widgets.length === 0) return;
         const minRows = Math.max(1, this.minRows || 4);
+        const bounded = !!(this.FRAME_W && this.FRAME_H);
         const preserve = this._buildProjectionCandidates(widgets, oldCols, false);
-        const preserveRun = this._runProjectionCandidates(preserve, minRows);
+        const preserveRun = this._runProjectionCandidates(preserve, minRows, bounded);
 
         let chosen = preserve;
         let chosenRun = preserveRun;
         const narrowed = preserve.some(c => c.baseCols > this.cols);
-        if (narrowed && preserveRun.rows > minRows) {
+        if (narrowed) {
             const compact = this._buildProjectionCandidates(widgets, oldCols, true);
-            const compactRun = this._runProjectionCandidates(compact, minRows);
-            if (compactRun.rows < preserveRun.rows) {
+            const compactRun = this._runProjectionCandidates(compact, minRows, bounded);
+            const fewerHidden = compactRun.hidden.length < preserveRun.hidden.length;
+            const sameHiddenFewerRows = compactRun.hidden.length === preserveRun.hidden.length
+                && compactRun.rows < preserveRun.rows;
+            if (fewerHidden || sameHiddenFewerRows) {
                 chosen = compact;
                 chosenRun = compactRun;
             }
         }
 
         chosenRun.sorted.forEach(c => {
-            const slot = chosenRun.slots.get(c);
             const w = c.w;
-            if (!w || !slot) return;
+            if (!w) return;
+            if (chosenRun.hidden.includes(c)) {
+                // No slot inside the fixed frame: auto-hide (restorable) instead of
+                // growing rows. Canonical idealLayout is preserved for exact restore
+                // at a roomier density; only synthesize one if none exists yet.
+                if (!w.idealLayout) {
+                    w.idealLayout = { x: c.x, y: c.y, w: c.ww, h: c.hh, baseCols: this.cols, baseRows: minRows };
+                }
+                w.w = c.ww;
+                w.h = c.hh;
+                w.x = c.x;
+                w.y = c.y;
+                w.isHidden = true;
+                w._autoHiddenByViewport = true;
+                return;
+            }
+            const slot = chosenRun.slots.get(c);
+            if (!slot) return;
             w.w = c.ww;
             w.h = c.hh;
             w.x = slot.x;
             w.y = slot.y;
+            w.isHidden = false;
+            delete w._autoHiddenByViewport;
         });
 
-        this.rows = Math.max(minRows, this.calculateMaxY(widgets));
+        this.rows = bounded ? minRows : Math.max(minRows, this.calculateMaxY(widgets));
         this.syncContainerDimensions();
     }
 
@@ -1128,27 +1167,52 @@ export class GridEngine {
 
         visible.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
 
-        // Rows grow to fit content; normal-mode fit scaling keeps the grid on-screen.
-        let maxRows = Math.max(minRows, this.calculateMaxY(visible));
-        let extraRows = 0;
-        visible.forEach(w => { extraRows += w.h; });
-        maxRows += extraRows;
+        // Mobile fixed frame: capacity is exactly minRows. Widgets that cannot flow
+        // into a free slot inside the frame are auto-hidden (restorable) instead of
+        // growing rows and shrinking every cell. Desktop keeps content-grown rows.
+        const bounded = !!(this.FRAME_W && this.FRAME_H);
+        let maxRows;
+        if (bounded) {
+            maxRows = minRows;
+        } else {
+            maxRows = Math.max(minRows, this.calculateMaxY(visible));
+            let extraRows = 0;
+            visible.forEach(w => { extraRows += w.h; });
+            maxRows += extraRows;
+        }
         const occ = this._createOcc(maxRows);
 
         for (const item of visible) {
             if (this._canPlaceOcc(occ, item.x, item.y, item.w, item.h, maxRows)) {
                 this._markOcc(occ, item.x, item.y, item.w, item.h, 1, maxRows);
+                item.isHidden = false;
+                delete item._autoHiddenByViewport;
             } else {
                 const slot = this._findFlowSlotOcc(occ, item.w, item.h, item.x, item.y, maxRows);
                 if (slot) {
                     item.x = slot.x;
                     item.y = slot.y;
                     this._markOcc(occ, item.x, item.y, item.w, item.h, 1, maxRows);
+                    item.isHidden = false;
+                    delete item._autoHiddenByViewport;
+                } else if (bounded) {
+                    if (!item.idealLayout) {
+                        item.idealLayout = {
+                            x: Math.max(0, item.x || 0),
+                            y: Math.max(0, item.y || 0),
+                            w: item.w || 1,
+                            h: item.h || 1,
+                            baseCols: this.cols,
+                            baseRows: minRows
+                        };
+                    }
+                    item.isHidden = true;
+                    item._autoHiddenByViewport = true;
                 }
             }
         }
 
-        this.rows = Math.max(minRows, this.calculateMaxY(visible));
+        this.rows = bounded ? minRows : Math.max(minRows, this.calculateMaxY(visible));
         this.syncContainerDimensions();
     }
 }

@@ -842,7 +842,7 @@ export default class SearchWidget extends BaseWidget {
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
                     </span>
-                    <input type="text" name="${engineDef.param}" id="input-${id}" class="search-input-field" placeholder="${placeholder}" required autocomplete="off" spellcheck="false" dir="auto">
+                    <input type="text" name="${engineDef.param}" id="input-${id}" class="search-input-field" placeholder="${escapeSearchHtml(placeholder)}" required autocomplete="off" spellcheck="false" dir="auto">
                     <button type="button" id="clear-${id}" class="search-clear-btn" aria-label="Clear query" style="display: none;" title="Clear">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"></line>

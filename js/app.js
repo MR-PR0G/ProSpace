@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.47';
-import { StorageEngine } from './storage.js?v=0.7.47';
-import { widgetHub } from './hub.js?v=0.7.47';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.47';
+import { GridEngine } from './grid.js?v=0.7.48';
+import { StorageEngine } from './storage.js?v=0.7.48';
+import { widgetHub } from './hub.js?v=0.7.48';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.48';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.47';
-import '../widgets/shortcut.js?v=0.7.47';
-import '../widgets/search.js?v=0.7.47';
-import '../widgets/checklist.js?v=0.7.47';
-import '../widgets/folder.js?v=0.7.47';
-import '../widgets/clock.js?v=0.7.47';
-import '../widgets/notes.js?v=0.7.47';
-import '../widgets/community/finance.js?v=0.7.47';
-import '../widgets/community/sessions.js?v=0.7.47';
-import '../widgets/community/pomodoro.js?v=0.7.47';
-import '../widgets/community/quote.js?v=0.7.47';
-import '../widgets/community/weather.js?v=0.7.47';
-import '../widgets/community/news.js?v=0.7.47';
-import '../widgets/community/calendar.js?v=0.7.47';
-import '../widgets/community/sober.js?v=0.7.47';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.48';
+import '../widgets/shortcut.js?v=0.7.48';
+import '../widgets/search.js?v=0.7.48';
+import '../widgets/checklist.js?v=0.7.48';
+import '../widgets/folder.js?v=0.7.48';
+import '../widgets/clock.js?v=0.7.48';
+import '../widgets/notes.js?v=0.7.48';
+import '../widgets/community/finance.js?v=0.7.48';
+import '../widgets/community/sessions.js?v=0.7.48';
+import '../widgets/community/pomodoro.js?v=0.7.48';
+import '../widgets/community/quote.js?v=0.7.48';
+import '../widgets/community/weather.js?v=0.7.48';
+import '../widgets/community/news.js?v=0.7.48';
+import '../widgets/community/calendar.js?v=0.7.48';
+import '../widgets/community/sober.js?v=0.7.48';
 
-const APP_VERSION = '0.7.47';
+const APP_VERSION = '0.7.48';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -1138,24 +1138,31 @@ function clearGlassFrostLayer(layer) {
     layer.classList.remove('is-ready');
     layer.style.clipPath = '';
     layer.style.webkitClipPath = '';
+    layer.style.maskImage = '';
+    layer.style.webkitMaskImage = '';
+    layer.style.maskSize = '';
+    layer.style.webkitMaskSize = '';
+    layer.style.maskRepeat = '';
+    layer.style.webkitMaskRepeat = '';
     layer.style.left = '';
     layer.style.top = '';
     layer.style.width = '';
     layer.style.height = '';
 }
 
-// ONE shared glass frosting layer. Instead of giving every translucent widget
-// its own expensive backdrop-filter (re-blurred every jiggle/drag frame), this single
-// fixed layer owns the only backdrop-filter and is clipped to the union of visible glass
-// widget rounded rects. It runs in edit mode, and in normal mode only when the wallpaper
-// itself is sharp (see glassFrostNeededForSharpBg). During an active drag/resize, CSS
-// drops the clip (body.is-interacting) so the same static layer frosts the viewport
-// with zero per-frame JS work.
+// ONE shared glass frosting layer for every glass-themed widget, in every mode.
+// Instead of giving every translucent widget its own expensive backdrop-filter
+// (re-blurred every jiggle/drag frame), this single fixed layer owns the only
+// backdrop-filter and is clipped to the union of visible glass widget rounded
+// rects. Strength adapts: strong over sharp wallpapers, light over an already
+// blurred background (see glassFrostNeededForSharpBg). During an active
+// drag/resize, CSS drops the clip (body.is-interacting) so the same static layer
+// frosts the viewport with zero per-frame JS work.
 function updateGlassFrostLayer() {
     const layer = glassFrostLayer || document.getElementById('glass-frost-layer');
     if (!layer || !container) return;
     const theme = state.designTheme || 'frosted-glass';
-    if (theme === 'material3' || (!state.editMode && !glassFrostNeededForSharpBg)) {
+    if (theme === 'material3') {
         clearGlassFrostLayer(layer);
         return;
     }
@@ -1176,18 +1183,6 @@ function updateGlassFrostLayer() {
     const supportsPathClip = (typeof CSS === 'undefined' || !CSS.supports)
         ? true
         : CSS.supports('clip-path', 'path("M0 0H1V1Z")');
-    if (!supportsPathClip) {
-        // Older engines without clip-path: path() — fall back to one frosted layer
-        // bounded by the grid frame itself instead of blurring the whole viewport.
-        layer.style.clipPath = 'none';
-        layer.style.webkitClipPath = 'none';
-        layer.style.left = `${gridRect.left}px`;
-        layer.style.top = `${gridRect.top}px`;
-        layer.style.width = `${gridRect.width}px`;
-        layer.style.height = `${gridRect.height}px`;
-        layer.classList.add('is-ready');
-        return;
-    }
     layer.style.left = '';
     layer.style.top = '';
     layer.style.width = '';
@@ -1197,6 +1192,7 @@ function updateGlassFrostLayer() {
     const viewportRadius = Math.max(0, baseRadius * Math.min(sx, sy));
     let path = '';
     let count = 0;
+    const rects = [];
     wrappers.forEach(wrapper => {
         const left = parseFloat(wrapper.style.left) || 0;
         const top = parseFloat(wrapper.style.top) || 0;
@@ -1216,15 +1212,37 @@ function updateGlassFrostLayer() {
         }
         const x = gridRect.left + (left + tx) * sx;
         const y = gridRect.top + (top + ty) * sy;
-        path += roundedRectClipSubpath(x, y, width * sx, height * sy, viewportRadius);
+        const wpx = width * sx;
+        const hpx = height * sy;
+        path += roundedRectClipSubpath(x, y, wpx, hpx, viewportRadius);
+        rects.push({ x, y, w: wpx, h: hpx, r: Math.min(viewportRadius, wpx / 2, hpx / 2) });
         count++;
     });
     if (!count || !path) {
         clearGlassFrostLayer(layer);
         return;
     }
-    layer.style.clipPath = `path('${path}')`;
-    layer.style.webkitClipPath = `path('${path}')`;
+    layer.dataset.frostStrength = glassFrostNeededForSharpBg ? 'strong' : 'light';
+    if (supportsPathClip) {
+        layer.style.maskImage = '';
+        layer.style.webkitMaskImage = '';
+        layer.style.clipPath = `path('${path}')`;
+        layer.style.webkitClipPath = `path('${path}')`;
+    } else {
+        // Older engines without clip-path: path() — precise fallback: the same rounded
+        // rects as an SVG mask, so gaps between widgets stay unfrosted.
+        const rectsSvg = rects.map(r => `<rect x="${r.x.toFixed(2)}" y="${r.y.toFixed(2)}" width="${r.w.toFixed(2)}" height="${r.h.toFixed(2)}" rx="${r.r.toFixed(2)}"/>`).join('');
+        const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${window.innerWidth}' height='${window.innerHeight}'><g fill='white'>${rectsSvg}</g></svg>`;
+        const maskUri = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+        layer.style.clipPath = 'none';
+        layer.style.webkitClipPath = 'none';
+        layer.style.maskImage = maskUri;
+        layer.style.webkitMaskImage = maskUri;
+        layer.style.maskSize = '100vw 100vh';
+        layer.style.webkitMaskSize = '100vw 100vh';
+        layer.style.maskRepeat = 'no-repeat';
+        layer.style.webkitMaskRepeat = 'no-repeat';
+    }
     layer.classList.add('is-ready');
 }
 
@@ -2409,6 +2427,10 @@ function setupGlobalEvents() {
             renderGrid();
             if (state.editMode) updateEditModeScale();
             if (typeof updateWorkspaceDensityUI === 'function') updateWorkspaceDensityUI();
+            // Keyboard is closed here (input inactive + closing guard passed): refresh
+            // the no-keyboard reference height so rotation/resize to a shorter viewport
+            // cannot leave a stale taller baseline that overestimates keyboard height.
+            baseViewportHeight = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || baseViewportHeight;
         }, 120);
     });
 
@@ -4568,6 +4590,10 @@ function applyGridDensity(density) {
     applyGridLayoutChange();
     if (state.editMode) updateEditModeScale();
     updateWorkspaceDensityUI();
+    const autoHiddenCount = (state.widgets || []).filter(w => w._autoHiddenByViewport).length;
+    if (autoHiddenCount > 0 && window.showToast) {
+        window.showToast(`${autoHiddenCount} widget(s) hidden at this scale — they return when space allows`);
+    }
     if (navigator.vibrate) navigator.vibrate(25);
 }
 

@@ -205,6 +205,50 @@ test('live sync publishes --grid-cell, compact flag and cell tier for smart 1x1 
     clearDom();
 });
 
+test('spacious fixed frame auto-hides overflow instead of growing rows or shrinking cells', () => {
+    setViewport(390, 844);
+    mockDom();
+    const g = new GridEngine();
+    const ws = [];
+    for (let i = 0; i < 8; i++) {
+        ws.push({
+            id: `w${i}`, type: 'shortcut',
+            x: (i % 2) * 2, y: Math.floor(i / 2) * 2,
+            w: 2, h: 2
+        });
+    }
+    g.setDensity('standard');
+    g.updateMetrics('standard', 16);
+    g.captureIdealLayouts(ws, g.cols);
+    const original = JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h]));
+
+    const oldCols = g.cols;
+    g.setDensity('spacious');
+    g.updateMetrics('spacious', 16);
+    const expectedCell = g.computeMetricsForDensity('spacious', 390, 844, 16).cellW;
+    g.resolveAllFinalOverlaps(ws, oldCols);
+
+    assert.equal(g.rows, g.minRows, 'spacious rows stay on the fixed frame capacity');
+    assert.equal(g.cellW, expectedCell, 'cells never shrink to squeeze overflow widgets in');
+    const visible = ws.filter(w => !w.isHidden);
+    const hidden = ws.filter(w => w.isHidden);
+    assert.ok(hidden.length > 0, 'overflow widget(s) auto-hide instead of stretching the grid');
+    assert.ok(hidden.every(w => w._autoHiddenByViewport), 'auto-hidden widgets are restorable');
+    assertValidLayout(visible, g.cols, 'spacious visible layout');
+    for (const w of visible) {
+        assert.ok(w.y + w.h <= g.minRows, `${w.id} fits inside fixed rows`);
+    }
+
+    // Returning to standard restores auto-hidden widgets at their exact slots.
+    const spaciousCols = g.cols;
+    g.setDensity('standard');
+    g.updateMetrics('standard', 16);
+    g.resolveAllFinalOverlaps(ws, spaciousCols);
+    assert.ok(ws.every(w => !w.isHidden), 'all widgets restored at roomier density');
+    assert.equal(JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h])), original, 'exact round-trip restore');
+    clearDom();
+});
+
 test('density changes only matrix density + cell size; grid frame is identical at every scale', () => {
     const g = new GridEngine();
     for (const [w, h] of FRAME_SIZES) {
@@ -222,7 +266,7 @@ test('density changes only matrix density + cell size; grid frame is identical a
 
 // --- Layout resolution -----------------------------------------------------
 
-test('density+gap round-trip restores the exact layout with no overlap/hidden and fixed frame', () => {
+test('density+gap round-trip restores the exact layout with fixed frame (overflow auto-hides at spacious)', () => {
     for (const [W, H] of [[390, 844], [360, 800], [320, 568], [844, 390], [1280, 800]]) {
         setViewport(W, H);
         const container = mockDom();
@@ -241,7 +285,17 @@ test('density+gap round-trip restores the exact layout with no overlap/hidden an
             g.updateMetrics(density, gap);
             g.resolveAllFinalOverlaps(ws, oldCols);
             curCols = g.cols;
-            assertValidLayout(ws, g.cols, `${W}x${H} -> ${density}/gap${gap}`);
+            // Visible widgets must always be valid; on mobile the fixed frame may
+            // legitimately auto-hide overflow at spacious instead of growing rows.
+            const visibleNow = ws.filter(w => !w.isHidden);
+            const hiddenNow = ws.filter(w => w.isHidden);
+            assertValidLayout(visibleNow, g.cols, `${W}x${H} -> ${density}/gap${gap}`);
+            for (const hw of hiddenNow) {
+                assert.ok(hw._autoHiddenByViewport, `${W}x${H} -> ${density}/gap${gap}: ${hw.id} hidden is auto-restorable`);
+            }
+            if (W < 640) {
+                assert.equal(g.rows, g.minRows, `${W}x${H} -> ${density}/gap${gap}: rows stay on fixed capacity`);
+            }
             if (W < 640) {
                 // Outer grid container always matches the fixed viewport frame regardless of
                 // density/gap/widgets — it never stretches taller or gets fit-scaled down.
