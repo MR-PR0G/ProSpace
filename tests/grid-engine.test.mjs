@@ -276,6 +276,7 @@ test('density+gap round-trip restores the exact layout with fixed frame (overflo
         g.updateMetrics('standard', 16);
         const frameAtStart = { w: g.frameWidth, h: g.frameHeight };
         let curCols = g.cols;
+        g.resolveAllFinalOverlaps(ws, curCols);
         g.captureIdealLayouts(ws, curCols);
         const before = JSON.stringify(ws.map(w => [w.id, w.x, w.y, w.w, w.h]));
 

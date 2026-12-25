@@ -169,45 +169,38 @@ export class GridEngine {
         };
         const factor = scaleMap[mode] || 1.0;
 
-        const availableW = Math.floor(width * 0.94);
-        const availableH = height - 40;
-        let baseGap = Math.max(10, Math.round(16 * factor));
-        const refGap = baseGap;
-        if (overrideGap !== null) baseGap = overrideGap;
-        const baseCell = Math.max(66, Math.round(96 * factor));
+        // Exact #app-container content frame (16px horizontal padding, 22px vertical padding)
+        const frameW = Math.max(320, Math.floor(width - 32));
+        const frameH = Math.max(320, Math.floor(height - 44));
+        const refGap = Math.max(10, Math.round(16 * factor));
+        const rawGap = overrideGap !== null ? overrideGap : refGap;
+        const baseCell = Math.max(64, Math.round(96 * factor));
 
-        // Column/row counts come from the density reference gap, so changing only the
-        // custom gap never changes the column count — cells absorb the difference.
-        const layoutGap = overrideGap !== null ? refGap : baseGap;
-        const calculatedCols = Math.floor((availableW + layoutGap) / (baseCell + layoutGap));
+        // Column & row counts are determined solely by viewport + density reference gap,
+        // so Grid Gap (XS/S/M/L) never mutates cols/rows or shrinks the matrix footprint.
+        const cols = Math.max(4, Math.floor((frameW + refGap) / (baseCell + refGap)));
+        const minRows = Math.max(4, Math.floor((frameH + refGap) / (baseCell + refGap)));
 
-        const cols = Math.max(4, calculatedCols);
-        const minRows = Math.max(4, Math.floor((availableH + layoutGap) / (baseCell + layoutGap)));
-
-        const targetGridW = cols * baseCell + (cols - 1) * baseGap;
-        const targetGridH = minRows * baseCell + (minRows - 1) * baseGap;
-
-        if (overrideGap !== null) {
-            // Custom grid gap stays exact (XS4/S8/M16/L32) and the cell size absorbs any fit adjustment.
-            // L (32px) gets a small footprint boost so the grid itself grows slightly vs M at every density.
-            const isLargeGap = baseGap >= 28;
-            const effAvailW = isLargeGap ? Math.floor(availableW * 1.05) : availableW;
-            const effAvailH = isLargeGap ? Math.floor(availableH * 1.04) : availableH;
-            const fitW = Math.floor((effAvailW - (cols - 1) * baseGap) / cols);
-            const fitH = Math.floor((effAvailH - (minRows - 1) * baseGap) / minRows);
-            const cellCap = baseCell + (isLargeGap ? 4 : 0);
-            const cellSize = Math.max(40, Math.min(cellCap, fitW, fitH));
-            return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap: baseGap, frameW: null, frameH: null, pitch: cellSize + baseGap, offsetX: 0, offsetY: 0, radius: Math.max(10, Math.min(26, Math.round(cellSize * 0.28))) };
-        }
-
-        let scale = 1;
-        if (targetGridW > availableW || targetGridH > availableH) {
-            scale = Math.min(availableW / targetGridW, availableH / targetGridH);
-        }
-
-        const cellSize = Math.round(baseCell * scale);
-        const gap = Math.round(baseGap * scale);
-        return { mode, cols, minRows, cellSize, cellW: cellSize, cellH: cellSize, gap, frameW: null, frameH: null, pitch: cellSize + gap, offsetX: 0, offsetY: 0, radius: Math.max(10, Math.min(26, Math.round(cellSize * 0.28))) };
+        // Solve one optimal square cell size that fills the viewport frame cleanly on
+        // at least one axis and centers the small remainder on the other.
+        const geo = solveSquareTrackGeometry(frameW, frameH, cols, minRows, rawGap);
+        return {
+            mode,
+            cols,
+            minRows,
+            cellW: geo.cellW,
+            cellH: geo.cellH,
+            cellSize: geo.cellW,
+            gap: geo.gap,
+            frameW,
+            frameH,
+            pitch: geo.pitch,
+            trackW: geo.trackW,
+            trackH: geo.trackH,
+            offsetX: geo.offsetX,
+            offsetY: geo.offsetY,
+            radius: geo.radius
+        };
     }
 
     applyGap(gap) {
