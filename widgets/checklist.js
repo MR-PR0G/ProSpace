@@ -382,6 +382,12 @@ export default class ChecklistWidget extends BaseWidget {
             });
         }
 
+        const reindexItems = () => {
+            root.querySelectorAll('.checklist-item').forEach((el, i) => {
+                el.setAttribute('data-index', String(i));
+            });
+        };
+
         root.querySelectorAll('.checklist-del').forEach(btn => {
             btn.addEventListener('pointerdown', (e) => e.stopPropagation());
             btn.addEventListener('click', (e) => {
@@ -394,6 +400,13 @@ export default class ChecklistWidget extends BaseWidget {
                 const nextTasks = this.config.tasks.filter((_, i) => i !== idx);
                 this.config.tasks = nextTasks;
                 if (navigator.vibrate) navigator.vibrate(25);
+                item.remove();
+                reindexItems();
+                const listContainer = root.querySelector('.checklist-list-container');
+                if (listContainer && nextTasks.length === 0) {
+                    listContainer.innerHTML = buildTaskList([]);
+                }
+                refreshHeader();
                 window.updateWidgetConfigDirectly(this.config.id, { tasks: nextTasks }, false);
             });
         });

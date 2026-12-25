@@ -1091,7 +1091,9 @@ export default class SearchWidget extends BaseWidget {
             showRelevantDropdown();
         });
 
+        let blurCloseTimer = null;
         input.addEventListener('focus', () => {
+            if (blurCloseTimer) { clearTimeout(blurCloseTimer); blurCloseTimer = null; }
             if (clearBtn) clearBtn.style.display = input.value.length > 0 ? 'flex' : 'none';
             showRelevantDropdown();
             clearFocusRepositionTimers();
@@ -1100,7 +1102,17 @@ export default class SearchWidget extends BaseWidget {
             });
         });
 
-        input.addEventListener('blur', clearFocusRepositionTimers);
+        input.addEventListener('blur', () => {
+            clearFocusRepositionTimers();
+            if (blurCloseTimer) clearTimeout(blurCloseTimer);
+            blurCloseTimer = setTimeout(() => {
+                blurCloseTimer = null;
+                if (!wrapper.contains(document.activeElement)) {
+                    dropdown.style.display = 'none';
+                    wrapper.classList.remove('search-focused');
+                }
+            }, 180);
+        });
 
         if (clearBtn) {
             clearBtn.addEventListener('click', (e) => {

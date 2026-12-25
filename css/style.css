@@ -114,17 +114,26 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* Balanced per-widget glass frost: preserves frosted glass in both normal mode
-   and edit mode (and over sharp wallpapers / overlapping widgets) without JS
-   scroll/animation class-toggling hitches. Low-end devices and animated
-   gradients (glass-frost-skip) opt out for 60fps smoothness. */
+/* Balanced per-widget glass frost: keeps frosted glass on desktop and at rest
+   on mobile, while dropping GPU blur passes during active drags/edit mode on
+   mobile so dragging stays smooth even on weak phones. */
 body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip) .widget-wrapper {
     -webkit-backdrop-filter: blur(6px) saturate(120%);
     backdrop-filter: blur(6px) saturate(120%);
 }
 body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip).glass-frost-strong .widget-wrapper {
-    -webkit-backdrop-filter: blur(11px) saturate(135%);
-    backdrop-filter: blur(11px) saturate(135%);
+    -webkit-backdrop-filter: blur(9px) saturate(125%);
+    backdrop-filter: blur(9px) saturate(125%);
+}
+@media (max-width: 768px) {
+    body.is-interacting:not(.theme-material3) .widget-wrapper,
+    body.edit-mode:not(.theme-material3) .widget-wrapper {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+    body:not(.theme-material3):not(.light-mode) .widget-wrapper > .widget-content {
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
