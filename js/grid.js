@@ -909,7 +909,8 @@ export class GridEngine {
             }
         });
 
-        this.rows = Math.max(this.minRows, this.calculateMaxY(widgets));
+        const fixedFrame = !!(this.FRAME_W && this.FRAME_H);
+        this.rows = fixedFrame ? Math.max(1, this.minRows || this.rows || 4) : Math.max(this.minRows, this.calculateMaxY(widgets));
         this.syncContainerDimensions();
         return true;
     }
