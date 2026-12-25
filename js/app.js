@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.59';
-import { StorageEngine } from './storage.js?v=0.7.59';
-import { widgetHub } from './hub.js?v=0.7.59';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.59';
+import { GridEngine } from './grid.js?v=0.7.60';
+import { StorageEngine } from './storage.js?v=0.7.60';
+import { widgetHub } from './hub.js?v=0.7.60';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.60';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.59';
-import '../widgets/shortcut.js?v=0.7.59';
-import '../widgets/search.js?v=0.7.59';
-import '../widgets/checklist.js?v=0.7.59';
-import '../widgets/folder.js?v=0.7.59';
-import '../widgets/clock.js?v=0.7.59';
-import '../widgets/notes.js?v=0.7.59';
-import '../widgets/community/finance.js?v=0.7.59';
-import '../widgets/community/sessions.js?v=0.7.59';
-import '../widgets/community/pomodoro.js?v=0.7.59';
-import '../widgets/community/quote.js?v=0.7.59';
-import '../widgets/community/weather.js?v=0.7.59';
-import '../widgets/community/news.js?v=0.7.59';
-import '../widgets/community/calendar.js?v=0.7.59';
-import '../widgets/community/sober.js?v=0.7.59';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.60';
+import '../widgets/shortcut.js?v=0.7.60';
+import '../widgets/search.js?v=0.7.60';
+import '../widgets/checklist.js?v=0.7.60';
+import '../widgets/folder.js?v=0.7.60';
+import '../widgets/clock.js?v=0.7.60';
+import '../widgets/notes.js?v=0.7.60';
+import '../widgets/community/finance.js?v=0.7.60';
+import '../widgets/community/sessions.js?v=0.7.60';
+import '../widgets/community/pomodoro.js?v=0.7.60';
+import '../widgets/community/quote.js?v=0.7.60';
+import '../widgets/community/weather.js?v=0.7.60';
+import '../widgets/community/news.js?v=0.7.60';
+import '../widgets/community/calendar.js?v=0.7.60';
+import '../widgets/community/sober.js?v=0.7.60';
 
-const APP_VERSION = '0.7.59';
+const APP_VERSION = '0.7.60';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -532,6 +532,178 @@ function applyGlobalStyles() {
             dynamicBgLayer.style.background = `var(--bg-preset-${state.presetBg})`;
         }
     }
+    scheduleAdaptiveGlassContrast();
+}
+
+const _lumCanvasSize = 32;
+let _lumCacheKey = '';
+let _lumGrid = null;
+let _lumLoadingKey = '';
+let _lumRaf = 0;
+
+function parseCssColors(str) {
+    const out = [];
+    if (!str || typeof str !== 'string') return out;
+    const re = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*[\d.]+)?\s*\)|#([0-9a-fA-F]{3,6})\b/g;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+        if (m[1] !== undefined) {
+            out.push([Number(m[1]), Number(m[2]), Number(m[3])]);
+        } else if (m[4]) {
+            const h = m[4].length === 3 ? m[4].split('').map(c => c + c).join('') : m[4];
+            out.push([parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]);
+        }
+    }
+    return out;
+}
+
+function rgbToLuminance(r, g, b) {
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+function buildGradientLuminanceGrid(bgStr) {
+    const colors = parseCssColors(bgStr);
+    if (!colors.length) return null;
+    const gridData = new Float32Array(_lumCanvasSize * _lumCanvasSize);
+    for (let y = 0; y < _lumCanvasSize; y++) {
+        const t = y / (_lumCanvasSize - 1);
+        const pos = t * (colors.length - 1);
+        const i0 = Math.floor(pos);
+        const i1 = Math.min(colors.length - 1, i0 + 1);
+        const frac = pos - i0;
+        const r = colors[i0][0] + (colors[i1][0] - colors[i0][0]) * frac;
+        const g = colors[i0][1] + (colors[i1][1] - colors[i0][1]) * frac;
+        const b = colors[i0][2] + (colors[i1][2] - colors[i0][2]) * frac;
+        const lum = rgbToLuminance(r, g, b);
+        for (let x = 0; x < _lumCanvasSize; x++) {
+            gridData[y * _lumCanvasSize + x] = lum;
+        }
+    }
+    return gridData;
+}
+
+function applyContrastFromGrid(lumGrid) {
+    if (!document.body || state.designTheme === 'material3') {
+        document.querySelectorAll('.widget-wrapper.glass-on-light, .widget-wrapper.glass-on-dark').forEach(el => {
+            el.classList.remove('glass-on-light', 'glass-on-dark');
+        });
+        return;
+    }
+    const vw = window.innerWidth || 1;
+    const vh = window.innerHeight || 1;
+    const wrappers = document.querySelectorAll('.widget-wrapper');
+    wrappers.forEach(el => {
+        if (!lumGrid) {
+            el.classList.remove('glass-on-light', 'glass-on-dark');
+            return;
+        }
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const x0 = Math.max(0, Math.min(_lumCanvasSize - 1, Math.floor((rect.left / vw) * _lumCanvasSize)));
+        const x1 = Math.max(x0, Math.min(_lumCanvasSize - 1, Math.floor((rect.right / vw) * _lumCanvasSize)));
+        const y0 = Math.max(0, Math.min(_lumCanvasSize - 1, Math.floor((rect.top / vh) * _lumCanvasSize)));
+        const y1 = Math.max(y0, Math.min(_lumCanvasSize - 1, Math.floor((rect.bottom / vh) * _lumCanvasSize)));
+        let sum = 0;
+        let count = 0;
+        for (let y = y0; y <= y1; y++) {
+            const row = y * _lumCanvasSize;
+            for (let x = x0; x <= x1; x++) {
+                sum += lumGrid[row + x];
+                count++;
+            }
+        }
+        const avgLum = count > 0 ? sum / count : 0.2;
+        const wasLight = el.classList.contains('glass-on-light');
+        const isLight = wasLight ? avgLum > 0.52 : avgLum > 0.58;
+        el.classList.toggle('glass-on-light', isLight);
+        el.classList.toggle('glass-on-dark', !isLight);
+    });
+}
+
+function updateAdaptiveGlassContrast() {
+    if (typeof document === 'undefined' || !dynamicBgLayer) return;
+    if (state.designTheme === 'material3') {
+        applyContrastFromGrid(null);
+        return;
+    }
+    const key = `${state.presetBg || '1'}|${state.presetBg === 'custom' ? (state.customBg || '') : ''}`;
+    if (key === _lumCacheKey && _lumGrid) {
+        applyContrastFromGrid(_lumGrid);
+        return;
+    }
+
+    const cs = window.getComputedStyle(dynamicBgLayer);
+    const bgImg = cs.backgroundImage || '';
+    const urlMatch = bgImg.match(/url\((["']?)(.*?)\1\)/i);
+    if (urlMatch && urlMatch[2]) {
+        const src = urlMatch[2];
+        if (_lumLoadingKey === key) return;
+        _lumLoadingKey = key;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            if (_lumLoadingKey !== key) return;
+            try {
+                const c = document.createElement('canvas');
+                c.width = _lumCanvasSize;
+                c.height = _lumCanvasSize;
+                const ctx = c.getContext('2d');
+                if (!ctx) throw new Error('no-ctx');
+                const vw = window.innerWidth || 1;
+                const vh = window.innerHeight || 1;
+                const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+                const vpRatio = vw / vh;
+                let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+                if (imgRatio > vpRatio) {
+                    sw = sh * vpRatio;
+                    sx = (img.naturalWidth - sw) / 2;
+                } else {
+                    sh = sw / vpRatio;
+                    sy = (img.naturalHeight - sh) / 2;
+                }
+                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, _lumCanvasSize, _lumCanvasSize);
+                const pixels = ctx.getImageData(0, 0, _lumCanvasSize, _lumCanvasSize).data;
+                const gridData = new Float32Array(_lumCanvasSize * _lumCanvasSize);
+                for (let i = 0; i < gridData.length; i++) {
+                    const p = i * 4;
+                    gridData[i] = rgbToLuminance(pixels[p], pixels[p + 1], pixels[p + 2]);
+                }
+                _lumCacheKey = key;
+                _lumGrid = gridData;
+                _lumLoadingKey = '';
+                applyContrastFromGrid(_lumGrid);
+            } catch (_) {
+                // CORS-tainted external image: fall back cleanly to gradient/theme colors
+                _lumLoadingKey = '';
+                const fallback = buildGradientLuminanceGrid(bgImg || cs.backgroundColor);
+                _lumCacheKey = key;
+                _lumGrid = fallback;
+                applyContrastFromGrid(_lumGrid);
+            }
+        };
+        img.onerror = () => {
+            if (_lumLoadingKey !== key) return;
+            _lumLoadingKey = '';
+            _lumCacheKey = key;
+            _lumGrid = buildGradientLuminanceGrid(bgImg || cs.backgroundColor);
+            applyContrastFromGrid(_lumGrid);
+        };
+        img.src = src;
+        return;
+    }
+
+    const gradGrid = buildGradientLuminanceGrid(bgImg || cs.backgroundColor || '');
+    _lumCacheKey = key;
+    _lumGrid = gradGrid;
+    applyContrastFromGrid(_lumGrid);
+}
+
+function scheduleAdaptiveGlassContrast() {
+    if (_lumRaf) cancelAnimationFrame(_lumRaf);
+    _lumRaf = requestAnimationFrame(() => {
+        _lumRaf = 0;
+        updateAdaptiveGlassContrast();
+    });
 }
 
 function ensureGridCellVisuals() {
@@ -902,6 +1074,7 @@ function renderGrid() {
     }
 
     updateEditModeScale();
+    scheduleAdaptiveGlassContrast();
 }
 
 function hexToRgba(hex, alpha = 0.1) {

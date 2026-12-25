@@ -131,9 +131,25 @@ body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip).glass-fro
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
     }
-    body:not(.theme-material3):not(.light-mode) .widget-wrapper > .widget-content {
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    }
+}
+/* Smart adaptive per-widget glass text contrast (set from sampled wallpaper luminance) */
+body:not(.theme-material3) .widget-wrapper.glass-on-light {
+    --text-primary: #0f172a;
+    --text-secondary: rgba(15, 23, 42, 0.72);
+    --panel-border: rgba(15, 23, 42, 0.16);
+}
+body:not(.theme-material3) .widget-wrapper.glass-on-light > .widget-content {
+    color: #0f172a;
+    text-shadow: none;
+}
+body:not(.theme-material3) .widget-wrapper.glass-on-dark {
+    --text-primary: #f8fafc;
+    --text-secondary: rgba(241, 245, 249, 0.78);
+    --panel-border: rgba(255, 255, 255, 0.18);
+}
+body:not(.theme-material3) .widget-wrapper.glass-on-dark > .widget-content {
+    color: #f8fafc;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
