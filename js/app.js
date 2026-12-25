@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.50';
-import { StorageEngine } from './storage.js?v=0.7.50';
-import { widgetHub } from './hub.js?v=0.7.50';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.50';
+import { GridEngine } from './grid.js?v=0.7.51';
+import { StorageEngine } from './storage.js?v=0.7.51';
+import { widgetHub } from './hub.js?v=0.7.51';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.51';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.50';
-import '../widgets/shortcut.js?v=0.7.50';
-import '../widgets/search.js?v=0.7.50';
-import '../widgets/checklist.js?v=0.7.50';
-import '../widgets/folder.js?v=0.7.50';
-import '../widgets/clock.js?v=0.7.50';
-import '../widgets/notes.js?v=0.7.50';
-import '../widgets/community/finance.js?v=0.7.50';
-import '../widgets/community/sessions.js?v=0.7.50';
-import '../widgets/community/pomodoro.js?v=0.7.50';
-import '../widgets/community/quote.js?v=0.7.50';
-import '../widgets/community/weather.js?v=0.7.50';
-import '../widgets/community/news.js?v=0.7.50';
-import '../widgets/community/calendar.js?v=0.7.50';
-import '../widgets/community/sober.js?v=0.7.50';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.51';
+import '../widgets/shortcut.js?v=0.7.51';
+import '../widgets/search.js?v=0.7.51';
+import '../widgets/checklist.js?v=0.7.51';
+import '../widgets/folder.js?v=0.7.51';
+import '../widgets/clock.js?v=0.7.51';
+import '../widgets/notes.js?v=0.7.51';
+import '../widgets/community/finance.js?v=0.7.51';
+import '../widgets/community/sessions.js?v=0.7.51';
+import '../widgets/community/pomodoro.js?v=0.7.51';
+import '../widgets/community/quote.js?v=0.7.51';
+import '../widgets/community/weather.js?v=0.7.51';
+import '../widgets/community/news.js?v=0.7.51';
+import '../widgets/community/calendar.js?v=0.7.51';
+import '../widgets/community/sober.js?v=0.7.51';
 
-const APP_VERSION = '0.7.50';
+const APP_VERSION = '0.7.51';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -64,6 +64,7 @@ window.showToast = function showToast(message, duration = 2800) {
 const grid = new GridEngine();
 let container, blurOverlay, ghost, deleteZone, folderOverlay, dynamicBgLayer;
 let glassFrostNeededForSharpBg = false;
+let _frostSuspendTimer = 0;
 
 // Single source of truth for square-track geometry. The mobile matrix has one square
 // pitch (cell + gap) and a centered offset; all DOM, drag, resize and ghost math goes
@@ -481,6 +482,9 @@ function applyGlobalStyles() {
     // already-blurred background only a light frost. Applied by CSS to each glass
     // wrapper's own compositor-native backdrop-filter (no shared layer, no JS loop).
     document.body.classList.toggle('glass-frost-strong', glassFrostNeededForSharpBg);
+    // Animated/smooth-gradient wallpapers change behind the widgets every frame (or
+    // need no blurring at all): skip per-widget frost entirely there.
+    document.body.classList.toggle('glass-frost-skip', skipBgBlur);
     const slider = document.getElementById('blur-slider');
     if (slider) slider.value = state.blurValue;
     const blurValLabel = document.getElementById('blur-val-label');
@@ -991,6 +995,8 @@ function updateEditModeScale() {
     const container = document.getElementById('grid-container');
     const editPanel = document.getElementById('edit-panel');
     if (!scaleWrapper || !container) return;
+    // The scale wrapper transitions transform; keep static widgets frost-free until it settles.
+    suspendGlassFrost(260);
 
     if (!state.editMode) {
         if (editPanel) {
@@ -2985,6 +2991,8 @@ window.toggleEditMode = function(forceState = null) {
     const nextEditMode = forceState !== null ? !!forceState : !state.editMode;
     if (nextEditMode === state.editMode) return;
     state.editMode = nextEditMode;
+    // Grid scale transition runs ~0.2s; keep static widgets frost-free until it settles.
+    suspendGlassFrost(300);
     // Freeze all widget/layout transitions during the edit-mode toggle so widgets don't
     // "dance" (simultaneously animate left/top/width/height) when entering or leaving edit mode.
     document.body.classList.add('edit-mode-transitioning');
@@ -6650,3 +6658,19 @@ window.addEventListener('scroll', () => {
     if (document.body.classList.contains('is-interacting')) return;
     window.scrollTo(0, 0);
 }, { passive: true });
+
+// Glass-frost motion guard: per-widget backdrop-filter re-blurs on every repaint behind
+// or inside the widget, so scrolling and popup transitions keep static widgets
+// frost-free (flat translucency) and the frost resumes once motion settles. The active
+// widget (dragging/resizing/settling/keyboard-lifted) keeps its frost via CSS.
+function suspendGlassFrost(ms) {
+    if (!document.body) return;
+    document.body.classList.add('frost-suspended');
+    clearTimeout(_frostSuspendTimer);
+    _frostSuspendTimer = setTimeout(() => document.body.classList.remove('frost-suspended'), ms);
+}
+window.addEventListener('scroll', () => suspendGlassFrost(180), { passive: true, capture: true });
+window.addEventListener('animationstart', (e) => {
+    const n = e.animationName || '';
+    if (n === 'modalScaleIn' || n === 'quickMenuPop' || n === 'folderItemIn' || n === 'bannerSlideUp') suspendGlassFrost(340);
+}, true);
