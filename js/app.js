@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.55';
-import { StorageEngine } from './storage.js?v=0.7.55';
-import { widgetHub } from './hub.js?v=0.7.55';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.55';
+import { GridEngine } from './grid.js?v=0.7.56';
+import { StorageEngine } from './storage.js?v=0.7.56';
+import { widgetHub } from './hub.js?v=0.7.56';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.56';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.55';
-import '../widgets/shortcut.js?v=0.7.55';
-import '../widgets/search.js?v=0.7.55';
-import '../widgets/checklist.js?v=0.7.55';
-import '../widgets/folder.js?v=0.7.55';
-import '../widgets/clock.js?v=0.7.55';
-import '../widgets/notes.js?v=0.7.55';
-import '../widgets/community/finance.js?v=0.7.55';
-import '../widgets/community/sessions.js?v=0.7.55';
-import '../widgets/community/pomodoro.js?v=0.7.55';
-import '../widgets/community/quote.js?v=0.7.55';
-import '../widgets/community/weather.js?v=0.7.55';
-import '../widgets/community/news.js?v=0.7.55';
-import '../widgets/community/calendar.js?v=0.7.55';
-import '../widgets/community/sober.js?v=0.7.55';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.56';
+import '../widgets/shortcut.js?v=0.7.56';
+import '../widgets/search.js?v=0.7.56';
+import '../widgets/checklist.js?v=0.7.56';
+import '../widgets/folder.js?v=0.7.56';
+import '../widgets/clock.js?v=0.7.56';
+import '../widgets/notes.js?v=0.7.56';
+import '../widgets/community/finance.js?v=0.7.56';
+import '../widgets/community/sessions.js?v=0.7.56';
+import '../widgets/community/pomodoro.js?v=0.7.56';
+import '../widgets/community/quote.js?v=0.7.56';
+import '../widgets/community/weather.js?v=0.7.56';
+import '../widgets/community/news.js?v=0.7.56';
+import '../widgets/community/calendar.js?v=0.7.56';
+import '../widgets/community/sober.js?v=0.7.56';
 
-const APP_VERSION = '0.7.55';
+const APP_VERSION = '0.7.56';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -995,8 +995,6 @@ function updateEditModeScale() {
     const container = document.getElementById('grid-container');
     const editPanel = document.getElementById('edit-panel');
     if (!scaleWrapper || !container) return;
-    // The scale wrapper transitions transform; keep static widgets frost-free until it settles.
-    suspendGlassFrost(260);
 
     if (!state.editMode) {
         if (editPanel) {
@@ -2999,8 +2997,6 @@ window.toggleEditMode = function(forceState = null) {
     const nextEditMode = forceState !== null ? !!forceState : !state.editMode;
     if (nextEditMode === state.editMode) return;
     state.editMode = nextEditMode;
-    // Grid scale transition runs ~0.2s; keep static widgets frost-free until it settles.
-    suspendGlassFrost(300);
     // Freeze all widget/layout transitions during the edit-mode toggle so widgets don't
     // "dance" (simultaneously animate left/top/width/height) when entering or leaving edit mode.
     document.body.classList.add('edit-mode-transitioning');
