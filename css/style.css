@@ -114,70 +114,13 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* Per-widget glass frost: each glass widget owns its backdrop-filter, so the blur
-   is painted with the wrapper itself (compositor-native: zero lag during jiggle,
-   drag or keyboard lift) and frosts EVERYTHING behind it — including any widget a
-   lifted widget overlaps — instead of only the wallpaper. That keeps overlapping
-   widget text legible instead of mixing. Strength adapts: light over an already
-   blurred background, strong over sharp wallpapers. Material 3 is solid and opts out. */
-body:not(.theme-material3) .widget-wrapper {
-    --glass-frost-blur: 8px;
-    --glass-frost-sat: 130%;
-    -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
-    backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
-}
-body:not(.theme-material3).glass-frost-strong .widget-wrapper {
-    --glass-frost-blur: 14px;
-    --glass-frost-sat: 150%;
-}
-body.low-end-device:not(.theme-material3) .widget-wrapper {
-    --glass-frost-blur: 4px;
-    --glass-frost-sat: 110%;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-body.low-end-device:not(.theme-material3).glass-frost-strong .widget-wrapper {
-    --glass-frost-blur: 6px;
-    --glass-frost-sat: 115%;
-    -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
-    backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
-}
-/* Motion guard: a backdrop-filter must re-blur whenever anything behind or inside the
-   widget moves/repaints, so per-widget frost is only worth its cost at rest. During
-   continuous motion (edit-mode jiggle, drags, layout/scale transitions, scrolling,
-   popup transitions) static widgets drop to flat translucency — still readable over
-   the already-blurred wallpaper and the edit-mode dim — while the single active
-   widget (dragging/resizing/settling/keyboard-lifted) keeps its frost so it still
-   blurs any widget it overlaps. Animated/smooth-gradient wallpapers skip the frost
-   entirely: the backdrop changes every frame and the smooth bg needs no blurring. */
-body.frost-suspended:not(.theme-material3) .widget-wrapper,
-body.is-interacting:not(.theme-material3) .widget-wrapper,
-body.edit-mode:not(.theme-material3) .widget-wrapper,
-body.grid-layout-changing:not(.theme-material3) .widget-wrapper,
-body.edit-mode-transitioning:not(.theme-material3) .widget-wrapper {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-body.frost-suspended:not(.theme-material3) .widget-wrapper:is(.dragging, .resizing, .is-settling, .widget-keyboard-lifted),
-body.is-interacting:not(.theme-material3) .widget-wrapper:is(.dragging, .resizing, .is-settling, .widget-keyboard-lifted),
-body.edit-mode:not(.theme-material3) .widget-wrapper:is(.dragging, .resizing, .is-settling, .widget-keyboard-lifted),
-body.grid-layout-changing:not(.theme-material3) .widget-wrapper:is(.dragging, .resizing, .is-settling, .widget-keyboard-lifted),
-body.edit-mode-transitioning:not(.theme-material3) .widget-wrapper:is(.dragging, .resizing, .is-settling, .widget-keyboard-lifted) {
-    -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
-    backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
-}
-body.glass-frost-skip:not(.theme-material3) .widget-wrapper,
-body.glass-frost-skip:not(.theme-material3) .widget-wrapper:is(.dragging, .resizing, .is-settling, .widget-keyboard-lifted) {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-/* Per-widget frost suspension: only the widget that is actually repainting (its inner
-   list scrolling, its popup animating, or its content ticking) drops its backdrop-filter.
-   Body-level popups/modals never repaint widgets, so they must not suspend frost at all —
-   a global off/on cycle only added a full-grid repaint hitch after every popup. */
-body:not(.theme-material3) .widget-wrapper.frost-off {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+/* Lightweight glass frost: #bg-layer already handles wallpaper blur, so static
+   widgets use fast CSS translucency with zero per-widget backdrop-filter GPU passes.
+   Only an actively floating widget (dragging/resizing/keyboard-lifted) applies a
+   single lightweight backdrop-filter so overlapping widgets remain legible. */
+body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip) .widget-wrapper:is(.dragging, .resizing, .widget-keyboard-lifted) {
+    -webkit-backdrop-filter: blur(6px) saturate(120%);
+    backdrop-filter: blur(6px) saturate(120%);
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {

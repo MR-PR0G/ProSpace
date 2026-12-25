@@ -64,7 +64,7 @@ window.showToast = function showToast(message, duration = 2800) {
 const grid = new GridEngine();
 let container, blurOverlay, ghost, deleteZone, folderOverlay, dynamicBgLayer;
 let glassFrostNeededForSharpBg = false;
-let _frostSuspendTimer = 0;
+
 
 // Single source of truth for square-track geometry. The mobile matrix has one square
 // pitch (cell + gap) and a centered offset; all DOM, drag, resize and ghost math goes
@@ -6663,38 +6663,3 @@ window.addEventListener('scroll', () => {
     window.scrollTo(0, 0);
 }, { passive: true });
 
-// Glass-frost motion guard: per-widget backdrop-filter re-blurs on every repaint behind
-// or inside the widget, so scrolling and popup transitions keep static widgets
-// frost-free (flat translucency) and the frost resumes once motion settles. The active
-// widget (dragging/resizing/settling/keyboard-lifted) keeps its frost via CSS.
-function suspendGlassFrost(ms) {
-    if (!document.body) return;
-    document.body.classList.add('frost-suspended');
-    clearTimeout(_frostSuspendTimer);
-    _frostSuspendTimer = setTimeout(() => document.body.classList.remove('frost-suspended'), ms);
-}
-// Precision suspension: only the widget actually repainting (its inner list scrolls or
-// its own popup animates) drops its backdrop-filter. Body-level popups/modals/folder
-// overlays never repaint widgets, so suspending every widget for them only caused a
-// full-grid repaint hitch when the frost resumed. Non-widget scrolls (keyboard
-// viewport shifts) keep the global guard via suspendGlassFrost.
-function frostOffWidget(el, ms) {
-    if (!el) return;
-    el.classList.add('frost-off');
-    clearTimeout(el._frostOffTimer);
-    el._frostOffTimer = setTimeout(() => el.classList.remove('frost-off'), ms);
-}
-window.addEventListener('scroll', (e) => {
-    const t = e.target;
-    const wrap = (t && typeof t.closest === 'function') ? t.closest('.widget-wrapper') : null;
-    if (wrap) frostOffWidget(wrap, 200);
-    else suspendGlassFrost(180);
-}, { passive: true, capture: true });
-window.addEventListener('animationstart', (e) => {
-    const n = e.animationName || '';
-    if (n === 'modalScaleIn' || n === 'quickMenuPop' || n === 'folderItemIn' || n === 'bannerSlideUp') {
-        const t = e.target;
-        const wrap = (t && typeof t.closest === 'function') ? t.closest('.widget-wrapper') : null;
-        if (wrap) frostOffWidget(wrap, 360);
-    }
-}, true);
