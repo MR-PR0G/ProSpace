@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.56';
-import { StorageEngine } from './storage.js?v=0.7.56';
-import { widgetHub } from './hub.js?v=0.7.56';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.56';
+import { GridEngine } from './grid.js?v=0.7.57';
+import { StorageEngine } from './storage.js?v=0.7.57';
+import { widgetHub } from './hub.js?v=0.7.57';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.57';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.56';
-import '../widgets/shortcut.js?v=0.7.56';
-import '../widgets/search.js?v=0.7.56';
-import '../widgets/checklist.js?v=0.7.56';
-import '../widgets/folder.js?v=0.7.56';
-import '../widgets/clock.js?v=0.7.56';
-import '../widgets/notes.js?v=0.7.56';
-import '../widgets/community/finance.js?v=0.7.56';
-import '../widgets/community/sessions.js?v=0.7.56';
-import '../widgets/community/pomodoro.js?v=0.7.56';
-import '../widgets/community/quote.js?v=0.7.56';
-import '../widgets/community/weather.js?v=0.7.56';
-import '../widgets/community/news.js?v=0.7.56';
-import '../widgets/community/calendar.js?v=0.7.56';
-import '../widgets/community/sober.js?v=0.7.56';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.57';
+import '../widgets/shortcut.js?v=0.7.57';
+import '../widgets/search.js?v=0.7.57';
+import '../widgets/checklist.js?v=0.7.57';
+import '../widgets/folder.js?v=0.7.57';
+import '../widgets/clock.js?v=0.7.57';
+import '../widgets/notes.js?v=0.7.57';
+import '../widgets/community/finance.js?v=0.7.57';
+import '../widgets/community/sessions.js?v=0.7.57';
+import '../widgets/community/pomodoro.js?v=0.7.57';
+import '../widgets/community/quote.js?v=0.7.57';
+import '../widgets/community/weather.js?v=0.7.57';
+import '../widgets/community/news.js?v=0.7.57';
+import '../widgets/community/calendar.js?v=0.7.57';
+import '../widgets/community/sober.js?v=0.7.57';
 
-const APP_VERSION = '0.7.56';
+const APP_VERSION = '0.7.57';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -1021,12 +1021,16 @@ function updateEditModeScale() {
         delete scaleWrapper.dataset.editScaled;
         const applyNormalScale = () => {
             if (fit < 0.999) {
+                scaleWrapper.style.alignItems = 'flex-start';
+                scaleWrapper.style.justifyContent = 'flex-start';
                 scaleWrapper.style.transformOrigin = 'top left';
                 scaleWrapper.style.width = `${Math.round(gridW * fit)}px`;
                 scaleWrapper.style.height = `${Math.round(gridH * fit)}px`;
                 scaleWrapper.style.transform = `scale(${fit.toFixed(4)})`;
                 scaleWrapper._appliedScale = fit;
             } else {
+                scaleWrapper.style.alignItems = '';
+                scaleWrapper.style.justifyContent = '';
                 scaleWrapper.style.width = '';
                 scaleWrapper.style.height = '';
                 scaleWrapper.style.transformOrigin = '';
@@ -1046,6 +1050,8 @@ function updateEditModeScale() {
     }
 
     // Edit mode: restore flow sizing; edit mode scale handles both width and height fit.
+    scaleWrapper.style.alignItems = '';
+    scaleWrapper.style.justifyContent = '';
     scaleWrapper.style.width = '';
     scaleWrapper.style.height = '';
     scaleWrapper.style.transformOrigin = '';
@@ -5786,12 +5792,22 @@ function openModal(w, isPreAdd = false) {
     
     currentWidgetBgSelection = w.bg || '#ffffff';
     updateColorUI('widgetBg', currentWidgetBgSelection);
+    if (overlay._closeTimer) { clearTimeout(overlay._closeTimer); overlay._closeTimer = null; }
+    overlay.classList.remove('is-closing');
     overlay.style.display = 'flex';
 }
 
-function closeModal() { 
+function closeModal() {
     const overlay = document.getElementById('modal-overlay');
-    if (overlay) overlay.style.display = 'none'; 
+    if (!overlay || overlay.style.display === 'none') return;
+    if (overlay.classList.contains('is-closing') && overlay._closeTimer) return;
+    if (overlay._closeTimer) clearTimeout(overlay._closeTimer);
+    overlay.classList.add('is-closing');
+    overlay._closeTimer = setTimeout(() => {
+        overlay._closeTimer = null;
+        overlay.style.display = 'none';
+        overlay.classList.remove('is-closing');
+    }, 150);
 }
 
 function applyModalFieldsToWidget(targetWidget, type) {

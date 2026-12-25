@@ -2454,6 +2454,16 @@ body.light-mode #edit-finance-add-select option {
 #modal-overlay {
     padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
+    transition: opacity 0.14s ease;
+}
+#modal-overlay.is-closing {
+    opacity: 0;
+    pointer-events: none;
+}
+#modal-overlay.is-closing #edit-modal {
+    transform: scale(0.93);
+    opacity: 0;
+    transition: transform 0.14s ease, opacity 0.13s ease;
 }
 #edit-modal {
     background: var(--modal-bg);
