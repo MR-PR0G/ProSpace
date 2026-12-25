@@ -169,7 +169,7 @@ export class GridEngine {
         };
         const factor = scaleMap[mode] || 1.0;
 
-        const availableW = width * 0.85;
+        const availableW = Math.floor(width * 0.94);
         const availableH = height - 40;
         let baseGap = Math.max(10, Math.round(16 * factor));
         const refGap = baseGap;
@@ -179,8 +179,7 @@ export class GridEngine {
         // Column/row counts come from the density reference gap, so changing only the
         // custom gap never changes the column count — cells absorb the difference.
         const layoutGap = overrideGap !== null ? refGap : baseGap;
-        let calculatedCols = Math.floor((availableW + layoutGap) / (baseCell + layoutGap));
-        if (calculatedCols % 2 !== 0 && calculatedCols > 4) calculatedCols--;
+        const calculatedCols = Math.floor((availableW + layoutGap) / (baseCell + layoutGap));
 
         const cols = Math.max(4, calculatedCols);
         const minRows = Math.max(4, Math.floor((availableH + layoutGap) / (baseCell + layoutGap)));
