@@ -114,13 +114,17 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* Lightweight glass frost: #bg-layer already handles wallpaper blur, so static
-   widgets use fast CSS translucency with zero per-widget backdrop-filter GPU passes.
-   Only an actively floating widget (dragging/resizing/keyboard-lifted) applies a
-   single lightweight backdrop-filter so overlapping widgets remain legible. */
-body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip) .widget-wrapper:is(.dragging, .resizing, .widget-keyboard-lifted) {
+/* Balanced per-widget glass frost: preserves frosted glass in both normal mode
+   and edit mode (and over sharp wallpapers / overlapping widgets) without JS
+   scroll/animation class-toggling hitches. Low-end devices and animated
+   gradients (glass-frost-skip) opt out for 60fps smoothness. */
+body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip) .widget-wrapper {
     -webkit-backdrop-filter: blur(6px) saturate(120%);
     backdrop-filter: blur(6px) saturate(120%);
+}
+body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip).glass-frost-strong .widget-wrapper {
+    -webkit-backdrop-filter: blur(11px) saturate(135%);
+    backdrop-filter: blur(11px) saturate(135%);
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
@@ -197,9 +201,10 @@ body.edit-mode .grid-cell-visual { display: block; }
 }
 body.edit-mode .widget-wrapper {
     touch-action: none;
+    will-change: transform;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    box-shadow: 0 11px 26px rgba(0, 0, 0, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22) !important;
     animation: editJiggle 0.32s ease-in-out infinite alternate;
 }
 body.edit-mode .widget-wrapper:nth-child(2n) { animation-direction: alternate-reverse; }
@@ -217,7 +222,7 @@ body.edit-mode-transitioning .widget-wrapper {
    wrapper itself, so the frost rides the same transform animation with no JS clip
    updates or one-frame lag. */
 body.light-mode.edit-mode .widget-wrapper {
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08) !important;
 }
 .widget-wrapper.widget-keyboard-lifted {
     z-index: 1200 !important;
