@@ -60,7 +60,6 @@ body, html {
     background-repeat: no-repeat !important;
     pointer-events: none;
     transform: translateZ(0);
-    transition: filter 0.18s ease-out;
 }
 
 .bg-dynamic {
@@ -134,10 +133,14 @@ body:not(.theme-material3).glass-frost-strong .widget-wrapper {
 body.low-end-device:not(.theme-material3) .widget-wrapper {
     --glass-frost-blur: 4px;
     --glass-frost-sat: 110%;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 body.low-end-device:not(.theme-material3).glass-frost-strong .widget-wrapper {
     --glass-frost-blur: 6px;
     --glass-frost-sat: 115%;
+    -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
+    backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-sat));
 }
 /* Motion guard: a backdrop-filter must re-blur whenever anything behind or inside the
    widget moves/repaints, so per-widget frost is only worth its cost at rest. During
@@ -175,11 +178,6 @@ body.glass-frost-skip:not(.theme-material3) .widget-wrapper:is(.dragging, .resiz
 body:not(.theme-material3) .widget-wrapper.frost-off {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-}
-/* While the wallpaper-blur slider is being dragged, apply filter values immediately
-   instead of chasing them with the 0.18s transition (full-screen re-filter per frame). */
-body.bg-filter-live .bg-layer {
-    transition: none !important;
 }
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
@@ -2507,8 +2505,6 @@ body.light-mode #edit-finance-add-select option {
 #modal-overlay {
     padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
 }
 #edit-modal {
     background: var(--modal-bg);
@@ -3073,8 +3069,6 @@ body.edit-mode .web-install-banner {
     width: 100%;
     height: 100%;
     background: rgba(0, 0, 0, 0.48);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     z-index: 9999;
     display: none;
     align-items: center;
@@ -3155,30 +3149,28 @@ body.light-mode #folder-popup-card {
 @media (prefers-reduced-motion: reduce) {
     #folder-overlay-view.active .folder-expanded-item { animation: none !important; }
 }
-@media (max-width: 900px), (pointer: coarse) {
-    /* Mobile performance policy: full-screen backdrop-filter forces the compositor to
-       re-blur the whole viewport whenever an overlay opens/closes or content beneath
-       changes. The background layer is already blurred, so dim with solid color instead. */
-    #folder-overlay-view,
-    #about-modal,
-    #widget-info-modal,
-    #modal-overlay,
-    #skin-backup-modal,
-    #skin-plus-modal,
-    #custom-gradient-modal,
-    #pwa-install-modal,
-    #pwa-exit-confirm,
-    .update-splash-overlay,
-    .sb-modal-overlay,
-    .wms-modal-backdrop,
-    .news-modal-overlay,
-    .wtr-modal-overlay,
-    .cal-modal-overlay,
-    .fin-modal-overlay,
-    .search-dropdown-menu {
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-    }
+/* Mobile performance policy: full-screen backdrop-filter forces the compositor to
+   re-blur the whole viewport whenever an overlay opens/closes or content beneath
+   changes. The background layer is already blurred, so dim with solid color instead. */
+#folder-overlay-view,
+#about-modal,
+#widget-info-modal,
+#modal-overlay,
+#skin-backup-modal,
+#skin-plus-modal,
+#custom-gradient-modal,
+#pwa-install-modal,
+#pwa-exit-confirm,
+.update-splash-overlay,
+.sb-modal-overlay,
+.wms-modal-backdrop,
+.news-modal-overlay,
+.wtr-modal-overlay,
+.cal-modal-overlay,
+.fin-modal-overlay,
+#search-dropdown-menu {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 
 @media (max-width: 768px) {
@@ -3299,8 +3291,6 @@ body.light-mode #widget-quick-menu {
     width: 100%;
     height: 100%;
     background: rgba(0, 0, 0, 0.62);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     z-index: 10100;
     align-items: center;
     justify-content: center;

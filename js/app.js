@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.52';
-import { StorageEngine } from './storage.js?v=0.7.52';
-import { widgetHub } from './hub.js?v=0.7.52';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.52';
+import { GridEngine } from './grid.js?v=0.7.53';
+import { StorageEngine } from './storage.js?v=0.7.53';
+import { widgetHub } from './hub.js?v=0.7.53';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.53';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.52';
-import '../widgets/shortcut.js?v=0.7.52';
-import '../widgets/search.js?v=0.7.52';
-import '../widgets/checklist.js?v=0.7.52';
-import '../widgets/folder.js?v=0.7.52';
-import '../widgets/clock.js?v=0.7.52';
-import '../widgets/notes.js?v=0.7.52';
-import '../widgets/community/finance.js?v=0.7.52';
-import '../widgets/community/sessions.js?v=0.7.52';
-import '../widgets/community/pomodoro.js?v=0.7.52';
-import '../widgets/community/quote.js?v=0.7.52';
-import '../widgets/community/weather.js?v=0.7.52';
-import '../widgets/community/news.js?v=0.7.52';
-import '../widgets/community/calendar.js?v=0.7.52';
-import '../widgets/community/sober.js?v=0.7.52';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.53';
+import '../widgets/shortcut.js?v=0.7.53';
+import '../widgets/search.js?v=0.7.53';
+import '../widgets/checklist.js?v=0.7.53';
+import '../widgets/folder.js?v=0.7.53';
+import '../widgets/clock.js?v=0.7.53';
+import '../widgets/notes.js?v=0.7.53';
+import '../widgets/community/finance.js?v=0.7.53';
+import '../widgets/community/sessions.js?v=0.7.53';
+import '../widgets/community/pomodoro.js?v=0.7.53';
+import '../widgets/community/quote.js?v=0.7.53';
+import '../widgets/community/weather.js?v=0.7.53';
+import '../widgets/community/news.js?v=0.7.53';
+import '../widgets/community/calendar.js?v=0.7.53';
+import '../widgets/community/sober.js?v=0.7.53';
 
-const APP_VERSION = '0.7.52';
+const APP_VERSION = '0.7.53';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -2434,24 +2434,12 @@ function setupGlobalEvents() {
     const slider = document.getElementById('blur-slider');
     const blurValLabel = document.getElementById('blur-val-label');
     if (slider) {
-        let bgFilterLiveTimer = null;
-        const endBgFilterLive = () => {
-            document.body.classList.remove('bg-filter-live');
-            if (bgFilterLiveTimer) { clearTimeout(bgFilterLiveTimer); bgFilterLiveTimer = null; }
-        };
         slider.addEventListener('input', (e) => {
-            // Apply each step immediately (no 0.18s full-screen filter transition chase)
-            document.body.classList.add('bg-filter-live');
-            clearTimeout(bgFilterLiveTimer);
-            bgFilterLiveTimer = setTimeout(endBgFilterLive, 350);
             state.blurValue = parseInt(e.target.value);
             if (blurValLabel) blurValLabel.textContent = `${state.blurValue}px`;
             applyGlobalStyles();
             StorageEngine.save(state);
         });
-        slider.addEventListener('pointerdown', () => document.body.classList.add('bg-filter-live'));
-        slider.addEventListener('change', endBgFilterLive);
-        window.addEventListener('pointerup', endBgFilterLive, { passive: true });
     }
 
     document.querySelectorAll('.color-swatch-btn').forEach(btn => {
