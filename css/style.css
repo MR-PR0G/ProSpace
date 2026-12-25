@@ -130,9 +130,7 @@ body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
     transition: none !important;
 }
-/* Weak phones: skip entrance scale animations entirely (instant, zero choreography cost). */
-body.low-end-device #edit-modal,
-body.low-end-device #folder-overlay-view.active .folder-expanded-item,
+/* Weak phones: skip only heavy continuous widget jitter; keep modal popups smooth & fast. */
 body.low-end-device .widget-wrapper {
     animation: none !important;
 }
@@ -186,6 +184,9 @@ body.edit-mode .grid-cell-visual { display: block; }
     cursor: grab;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     contain: layout style;
     /* no translateZ(0): avoids one GPU layer per widget; drag lift handled by
        .widget-keyboard-lifted will-change:transform below */
@@ -3022,8 +3023,8 @@ body.edit-mode .web-install-banner {
     align-items: center;
     justify-content: center;
     opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.12s ease;
+    pointer-events: auto;
+    transition: opacity 0.14s ease;
 }
 #folder-overlay-view.is-closing {
     backdrop-filter: none;

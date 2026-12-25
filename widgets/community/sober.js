@@ -792,8 +792,8 @@ const SOBER_STYLES_CSS = `
         display: flex; align-items: center; justify-content: center;
         padding: 14px; box-sizing: border-box;
         background: rgba(0, 0, 0, 0.56);
-        -webkit-backdrop-filter: blur(20px) saturate(130%);
-        backdrop-filter: blur(20px) saturate(130%);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
         color: var(--sb-text);
         color-scheme: dark;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
@@ -1273,8 +1273,8 @@ const SOBER_STYLES_CSS = `
         --sb-danger-line: rgba(255, 90, 82, 0.26);
         --sb-blue: #30d158;
         background: rgba(8, 9, 12, 0.62);
-        -webkit-backdrop-filter: blur(10px) saturate(115%);
-        backdrop-filter: blur(10px) saturate(115%);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
     body.light-mode .sb-modal-overlay {
         --sb-panel: #ffffff;

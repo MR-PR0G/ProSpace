@@ -1,5 +1,5 @@
 import { BaseWidget } from './base.js';
-import { buildShortcutIconHtml } from './shortcut.js?v=0.7.54';
+import { buildShortcutIconHtml } from './shortcut.js?v=0.7.55';
 
 const FOLDER_STYLES_CSS = `
     .fw-container {

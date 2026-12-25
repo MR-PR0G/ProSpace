@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.54';
-import { StorageEngine } from './storage.js?v=0.7.54';
-import { widgetHub } from './hub.js?v=0.7.54';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.54';
+import { GridEngine } from './grid.js?v=0.7.55';
+import { StorageEngine } from './storage.js?v=0.7.55';
+import { widgetHub } from './hub.js?v=0.7.55';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.55';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.54';
-import '../widgets/shortcut.js?v=0.7.54';
-import '../widgets/search.js?v=0.7.54';
-import '../widgets/checklist.js?v=0.7.54';
-import '../widgets/folder.js?v=0.7.54';
-import '../widgets/clock.js?v=0.7.54';
-import '../widgets/notes.js?v=0.7.54';
-import '../widgets/community/finance.js?v=0.7.54';
-import '../widgets/community/sessions.js?v=0.7.54';
-import '../widgets/community/pomodoro.js?v=0.7.54';
-import '../widgets/community/quote.js?v=0.7.54';
-import '../widgets/community/weather.js?v=0.7.54';
-import '../widgets/community/news.js?v=0.7.54';
-import '../widgets/community/calendar.js?v=0.7.54';
-import '../widgets/community/sober.js?v=0.7.54';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.55';
+import '../widgets/shortcut.js?v=0.7.55';
+import '../widgets/search.js?v=0.7.55';
+import '../widgets/checklist.js?v=0.7.55';
+import '../widgets/folder.js?v=0.7.55';
+import '../widgets/clock.js?v=0.7.55';
+import '../widgets/notes.js?v=0.7.55';
+import '../widgets/community/finance.js?v=0.7.55';
+import '../widgets/community/sessions.js?v=0.7.55';
+import '../widgets/community/pomodoro.js?v=0.7.55';
+import '../widgets/community/quote.js?v=0.7.55';
+import '../widgets/community/weather.js?v=0.7.55';
+import '../widgets/community/news.js?v=0.7.55';
+import '../widgets/community/calendar.js?v=0.7.55';
+import '../widgets/community/sober.js?v=0.7.55';
 
-const APP_VERSION = '0.7.54';
+const APP_VERSION = '0.7.55';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -1666,7 +1666,7 @@ function isEdgeGestureZone(clientX, clientY) {
 
 function isInteractiveModalOrInput(target) {
     if (!target || !target.closest) return false;
-    return !!(
+    if (
         target.closest('#edit-panel') ||
         target.closest('#modal-overlay') ||
         target.closest('#about-modal') ||
@@ -1677,11 +1677,19 @@ function isInteractiveModalOrInput(target) {
         target.closest('#widget-quick-menu') ||
         target.closest('#pwa-install-modal') ||
         target.closest('#done-btn') ||
-        target.closest('.search-widget-container') ||
         target.closest('.search-dropdown-menu') ||
         target.closest('.search-form') ||
-        target.closest('input, textarea, select, form, button, a, label, [role="button"], [contenteditable="true"]')
-    );
+        target.closest('input, textarea, select, [contenteditable="true"]')
+    ) {
+        return true;
+    }
+    // Only block buttons/links that live OUTSIDE grid widgets (e.g. page controls);
+    // widgets themselves use <a> and <button> (shortcuts, folders, etc.) and must still
+    // support long-press to open Quick Actions / Edit Mode.
+    if (!target.closest('.widget-wrapper') && target.closest('form, button, a, label, [role="button"]')) {
+        return true;
+    }
+    return false;
 }
 
 let activeMovePointerHandler = null;
@@ -1711,7 +1719,7 @@ function cancelGlobalLongPress() {
 function handleLongPressTrigger(clientX, clientY, target) {
     cancelGlobalLongPress();
     if (state.editMode) return;
-    if (document.hidden || (document.hasFocus && !document.hasFocus())) return;
+    if (document.hidden) return;
     if (Date.now() - lastNavResumeTime < 500) return;
     if (isEdgeGestureZone(clientX, clientY)) return;
     if (isInteractiveModalOrInput(target)) return;
@@ -5149,6 +5157,11 @@ window.openFolderPopup = function(folderId) {
         });
     }
     if (folderOverlay) {
+        if (folderCloseTimer) { clearTimeout(folderCloseTimer); folderCloseTimer = null; }
+        if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
+        if (folderOpenFallbackTimer) { clearTimeout(folderOpenFallbackTimer); folderOpenFallbackTimer = null; }
+        if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
+
         const sourceEl = document.getElementById(folderId);
         const sourceRect = sourceEl ? sourceEl.getBoundingClientRect() : null;
 
@@ -5156,16 +5169,17 @@ window.openFolderPopup = function(folderId) {
         folderOverlay.style.display = 'flex';
         if (card) {
             card.style.transition = 'none';
-            card.style.willChange = 'transform';
+            card.style.willChange = 'transform, opacity';
             card.style.transform = 'none';
             card.style.opacity = '0';
             card.style.transformOrigin = 'center center';
             const targetRect = card.getBoundingClientRect();
             const fromX = sourceRect ? (sourceRect.left + sourceRect.width / 2) - (targetRect.left + targetRect.width / 2) : 0;
             const fromY = sourceRect ? (sourceRect.top + sourceRect.height / 2) - (targetRect.top + targetRect.height / 2) : 24;
-            const fromSX = sourceRect && targetRect.width > 0 ? Math.min(1, Math.max(0.12, sourceRect.width / targetRect.width)) : 0.72;
-            const fromSY = sourceRect && targetRect.height > 0 ? Math.min(1, Math.max(0.12, sourceRect.height / targetRect.height)) : 0.72;
+            const fromSX = sourceRect && targetRect.width > 0 ? Math.min(1, Math.max(0.18, sourceRect.width / targetRect.width)) : 0.78;
+            const fromSY = sourceRect && targetRect.height > 0 ? Math.min(1, Math.max(0.18, sourceRect.height / targetRect.height)) : 0.78;
             card.style.transform = `translate3d(${fromX.toFixed(2)}px, ${fromY.toFixed(2)}px, 0) scale(${fromSX.toFixed(3)}, ${fromSY.toFixed(3)})`;
+            void card.offsetWidth;
 
             let folderActivated = false;
             const activateFolderPopup = () => {
@@ -5186,12 +5200,10 @@ window.openFolderPopup = function(folderId) {
                         card.style.opacity = '';
                         card.style.willChange = '';
                     }
-                }, 250);
+                }, 240);
             };
-            folderOpenRaf = requestAnimationFrame(() => {
-                folderOpenRaf = requestAnimationFrame(activateFolderPopup);
-            });
-            folderOpenFallbackTimer = setTimeout(activateFolderPopup, 100);
+            folderOpenRaf = requestAnimationFrame(activateFolderPopup);
+            folderOpenFallbackTimer = setTimeout(activateFolderPopup, 60);
         } else {
             requestAnimationFrame(() => folderOverlay.classList.add('active'));
         }
@@ -5200,10 +5212,11 @@ window.openFolderPopup = function(folderId) {
 
 window.closeFolderPopup = function() {
     if (!folderOverlay || folderOverlay.style.display === 'none') return;
-    if (folderOverlay.classList.contains('is-closing')) return;
+    if (folderOverlay.classList.contains('is-closing') && folderCloseTimer) return;
     if (folderOpenRaf) { cancelAnimationFrame(folderOpenRaf); folderOpenRaf = null; }
     if (folderOpenFallbackTimer) { clearTimeout(folderOpenFallbackTimer); folderOpenFallbackTimer = null; }
     if (folderSettleTimer) { clearTimeout(folderSettleTimer); folderSettleTimer = null; }
+    if (folderCloseTimer) { clearTimeout(folderCloseTimer); folderCloseTimer = null; }
     const card = document.getElementById('folder-popup-card');
     const sourceEl = lastFolderPopupSourceId ? document.getElementById(lastFolderPopupSourceId) : null;
     const sourceRect = sourceEl && sourceEl.isConnected ? sourceEl.getBoundingClientRect() : null;
@@ -5212,13 +5225,13 @@ window.closeFolderPopup = function() {
     folderOverlay.classList.remove('active');
 
     if (card) {
-        card.style.willChange = 'transform';
+        card.style.willChange = 'transform, opacity';
         const cardRect = card.getBoundingClientRect();
         if (sourceRect && cardRect.width > 0 && cardRect.height > 0) {
             const toX = (sourceRect.left + sourceRect.width / 2) - (cardRect.left + cardRect.width / 2);
             const toY = (sourceRect.top + sourceRect.height / 2) - (cardRect.top + cardRect.height / 2);
-            const toSX = Math.min(1, Math.max(0.12, sourceRect.width / cardRect.width));
-            const toSY = Math.min(1, Math.max(0.12, sourceRect.height / cardRect.height));
+            const toSX = Math.min(1, Math.max(0.18, sourceRect.width / cardRect.width));
+            const toSY = Math.min(1, Math.max(0.18, sourceRect.height / cardRect.height));
             card.style.transition = 'transform 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.12s ease';
             card.style.transform = `translate3d(${toX.toFixed(2)}px, ${toY.toFixed(2)}px, 0) scale(${toSX.toFixed(3)}, ${toSY.toFixed(3)})`;
             card.style.opacity = '0';
@@ -5232,14 +5245,14 @@ window.closeFolderPopup = function() {
     folderCloseTimer = setTimeout(() => {
         folderCloseTimer = null;
         folderOverlay.style.display = 'none';
-        folderOverlay.classList.remove('is-closing');
+        folderOverlay.classList.remove('is-closing', 'active');
         if (card) {
             card.style.transition = '';
             card.style.transform = '';
             card.style.opacity = '';
             card.style.willChange = '';
         }
-    }, 180);
+    }, 175);
 };
 
 const FINANCE_ASSET_ICONS = {
