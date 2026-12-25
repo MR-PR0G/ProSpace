@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.51';
-import { StorageEngine } from './storage.js?v=0.7.51';
-import { widgetHub } from './hub.js?v=0.7.51';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.51';
+import { GridEngine } from './grid.js?v=0.7.52';
+import { StorageEngine } from './storage.js?v=0.7.52';
+import { widgetHub } from './hub.js?v=0.7.52';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.52';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.51';
-import '../widgets/shortcut.js?v=0.7.51';
-import '../widgets/search.js?v=0.7.51';
-import '../widgets/checklist.js?v=0.7.51';
-import '../widgets/folder.js?v=0.7.51';
-import '../widgets/clock.js?v=0.7.51';
-import '../widgets/notes.js?v=0.7.51';
-import '../widgets/community/finance.js?v=0.7.51';
-import '../widgets/community/sessions.js?v=0.7.51';
-import '../widgets/community/pomodoro.js?v=0.7.51';
-import '../widgets/community/quote.js?v=0.7.51';
-import '../widgets/community/weather.js?v=0.7.51';
-import '../widgets/community/news.js?v=0.7.51';
-import '../widgets/community/calendar.js?v=0.7.51';
-import '../widgets/community/sober.js?v=0.7.51';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.52';
+import '../widgets/shortcut.js?v=0.7.52';
+import '../widgets/search.js?v=0.7.52';
+import '../widgets/checklist.js?v=0.7.52';
+import '../widgets/folder.js?v=0.7.52';
+import '../widgets/clock.js?v=0.7.52';
+import '../widgets/notes.js?v=0.7.52';
+import '../widgets/community/finance.js?v=0.7.52';
+import '../widgets/community/sessions.js?v=0.7.52';
+import '../widgets/community/pomodoro.js?v=0.7.52';
+import '../widgets/community/quote.js?v=0.7.52';
+import '../widgets/community/weather.js?v=0.7.52';
+import '../widgets/community/news.js?v=0.7.52';
+import '../widgets/community/calendar.js?v=0.7.52';
+import '../widgets/community/sober.js?v=0.7.52';
 
-const APP_VERSION = '0.7.51';
+const APP_VERSION = '0.7.52';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -2434,12 +2434,24 @@ function setupGlobalEvents() {
     const slider = document.getElementById('blur-slider');
     const blurValLabel = document.getElementById('blur-val-label');
     if (slider) {
+        let bgFilterLiveTimer = null;
+        const endBgFilterLive = () => {
+            document.body.classList.remove('bg-filter-live');
+            if (bgFilterLiveTimer) { clearTimeout(bgFilterLiveTimer); bgFilterLiveTimer = null; }
+        };
         slider.addEventListener('input', (e) => {
+            // Apply each step immediately (no 0.18s full-screen filter transition chase)
+            document.body.classList.add('bg-filter-live');
+            clearTimeout(bgFilterLiveTimer);
+            bgFilterLiveTimer = setTimeout(endBgFilterLive, 350);
             state.blurValue = parseInt(e.target.value);
             if (blurValLabel) blurValLabel.textContent = `${state.blurValue}px`;
             applyGlobalStyles();
             StorageEngine.save(state);
         });
+        slider.addEventListener('pointerdown', () => document.body.classList.add('bg-filter-live'));
+        slider.addEventListener('change', endBgFilterLive);
+        window.addEventListener('pointerup', endBgFilterLive, { passive: true });
     }
 
     document.querySelectorAll('.color-swatch-btn').forEach(btn => {
@@ -5156,6 +5168,7 @@ window.openFolderPopup = function(folderId) {
         folderOverlay.style.display = 'flex';
         if (card) {
             card.style.transition = 'none';
+            card.style.willChange = 'transform';
             card.style.transform = 'none';
             card.style.opacity = '0';
             card.style.transformOrigin = 'center center';
@@ -5183,6 +5196,7 @@ window.openFolderPopup = function(folderId) {
                         card.style.transition = '';
                         card.style.transform = '';
                         card.style.opacity = '';
+                        card.style.willChange = '';
                     }
                 }, 250);
             };
@@ -5210,6 +5224,7 @@ window.closeFolderPopup = function() {
     folderOverlay.classList.remove('active');
 
     if (card) {
+        card.style.willChange = 'transform';
         const cardRect = card.getBoundingClientRect();
         if (sourceRect && cardRect.width > 0 && cardRect.height > 0) {
             const toX = (sourceRect.left + sourceRect.width / 2) - (cardRect.left + cardRect.width / 2);
@@ -5234,6 +5249,7 @@ window.closeFolderPopup = function() {
             card.style.transition = '';
             card.style.transform = '';
             card.style.opacity = '';
+            card.style.willChange = '';
         }
     }, 180);
 };
@@ -6669,8 +6685,28 @@ function suspendGlassFrost(ms) {
     clearTimeout(_frostSuspendTimer);
     _frostSuspendTimer = setTimeout(() => document.body.classList.remove('frost-suspended'), ms);
 }
-window.addEventListener('scroll', () => suspendGlassFrost(180), { passive: true, capture: true });
+// Precision suspension: only the widget actually repainting (its inner list scrolls or
+// its own popup animates) drops its backdrop-filter. Body-level popups/modals/folder
+// overlays never repaint widgets, so suspending every widget for them only caused a
+// full-grid repaint hitch when the frost resumed. Non-widget scrolls (keyboard
+// viewport shifts) keep the global guard via suspendGlassFrost.
+function frostOffWidget(el, ms) {
+    if (!el) return;
+    el.classList.add('frost-off');
+    clearTimeout(el._frostOffTimer);
+    el._frostOffTimer = setTimeout(() => el.classList.remove('frost-off'), ms);
+}
+window.addEventListener('scroll', (e) => {
+    const t = e.target;
+    const wrap = (t && typeof t.closest === 'function') ? t.closest('.widget-wrapper') : null;
+    if (wrap) frostOffWidget(wrap, 200);
+    else suspendGlassFrost(180);
+}, { passive: true, capture: true });
 window.addEventListener('animationstart', (e) => {
     const n = e.animationName || '';
-    if (n === 'modalScaleIn' || n === 'quickMenuPop' || n === 'folderItemIn' || n === 'bannerSlideUp') suspendGlassFrost(340);
+    if (n === 'modalScaleIn' || n === 'quickMenuPop' || n === 'folderItemIn' || n === 'bannerSlideUp') {
+        const t = e.target;
+        const wrap = (t && typeof t.closest === 'function') ? t.closest('.widget-wrapper') : null;
+        if (wrap) frostOffWidget(wrap, 360);
+    }
 }, true);

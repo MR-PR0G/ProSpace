@@ -405,6 +405,11 @@ export default class PomodoroWidget extends BaseWidget {
         const box = el.querySelector(`#pomo-${id}`);
         if (!box) return;
 
+        // While running, the 500ms tick repaints this widget — keep its backdrop-filter
+        // off so each tick doesn't re-blur the whole widget.
+        const pomoWrap = box.closest('.widget-wrapper');
+        if (pomoWrap) pomoWrap.classList.toggle('frost-off', !!this.config.isRunning);
+
         const timeEl = box.querySelector(`#pomo-time-${id}`);
         const toggleBtn = box.querySelector(`#pomo-toggle-${id}`);
         const resetBtn = box.querySelector(`#pomo-reset-${id}`);
@@ -419,6 +424,7 @@ export default class PomodoroWidget extends BaseWidget {
 
         if (this._interval) clearInterval(this._interval);
 
+        let lastPomoP = -1;
         const updateProgressAndDigits = () => {
             const mode = this.getActiveMode();
             const isSw = mode === 'stopwatch';
@@ -428,7 +434,7 @@ export default class PomodoroWidget extends BaseWidget {
             const p = isSw
                 ? ((sec % 60) / 60) * 100
                 : Math.min(100, Math.max(0, Math.round(((targetSec - sec) / Math.max(1, targetSec)) * 100)));
-            if (fillEl) fillEl.style.width = `${p}%`;
+            if (fillEl && p !== lastPomoP) { fillEl.style.width = `${p}%`; lastPomoP = p; }
             return sec;
         };
 

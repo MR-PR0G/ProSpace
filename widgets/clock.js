@@ -131,6 +131,11 @@ export default class ClockWidget extends BaseWidget {
         const ampmEl = el.querySelector(`#clock-ampm-${id}`);
         const dateEl = el.querySelector(`#clock-date-${id}`);
 
+        // With seconds shown the widget repaints every second — keep its backdrop-filter
+        // off so each tick doesn't re-blur the whole widget.
+        const clockWrap = el.closest ? el.closest('.widget-wrapper') : null;
+        if (clockWrap) clockWrap.classList.toggle('frost-off', !!this.config.showSeconds);
+
         // Cache Intl formatters per calendar type — constructed once, reused every tick
         if (!this._fmtCache) this._fmtCache = {};
         const getFmt = (key, lang, opts) => {
@@ -168,35 +173,41 @@ export default class ClockWidget extends BaseWidget {
             }
 
             const timeStr = `${String(hours).padStart(2, '0')}:${minutes}`;
-            if (timeEl) timeEl.textContent = timeStr;
+            if (timeEl && timeEl.textContent !== timeStr) timeEl.textContent = timeStr;
             if (secEl && this.config.showSeconds) {
-                secEl.textContent = `:${seconds}`;
-                secEl.style.display = 'inline';
+                const secStr = `:${seconds}`;
+                if (secEl.textContent !== secStr) secEl.textContent = secStr;
+                if (secEl.style.display !== 'inline') secEl.style.display = 'inline';
             }
-            if (ampmEl) ampmEl.textContent = ampm ? ` ${ampm}` : '';
+            if (ampmEl) {
+                const ampmStr = ampm ? ` ${ampm}` : '';
+                if (ampmEl.textContent !== ampmStr) ampmEl.textContent = ampmStr;
+            }
 
             if (dateEl) {
                 const cal = this.config.calendarType || 'gregorian';
+                let dateStr;
                 try {
                     if (cal === 'jalali') {
-                        dateEl.textContent = getFmt('d:jalali', 'fa-IR', {
+                        dateStr = getFmt('d:jalali', 'fa-IR', {
                             calendar: 'persian', weekday: 'short',
                             day: 'numeric', month: 'short', timeZone: tz
                         }).format(now);
                     } else if (cal === 'islamic') {
-                        dateEl.textContent = getFmt('d:islamic', 'ar-SA-u-ca-islamic', {
+                        dateStr = getFmt('d:islamic', 'ar-SA-u-ca-islamic', {
                             weekday: 'short', day: 'numeric',
                             month: 'short', timeZone: tz
                         }).format(now);
                     } else {
-                        dateEl.textContent = getFmt('d:gregorian', 'en-US', {
+                        dateStr = getFmt('d:gregorian', 'en-US', {
                             weekday: 'short', month: 'short',
                             day: 'numeric', timeZone: tz
                         }).format(now);
                     }
                 } catch {
-                    dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+                    dateStr = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
                 }
+                if (dateStr !== undefined && dateEl.textContent !== dateStr) dateEl.textContent = dateStr;
             }
         };
 

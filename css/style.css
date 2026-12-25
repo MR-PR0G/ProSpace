@@ -168,6 +168,19 @@ body.glass-frost-skip:not(.theme-material3) .widget-wrapper:is(.dragging, .resiz
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
 }
+/* Per-widget frost suspension: only the widget that is actually repainting (its inner
+   list scrolling, its popup animating, or its content ticking) drops its backdrop-filter.
+   Body-level popups/modals never repaint widgets, so they must not suspend frost at all —
+   a global off/on cycle only added a full-grid repaint hitch after every popup. */
+body:not(.theme-material3) .widget-wrapper.frost-off {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+/* While the wallpaper-blur slider is being dragged, apply filter values immediately
+   instead of chasing them with the 0.18s transition (full-screen re-filter per frame). */
+body.bg-filter-live .bg-layer {
+    transition: none !important;
+}
 body.low-end-device #blur-overlay,
 body.low-end-device.edit-mode #blur-overlay {
     transition: none !important;
@@ -1690,6 +1703,7 @@ body.edit-mode .first-visit-tip { display: none !important; }
     flex-direction: column;
     gap: 14px;
     box-sizing: border-box;
+    will-change: transform, opacity;
     animation: modalScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes modalScaleIn {
@@ -2512,6 +2526,7 @@ body.light-mode #edit-finance-add-select option {
     overflow: hidden;
     color: var(--text-primary);
     box-sizing: border-box;
+    will-change: transform, opacity;
     animation: modalScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cfg-modal-header {
