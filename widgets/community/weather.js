@@ -360,8 +360,8 @@ const WEATHER_STYLES_CSS = `
     @media (min-width: 769px) {
         .wtr-modal-overlay {
             background: rgba(5, 10, 20, 0.65);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
     }
     .wtr-modal-sheet {

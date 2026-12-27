@@ -59,6 +59,7 @@ body, html {
     background-position: center center !important;
     background-repeat: no-repeat !important;
     pointer-events: none;
+    will-change: filter, transform;
     transform: translateZ(0);
 }
 
@@ -114,23 +115,14 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* Balanced per-widget glass frost: keeps frosted glass on desktop and at rest
-   on mobile, while dropping GPU blur passes during active drags/edit mode on
-   mobile so dragging stays smooth even on weak phones. */
-body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip) .widget-wrapper {
-    -webkit-backdrop-filter: blur(6px) saturate(120%);
-    backdrop-filter: blur(6px) saturate(120%);
-}
-body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip).glass-frost-strong .widget-wrapper {
-    -webkit-backdrop-filter: blur(9px) saturate(125%);
-    backdrop-filter: blur(9px) saturate(125%);
-}
-@media (max-width: 768px) {
-    body.is-interacting:not(.theme-material3) .widget-wrapper,
-    body.edit-mode:not(.theme-material3) .widget-wrapper {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-    }
+/* Zero-lag glass rendering: when the wallpaper is already blurred (#bg-layer cached
+   as its own GPU texture), widgets use fast CSS translucency with ZERO per-widget
+   backdrop-filter passes — keeping vertical/horizontal widget scroll, popup
+   open/close, and drag at full 60fps. Only sharp wallpapers (< 6px blur) apply
+   a lightweight 7px frost at rest (never during drag/edit-mode or on weak phones). */
+body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip):not(.is-interacting):not(.edit-mode).glass-frost-strong .widget-wrapper {
+    -webkit-backdrop-filter: blur(7px) saturate(120%);
+    backdrop-filter: blur(7px) saturate(120%);
 }
 /* Smart adaptive per-widget glass text contrast (set from sampled wallpaper luminance) */
 body:not(.theme-material3) .widget-wrapper.glass-on-light {
