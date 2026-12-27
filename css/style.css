@@ -115,14 +115,30 @@ body.edit-mode.shelf-collapsed #app-container {
     background: transparent;
     transition: background 0.25s ease;
 }
-/* Zero-lag glass rendering: when the wallpaper is already blurred (#bg-layer cached
-   as its own GPU texture), widgets use fast CSS translucency with ZERO per-widget
-   backdrop-filter passes — keeping vertical/horizontal widget scroll, popup
-   open/close, and drag at full 60fps. Only sharp wallpapers (< 6px blur) apply
-   a lightweight 7px frost at rest (never during drag/edit-mode or on weak phones). */
-body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip):not(.is-interacting):not(.edit-mode).glass-frost-strong .widget-wrapper {
-    -webkit-backdrop-filter: blur(7px) saturate(120%);
-    backdrop-filter: blur(7px) saturate(120%);
+/* Smart lightweight glass frost: 4px blur (without heavy saturate() color-matrix
+   passes) preserves true frosted glass at rest & during overlaps, while 8px handles
+   sharp wallpapers (blurValue < 6). Drops to zero during active drag/resize, on
+   weak devices, on animated gradients, and during edit mode on mobile for 60fps. */
+body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip):not(.is-interacting) .widget-wrapper {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+body:not(.theme-material3):not(.low-end-device):not(.glass-frost-skip):not(.is-interacting).glass-frost-strong .widget-wrapper {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+@media (max-width: 768px) {
+    body.edit-mode:not(.theme-material3) .widget-wrapper {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+/* Keep internal vertical/horizontal widget scrolling isolated from outer page overscroll */
+.widget-wrapper > .widget-content,
+.widget-wrapper [class*="-list"],
+.widget-wrapper [class*="-scroll"] {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 /* Smart adaptive per-widget glass text contrast (set from sampled wallpaper luminance) */
 body:not(.theme-material3) .widget-wrapper.glass-on-light {
