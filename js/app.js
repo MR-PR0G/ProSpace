@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.66';
-import { StorageEngine } from './storage.js?v=0.7.66';
-import { widgetHub } from './hub.js?v=0.7.66';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.66';
+import { GridEngine } from './grid.js?v=0.7.67';
+import { StorageEngine } from './storage.js?v=0.7.67';
+import { widgetHub } from './hub.js?v=0.7.67';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.67';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.66';
-import '../widgets/shortcut.js?v=0.7.66';
-import '../widgets/search.js?v=0.7.66';
-import '../widgets/checklist.js?v=0.7.66';
-import '../widgets/folder.js?v=0.7.66';
-import '../widgets/clock.js?v=0.7.66';
-import '../widgets/notes.js?v=0.7.66';
-import '../widgets/community/finance.js?v=0.7.66';
-import '../widgets/community/sessions.js?v=0.7.66';
-import '../widgets/community/pomodoro.js?v=0.7.66';
-import '../widgets/community/quote.js?v=0.7.66';
-import '../widgets/community/weather.js?v=0.7.66';
-import '../widgets/community/news.js?v=0.7.66';
-import '../widgets/community/calendar.js?v=0.7.66';
-import '../widgets/community/sober.js?v=0.7.66';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.67';
+import '../widgets/shortcut.js?v=0.7.67';
+import '../widgets/search.js?v=0.7.67';
+import '../widgets/checklist.js?v=0.7.67';
+import '../widgets/folder.js?v=0.7.67';
+import '../widgets/clock.js?v=0.7.67';
+import '../widgets/notes.js?v=0.7.67';
+import '../widgets/community/finance.js?v=0.7.67';
+import '../widgets/community/sessions.js?v=0.7.67';
+import '../widgets/community/pomodoro.js?v=0.7.67';
+import '../widgets/community/quote.js?v=0.7.67';
+import '../widgets/community/weather.js?v=0.7.67';
+import '../widgets/community/news.js?v=0.7.67';
+import '../widgets/community/calendar.js?v=0.7.67';
+import '../widgets/community/sober.js?v=0.7.67';
 
-const APP_VERSION = '0.7.66';
+const APP_VERSION = '0.7.67';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -6848,13 +6848,14 @@ function setupQuickMenuListeners() {
 
 window.addEventListener('beforeunload', () => { StorageEngine.flush?.(); });
 
-window.addEventListener('prospace-update-available', () => {
+function showTopUpdateBanner(remoteVer) {
     if (window.__prospaceUpdating || document.getElementById('pwa-update-banner')) return;
+    if (!remoteVer || !isNewerVersion(remoteVer, APP_VERSION)) return;
     const banner = document.createElement('div');
     banner.id = 'pwa-update-banner';
     banner.setAttribute('role', 'status');
-    banner.style.cssText = 'position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,18px));transform:translate(-50%,16px);opacity:0;z-index:9998;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:999px;background:rgba(15,23,42,0.92);border:1px solid rgba(96,165,250,0.4);color:#f8fafc;font-size:12px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,0.42);transition:transform 0.22s cubic-bezier(0.16,1,0.3,1),opacity 0.18s ease;white-space:nowrap;';
-    banner.innerHTML = '<span>New update ready</span>'
+    banner.style.cssText = 'position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,14px));transform:translate(-50%,-24px);opacity:0;z-index:9998;display:flex;align-items:center;gap:10px;padding:7px 10px 7px 14px;border-radius:999px;background:rgba(15,23,42,0.92);border:1px solid rgba(96,165,250,0.42);color:#f8fafc;font-size:12px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,0.42);transition:transform 0.22s cubic-bezier(0.16,1,0.3,1),opacity 0.18s ease;white-space:nowrap;';
+    banner.innerHTML = `<span>Update v${remoteVer} ready</span>`
         + '<button type="button" id="pwa-update-now-btn" style="border:none;border-radius:999px;padding:5px 11px;background:#2563eb;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Update</button>'
         + '<button type="button" id="pwa-update-dismiss-btn" aria-label="Dismiss" style="border:none;background:transparent;color:rgba(248,250,252,0.65);font-size:15px;line-height:1;padding:2px 4px;cursor:pointer;">&times;</button>';
     document.body.appendChild(banner);
@@ -6863,16 +6864,31 @@ window.addEventListener('prospace-update-available', () => {
         banner.style.opacity = '1';
     });
     const dismiss = () => {
-        banner.style.transform = 'translate(-50%,16px)';
+        banner.style.transform = 'translate(-50%,-24px)';
         banner.style.opacity = '0';
         setTimeout(() => banner.remove(), 200);
     };
     banner.querySelector('#pwa-update-dismiss-btn')?.addEventListener('click', dismiss);
     banner.querySelector('#pwa-update-now-btn')?.addEventListener('click', () => {
         dismiss();
-        launchUpdateSplashScreen(`v${APP_VERSION}`);
+        launchUpdateSplashScreen(`v${remoteVer}`);
     });
-});
+}
+
+window.addEventListener('load', () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    setTimeout(async () => {
+        try {
+            const res = await fetch(`./manifest.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+            if (!res.ok) return;
+            const data = await res.json();
+            const remoteVer = String(data?.version || '').replace(/^v/, '').trim();
+            if (remoteVer && isNewerVersion(remoteVer, APP_VERSION)) {
+                showTopUpdateBanner(remoteVer);
+            }
+        } catch (_) {}
+    }, 1500);
+}, { once: true });
 
 if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', init);
