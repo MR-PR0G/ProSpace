@@ -26,7 +26,7 @@ const NOTES_STYLES_CSS = `
         border: 1px solid rgba(255, 255, 255, 0.08);
         color: var(--text-secondary);
         cursor: pointer; white-space: nowrap;
-        transition: all 0.15s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
     }
     .note-tab-pill:hover {
         background: rgba(255, 255, 255, 0.12);
@@ -50,7 +50,7 @@ const NOTES_STYLES_CSS = `
         color: var(--text-secondary);
         display: flex; align-items: center; justify-content: center;
         cursor: pointer; flex-shrink: 0;
-        transition: all 0.15s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
     }
     .note-add-btn:hover {
         background: rgba(139, 92, 246, 0.3);
@@ -62,7 +62,7 @@ const NOTES_STYLES_CSS = `
         color: var(--text-secondary);
         display: flex; align-items: center; justify-content: center;
         cursor: pointer; flex-shrink: 0; opacity: 0.65;
-        transition: all 0.15s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
     }
     .note-copy-btn:hover {
         opacity: 1; color: #60a5fa; background: rgba(59, 130, 246, 0.15);

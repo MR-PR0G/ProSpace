@@ -728,13 +728,17 @@ export default class WeatherWidget extends BaseWidget {
         const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10&timezone=auto`;
 
         try {
-            const ctrl = new AbortController();
-            const tid = setTimeout(() => ctrl.abort(), 7000);
+            const fetchWithTimeout = (url, ms) => {
+                const c = new AbortController();
+                const t = setTimeout(() => c.abort(), ms);
+                return fetch(url, { signal: c.signal })
+                    .then(r => r.ok ? r.json() : null)
+                    .finally(() => clearTimeout(t));
+            };
             const [forecastRes, aqiRes] = await Promise.allSettled([
-                fetch(forecastUrl, { signal: ctrl.signal }).then(r => r.ok ? r.json() : null),
-                fetch(aqiUrl, { signal: ctrl.signal }).then(r => r.ok ? r.json() : null)
+                fetchWithTimeout(forecastUrl, 4500),
+                fetchWithTimeout(aqiUrl, 3200)
             ]);
-            clearTimeout(tid);
 
             const forecastData = forecastRes.status === 'fulfilled' ? forecastRes.value : null;
             const aqiData = aqiRes.status === 'fulfilled' ? aqiRes.value : null;
@@ -750,7 +754,9 @@ export default class WeatherWidget extends BaseWidget {
                     timestamp: Date.now()
                 };
                 this.saveCachedWeather(this.cachedData);
-                this.updateConfig({ lastUpdate: Date.now() }, true);
+                if (!document.body.classList.contains('is-interacting')) {
+                    this.updateConfig({ lastUpdate: Date.now() }, true);
+                }
             }
         } catch (err) {
             console.warn('[WeatherWidget] Network sync bypassed:', err.message);

@@ -169,7 +169,7 @@ const NEWS_STYLES_CSS = `
         color: var(--text-secondary);
         width: 22px; height: 22px; border-radius: 7px;
         display: flex; align-items: center; justify-content: center;
-        cursor: pointer; transition: all 0.15s; padding: 0;
+        cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease; padding: 0;
     }
     body.light-mode .news-icon-btn {
         background: rgba(15, 23, 42, 0.06);
@@ -288,7 +288,7 @@ const NEWS_STYLES_CSS = `
         background: rgba(255,255,255,0.06);
         border: 1px solid rgba(255,255,255,0.1);
         color: var(--text-secondary); font-size: 11px; font-weight: 600;
-        cursor: pointer; transition: all 0.15s;
+        cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
     }
     body.light-mode .news-preset-chip {
         background: rgba(15, 23, 42, 0.05);

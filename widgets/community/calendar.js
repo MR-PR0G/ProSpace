@@ -357,7 +357,7 @@ const CALENDAR_STYLES_CSS = `
         background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
         color: inherit; border-radius: 9px; padding: 4px 10px;
         font-size: 11px; font-weight: 700; cursor: pointer;
-        display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+        display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
     }
     body.light-mode .cal-modal-pill-btn {
         background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.12);
@@ -422,7 +422,7 @@ const CALENDAR_STYLES_CSS = `
         background: rgba(255, 255, 255, 0.03); color: inherit;
         cursor: pointer; display: flex; flex-direction: column;
         align-items: center; justify-content: space-between;
-        position: relative; transition: all 0.14s;
+        position: relative; transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
     }
     body.light-mode .cal-full-cell {
         background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.06);

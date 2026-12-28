@@ -85,7 +85,7 @@ const POMODORO_STYLES_CSS = `
         padding: 2.5px 6px; border-radius: 7px; border: none;
         background: transparent; color: var(--text-secondary);
         font-size: 9.5px; font-weight: 700; cursor: pointer;
-        white-space: nowrap; transition: all 0.14s;
+        white-space: nowrap; transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
     }
     .pomo-mode-tab.active {
         background: rgba(56, 189, 248, 0.22); color: #38bdf8;
