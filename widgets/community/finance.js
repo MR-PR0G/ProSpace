@@ -2189,7 +2189,7 @@ export default class FinanceWidget extends BaseWidget {
         const irRateTask = (async () => {
             try {
                 const winner = await Promise.any(CDN_ENDPOINTS.map(async (ep) => {
-                    const res = await fetch(ep, { signal: AbortSignal.timeout(3500) });
+                    const res = await fetch(ep, { signal: AbortSignal.timeout(2200) });
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const data = await res.json();
                     if (!data || !Array.isArray(data.data)) throw new Error('Invalid');
@@ -3663,22 +3663,35 @@ export default class FinanceWidget extends BaseWidget {
                             ws.onopen = () => {
                                 if (statusTag) statusTag.textContent = `LIVE • ${bnPair} (${tf.label} candles • Drag/Scroll history)`;
                             };
+                            let lastWsDrawTs = 0;
                             ws.onmessage = (ev) => {
                                 try {
                                     const msg = JSON.parse(ev.data);
                                     const k = msg?.k;
                                     if (!k) return;
                                     const bar = [Number(k.t), parseFloat(k.o), parseFloat(k.h), parseFloat(k.l), parseFloat(k.c), parseFloat(k.v || 0)];
-                                    if (activeBars.length > 0 && activeBars[activeBars.length - 1][0] === bar[0]) {
-                                        activeBars[activeBars.length - 1] = bar;
+                                    if (!Number.isFinite(bar[0]) || !Number.isFinite(bar[4]) || bar[4] <= 0) return;
+                                    const lastIdx = activeBars.length - 1;
+                                    if (lastIdx >= 0) {
+                                        const lastTs = activeBars[lastIdx][0];
+                                        if (bar[0] < lastTs) return;
+                                        if (bar[0] === lastTs) {
+                                            activeBars[lastIdx] = bar;
+                                        } else {
+                                            activeBars.push(bar);
+                                            if (activeBars.length > tf.limit) activeBars.shift();
+                                        }
                                     } else {
                                         activeBars.push(bar);
-                                        if (activeBars.length > tf.limit) activeBars.shift();
                                     }
                                     asset.price = bar[4];
                                     this.ohlcCache[`${activeAssetId}_${activeTfKey}`] = activeBars;
                                     syncLiveHeaderPrice();
-                                    drawProCanvas();
+                                    const now = performance.now();
+                                    if (now - lastWsDrawTs >= 250 || k.x) {
+                                        lastWsDrawTs = now;
+                                        drawProCanvas();
+                                    }
                                 } catch (_) {}
                             };
                             ws.onerror = () => {
@@ -3701,9 +3714,15 @@ export default class FinanceWidget extends BaseWidget {
                     if (!document.getElementById('fin-tv-modal')) { stopRealtime(); return; }
                     if (activeWs && activeWs.readyState === 1) return;
                     if (!navigator.onLine) return;
-                    activeBars = await this.fetchKlinesForTimeframe(activeAssetId, activeTfKey);
+                    const prevLen = activeBars.length;
+                    const prevLast = prevLen ? activeBars[prevLen - 1] : null;
+                    const nextBars = await this.fetchKlinesForTimeframe(activeAssetId, activeTfKey);
+                    const nextLast = nextBars.length ? nextBars[nextBars.length - 1] : null;
+                    activeBars = nextBars;
                     syncLiveHeaderPrice();
-                    drawProCanvas();
+                    if (!prevLast || !nextLast || nextBars.length !== prevLen || prevLast[0] !== nextLast[0] || prevLast[4] !== nextLast[4]) {
+                        drawProCanvas();
+                    }
                 }, LIVE_REFRESH_INTERVAL_MS);
             } else {
                 if (statusTag) statusTag.textContent = `TradingView Real-Time • ${this.getTvSymbol(asset)} (${tf.label})`;

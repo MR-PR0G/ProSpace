@@ -876,7 +876,7 @@ body.edit-mode.shelf-collapsed #done-btn {
     border-radius: 22px; padding: 10px 14px; z-index: 2000;
     box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.35);
     will-change: transform, opacity;
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, height 0.2s cubic-bezier(0.22, 1, 0.36, 1), width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
     display: flex; flex-direction: column; gap: 8px; color: var(--text-primary);
     height: clamp(248px, 34dvh, 284px);
     max-height: 284px;
@@ -4333,9 +4333,10 @@ body.light-mode .ws-gap-btn.active {
     padding: 6px 4px 4px;
 }
 #edit-panel.expanded .ws-density-segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    flex: 0 1 auto;
-    min-height: clamp(118px, 24vh, 168px);
+    flex: 1;
+    min-height: 0;
 }
 #edit-panel.expanded .ws-density-btn {
     border-radius: 18px;
