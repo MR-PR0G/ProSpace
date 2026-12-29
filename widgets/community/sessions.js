@@ -3,6 +3,10 @@ import { BaseWidget } from '../base.js';
 const MARKET_SESSIONS = [
     { id: 'sydney', code: 'SYD', name: 'Sydney', flag: '🇦🇺', tz: 'Australia/Sydney', openH: 8, closeH: 17, accent: '#38bdf8' },
     { id: 'tokyo', code: 'TOK', name: 'Tokyo', flag: '🇯🇵', tz: 'Asia/Tokyo', openH: 9, closeH: 18, accent: '#f59e0b' },
+    { id: 'singapore', code: 'SGP', name: 'Singapore', flag: '🇸🇬', tz: 'Asia/Singapore', openH: 9, closeH: 17.5, accent: '#06b6d4' },
+    { id: 'hongkong', code: 'HKG', name: 'Hong Kong', flag: '🇭🇰', tz: 'Asia/Hong_Kong', openH: 9.5, closeH: 16, accent: '#ec4899' },
+    { id: 'dubai', code: 'DXB', name: 'Dubai', flag: '🇦🇪', tz: 'Asia/Dubai', openH: 9, closeH: 17, accent: '#eab308' },
+    { id: 'frankfurt', code: 'FRA', name: 'Frankfurt', flag: '🇩🇪', tz: 'Europe/Berlin', openH: 8, closeH: 17, accent: '#a855f7' },
     { id: 'london', code: 'LDN', name: 'London', flag: '🇬🇧', tz: 'Europe/London', openH: 8, closeH: 17, accent: '#34d399' },
     { id: 'newyork', code: 'NYC', name: 'New York', flag: '🇺🇸', tz: 'America/New_York', openH: 8, closeH: 17, accent: '#818cf8' }
 ];

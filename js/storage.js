@@ -124,7 +124,7 @@ export class StorageEngine {
             blurValue: typeof state.blurValue === 'number' ? state.blurValue : 27,
             presetBg: state.presetBg || '1',
             theme: state.theme || 'dark',
-            designTheme: state.designTheme || 'frosted-glass',
+            designTheme: state.designTheme || 'material3',
             customBg: inlineBg,
             gridDensity: state.gridDensity || 'standard',
             gridGap: (() => {

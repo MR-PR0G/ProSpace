@@ -1,29 +1,29 @@
-import { GridEngine } from './grid.js?v=0.7.67';
-import { StorageEngine } from './storage.js?v=0.7.67';
-import { widgetHub } from './hub.js?v=0.7.67';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.67';
+import { GridEngine } from './grid.js?v=0.7.68';
+import { StorageEngine } from './storage.js?v=0.7.68';
+import { widgetHub } from './hub.js?v=0.7.68';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.68';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.67';
-import '../widgets/shortcut.js?v=0.7.67';
-import '../widgets/search.js?v=0.7.67';
-import '../widgets/checklist.js?v=0.7.67';
-import '../widgets/folder.js?v=0.7.67';
-import '../widgets/clock.js?v=0.7.67';
-import '../widgets/notes.js?v=0.7.67';
-import '../widgets/community/finance.js?v=0.7.67';
-import '../widgets/community/sessions.js?v=0.7.67';
-import '../widgets/community/pomodoro.js?v=0.7.67';
-import '../widgets/community/quote.js?v=0.7.67';
-import '../widgets/community/weather.js?v=0.7.67';
-import '../widgets/community/news.js?v=0.7.67';
-import '../widgets/community/calendar.js?v=0.7.67';
-import '../widgets/community/sober.js?v=0.7.67';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.68';
+import '../widgets/shortcut.js?v=0.7.68';
+import '../widgets/search.js?v=0.7.68';
+import '../widgets/checklist.js?v=0.7.68';
+import '../widgets/folder.js?v=0.7.68';
+import '../widgets/clock.js?v=0.7.68';
+import '../widgets/notes.js?v=0.7.68';
+import '../widgets/community/finance.js?v=0.7.68';
+import '../widgets/community/sessions.js?v=0.7.68';
+import '../widgets/community/pomodoro.js?v=0.7.68';
+import '../widgets/community/quote.js?v=0.7.68';
+import '../widgets/community/weather.js?v=0.7.68';
+import '../widgets/community/news.js?v=0.7.68';
+import '../widgets/community/calendar.js?v=0.7.68';
+import '../widgets/community/sober.js?v=0.7.68';
 
-const APP_VERSION = '0.7.67';
+const APP_VERSION = '0.7.68';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
-let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'frosted-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
+let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'material3', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
 window.state = state;
 window.appState = state;
 
@@ -238,7 +238,7 @@ async function init() {
         state.blurValue = loaded.blurValue ?? 27;
         state.presetBg = loaded.presetBg || '1';
         state.theme = loaded.theme || 'dark';
-        state.designTheme = (loaded.designTheme === 'liquid-glass') ? 'frosted-glass' : (loaded.designTheme || 'frosted-glass');
+        state.designTheme = (loaded.designTheme === 'liquid-glass') ? 'frosted-glass' : (loaded.designTheme || 'material3');
         state.customBg = loaded.customBg || null;
         state.gridDensity = grid.setDensity(loaded.gridDensity || 'standard');
         state.gridGap = normalizeGridGap(loaded.gridGap, state.gridGap);
@@ -278,7 +278,7 @@ async function init() {
         state.blurValue = 27;
         state.presetBg = "1";
         state.theme = "dark";
-        state.designTheme = "frosted-glass";
+        state.designTheme = "material3";
         state.widgets = getCenteredDefaultWidgets(currentColumnsCount);
     }
 
@@ -440,8 +440,8 @@ async function init() {
 }
 
 function applyGlobalStyles() {
-    const currentTheme = state.designTheme || 'frosted-glass';
-    document.body.classList.remove('theme-liquid-glass', 'theme-frosted-glass', 'theme-material3');
+    const currentTheme = state.designTheme || 'material3';
+    document.body.classList.remove('theme-liquid-glass', 'theme-frosted-glass', 'theme-dark-glass', 'theme-material3');
     document.body.classList.add(`theme-${currentTheme}`);
     document.body.classList.toggle('light-mode', state.theme === 'light');
 
@@ -582,47 +582,56 @@ function buildGradientLuminanceGrid(bgStr) {
     return gridData;
 }
 
+function updateSingleWidgetAdaptiveContrast(el, rectOverride = null) {
+    if (!el || !document.body) return;
+    if ((state.designTheme || 'material3') !== 'frosted-glass' || !_lumGrid) {
+        el.classList.remove('glass-on-light', 'glass-on-dark');
+        return;
+    }
+    const rect = rectOverride || el.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const vw = window.innerWidth || 1;
+    const vh = window.innerHeight || 1;
+    const x0 = Math.max(0, Math.min(_lumCanvasSize - 1, Math.floor((rect.left / vw) * _lumCanvasSize)));
+    const x1 = Math.max(x0, Math.min(_lumCanvasSize - 1, Math.floor((rect.right / vw) * _lumCanvasSize)));
+    const y0 = Math.max(0, Math.min(_lumCanvasSize - 1, Math.floor((rect.top / vh) * _lumCanvasSize)));
+    const y1 = Math.max(y0, Math.min(_lumCanvasSize - 1, Math.floor((rect.bottom / vh) * _lumCanvasSize)));
+    let sum = 0;
+    let count = 0;
+    for (let y = y0; y <= y1; y++) {
+        const row = y * _lumCanvasSize;
+        for (let x = x0; x <= x1; x++) {
+            sum += _lumGrid[row + x];
+            count++;
+        }
+    }
+    const avgLum = count > 0 ? sum / count : 0.2;
+    const wasLight = el.classList.contains('glass-on-light');
+    const isLight = wasLight ? avgLum > 0.52 : avgLum > 0.58;
+    el.classList.toggle('glass-on-light', isLight);
+    el.classList.toggle('glass-on-dark', !isLight);
+}
+
 function applyContrastFromGrid(lumGrid) {
-    if (!document.body || state.designTheme === 'material3') {
+    if (!document.body || (state.designTheme || 'material3') !== 'frosted-glass') {
         document.querySelectorAll('.widget-wrapper.glass-on-light, .widget-wrapper.glass-on-dark').forEach(el => {
             el.classList.remove('glass-on-light', 'glass-on-dark');
         });
         return;
     }
-    const vw = window.innerWidth || 1;
-    const vh = window.innerHeight || 1;
     const wrappers = document.querySelectorAll('.widget-wrapper');
     wrappers.forEach(el => {
         if (!lumGrid) {
             el.classList.remove('glass-on-light', 'glass-on-dark');
             return;
         }
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const x0 = Math.max(0, Math.min(_lumCanvasSize - 1, Math.floor((rect.left / vw) * _lumCanvasSize)));
-        const x1 = Math.max(x0, Math.min(_lumCanvasSize - 1, Math.floor((rect.right / vw) * _lumCanvasSize)));
-        const y0 = Math.max(0, Math.min(_lumCanvasSize - 1, Math.floor((rect.top / vh) * _lumCanvasSize)));
-        const y1 = Math.max(y0, Math.min(_lumCanvasSize - 1, Math.floor((rect.bottom / vh) * _lumCanvasSize)));
-        let sum = 0;
-        let count = 0;
-        for (let y = y0; y <= y1; y++) {
-            const row = y * _lumCanvasSize;
-            for (let x = x0; x <= x1; x++) {
-                sum += lumGrid[row + x];
-                count++;
-            }
-        }
-        const avgLum = count > 0 ? sum / count : 0.2;
-        const wasLight = el.classList.contains('glass-on-light');
-        const isLight = wasLight ? avgLum > 0.52 : avgLum > 0.58;
-        el.classList.toggle('glass-on-light', isLight);
-        el.classList.toggle('glass-on-dark', !isLight);
+        updateSingleWidgetAdaptiveContrast(el);
     });
 }
 
 function updateAdaptiveGlassContrast() {
     if (typeof document === 'undefined' || !dynamicBgLayer) return;
-    if (state.designTheme === 'material3') {
+    if ((state.designTheme || 'material3') !== 'frosted-glass') {
         applyContrastFromGrid(null);
         return;
     }
@@ -1101,13 +1110,17 @@ function createWidgetDOM(w) {
     wrapper.style.left = `${gridCellLeft(coords.x)}px`;
     wrapper.style.top = `${gridCellTop(coords.y)}px`;
     
-    const currentTheme = state.designTheme || 'frosted-glass';
+    const currentTheme = state.designTheme || 'material3';
     const isGlass = currentTheme !== 'material3';
     const isLightMode = state.theme === 'light';
     const tint = w.bg || '#ffffff';
 
     if (isGlass) {
-        if (currentTheme === 'liquid-glass') {
+        if (currentTheme === 'dark-glass') {
+            wrapper.style.background = 'linear-gradient(155deg, rgba(10, 14, 22, 0.82) 0%, rgba(10, 14, 22, 0.78) 100%)';
+            wrapper.style.border = '1px solid rgba(255, 255, 255, 0.14)';
+            wrapper.style.boxShadow = '0 10px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.10)';
+        } else if (currentTheme === 'liquid-glass') {
             wrapper.style.background = isLightMode
                 ? `linear-gradient(155deg, ${hexToRgba(tint, 0.74)} 0%, ${hexToRgba(tint, 0.48)} 100%)`
                 : `linear-gradient(155deg, ${hexToRgba(tint, 0.17)} 0%, ${hexToRgba(tint, 0.075)} 100%)`;
@@ -1389,6 +1402,8 @@ function attachInteractionEngine(el, w, instance) {
             startH = el.offsetHeight;
         } else {
             const rect = el.getBoundingClientRect();
+            el._dragStartRect = rect;
+            el._lastContrastTs = 0;
             dragOffsetX = (initialPointerX - rect.left) / cachedScale;
             dragOffsetY = (initialPointerY - rect.top) / cachedScale;
         }
@@ -1443,6 +1458,24 @@ function attachInteractionEngine(el, w, instance) {
 
                 // GPU-composited drag movement (zero layout recalculation)
                 el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+
+                if (_lumGrid && el._dragStartRect && (state.designTheme || 'material3') === 'frosted-glass') {
+                    const now = performance.now();
+                    if (now - (el._lastContrastTs || 0) >= 50) {
+                        el._lastContrastTs = now;
+                        const sdx = dx * scale;
+                        const sdy = dy * scale;
+                        const r0 = el._dragStartRect;
+                        updateSingleWidgetAdaptiveContrast(el, {
+                            left: r0.left + sdx,
+                            right: r0.right + sdx,
+                            top: r0.top + sdy,
+                            bottom: r0.bottom + sdy,
+                            width: r0.width,
+                            height: r0.height
+                        });
+                    }
+                }
 
                 let isOverDelete = false;
                 if (cachedDeleteZoneRect) {
@@ -4895,7 +4928,7 @@ function setupAppearanceSubtabs() {
     document.querySelectorAll('.theme-option-card').forEach(card => {
         const theme = card.getAttribute('data-theme');
         const isComingSoon = card.classList.contains('coming-soon');
-        const isActive = (state.designTheme || 'frosted-glass') === theme;
+        const isActive = (state.designTheme || 'material3') === theme;
         card.classList.toggle('active', isActive);
         const badge = card.querySelector('.theme-card-badge');
         if (badge && !isComingSoon) {
@@ -4957,7 +4990,7 @@ function applyDesignTheme(theme) {
         w.isGlass = (theme !== 'material3');
         w.manualGlassConfig = false;
     });
-    document.body.classList.remove('theme-liquid-glass', 'theme-frosted-glass', 'theme-material3');
+    document.body.classList.remove('theme-liquid-glass', 'theme-frosted-glass', 'theme-dark-glass', 'theme-material3');
     document.body.classList.add(`theme-${theme}`);
     StorageEngine.save(state);
 
@@ -5457,8 +5490,16 @@ const FINANCE_ASSET_INFO = {
     'ZEC': { name: 'Zcash', symbol: 'ZEC', icon: FINANCE_ASSET_ICONS.ZEC },
     'OIL': { name: 'Brent Crude', symbol: 'OIL', icon: FINANCE_ASSET_ICONS.OIL },
     'SILVER': { name: 'Silver (Ounce)', symbol: 'SILVER', icon: FINANCE_ASSET_ICONS.SILVER },
-    'EURUSD': { name: 'Euro / Dollar', symbol: 'EUR', icon: FINANCE_ASSET_ICONS.EURUSD },
-    'GBPUSD': { name: 'British Pound', symbol: 'GBP', icon: FINANCE_ASSET_ICONS.GBPUSD }
+    'EURUSD': { name: 'Euro / Dollar', symbol: 'EUR/USD', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'GBPUSD': { name: 'British Pound', symbol: 'GBP/USD', icon: FINANCE_ASSET_ICONS.GBPUSD },
+    'USDJPY': { name: 'USD / Yen', symbol: 'USD/JPY', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'USDCHF': { name: 'USD / Franc', symbol: 'USD/CHF', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'AUDUSD': { name: 'AUD / Dollar', symbol: 'AUD/USD', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'USDCAD': { name: 'USD / CAD', symbol: 'USD/CAD', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'NZDUSD': { name: 'NZD / Dollar', symbol: 'NZD/USD', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'EURGBP': { name: 'EUR / GBP', symbol: 'EUR/GBP', icon: FINANCE_ASSET_ICONS.GBPUSD },
+    'EURJPY': { name: 'EUR / JPY', symbol: 'EUR/JPY', icon: FINANCE_ASSET_ICONS.EURUSD },
+    'GBPJPY': { name: 'GBP / JPY', symbol: 'GBP/JPY', icon: FINANCE_ASSET_ICONS.GBPUSD }
 };
 
 let currentFinanceAssets = ['USDIRR', 'GOLD'];

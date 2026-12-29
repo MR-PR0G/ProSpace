@@ -179,7 +179,8 @@ export class GridEngine {
         // Column & row counts are determined solely by viewport + density reference gap,
         // so Grid Gap (XS/S/M/L) never mutates cols/rows or shrinks the matrix footprint.
         const cols = Math.max(4, Math.floor((frameW + refGap) / (baseCell + refGap)));
-        const minRows = Math.max(4, Math.floor((frameH + refGap) / (baseCell + refGap)));
+        const minRowFloor = height < 500 ? (mode === 'spacious' ? 3 : (mode === 'dense' ? 5 : 4)) : 4;
+        const minRows = Math.max(minRowFloor, Math.floor((frameH + refGap) / (baseCell + refGap)));
 
         // Solve one optimal square cell size that fills the viewport frame cleanly on
         // at least one axis and centers the small remainder on the other.

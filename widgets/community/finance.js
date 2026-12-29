@@ -86,7 +86,28 @@ const TV_SYMBOLS = {
     SILVER: 'OANDA:XAGUSD',
     OIL: 'TVC:UKOIL',
     EURUSD: 'FX:EURUSD',
-    GBPUSD: 'FX:GBPUSD'
+    GBPUSD: 'FX:GBPUSD',
+    USDJPY: 'FX:USDJPY',
+    USDCHF: 'FX:USDCHF',
+    AUDUSD: 'FX:AUDUSD',
+    USDCAD: 'FX:USDCAD',
+    NZDUSD: 'FX:NZDUSD',
+    EURGBP: 'FX:EURGBP',
+    EURJPY: 'FX:EURJPY',
+    GBPJPY: 'FX:GBPJPY'
+};
+
+const FOREX_PAIRS = {
+    EURUSD: { base: 'EUR', quote: 'USD', dp: 4 },
+    GBPUSD: { base: 'GBP', quote: 'USD', dp: 4 },
+    USDJPY: { base: 'USD', quote: 'JPY', dp: 2 },
+    USDCHF: { base: 'USD', quote: 'CHF', dp: 4 },
+    AUDUSD: { base: 'AUD', quote: 'USD', dp: 4 },
+    USDCAD: { base: 'USD', quote: 'CAD', dp: 4 },
+    NZDUSD: { base: 'NZD', quote: 'USD', dp: 4 },
+    EURGBP: { base: 'EUR', quote: 'GBP', dp: 4 },
+    EURJPY: { base: 'EUR', quote: 'JPY', dp: 2 },
+    GBPJPY: { base: 'GBP', quote: 'JPY', dp: 2 }
 };
 
 const BINANCE_KLINE_PAIRS = {
@@ -219,8 +240,16 @@ const ASSET_REGISTRY = [
     { id: 'GRAM', name: 'Gram (prev. TON)', symbol: 'GRAM', keywords: ['ton', 'toncoin', 'the open network'], price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GRAM, type: 'crypto', unit: '$' },
     { id: 'OIL', name: 'Brent Crude', symbol: 'OIL', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.OIL, type: 'commodities', unit: '$' },
     { id: 'SILVER', name: 'Silver (Ounce)', symbol: 'SILVER', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.SILVER, type: 'commodities', unit: '$' },
-    { id: 'EURUSD', name: 'Euro / Dollar', symbol: 'EUR', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.EURUSD, type: 'forex', unit: '$' },
-    { id: 'GBPUSD', name: 'British Pound', symbol: 'GBP', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GBPUSD, type: 'forex', unit: '$' }
+    { id: 'EURUSD', name: 'Euro / Dollar', symbol: 'EUR/USD', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.EURUSD, type: 'forex', unit: '' },
+    { id: 'GBPUSD', name: 'British Pound', symbol: 'GBP/USD', price: 0, change: 0, high: 0, low: 0, icon: ASSET_SVGS.GBPUSD, type: 'forex', unit: '' },
+    { id: 'USDJPY', name: 'USD / Japanese Yen', symbol: 'USD/JPY', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '¥' },
+    { id: 'USDCHF', name: 'USD / Swiss Franc', symbol: 'USD/CHF', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '' },
+    { id: 'AUDUSD', name: 'AUD / US Dollar', symbol: 'AUD/USD', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '' },
+    { id: 'USDCAD', name: 'USD / Canadian Dollar', symbol: 'USD/CAD', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '' },
+    { id: 'NZDUSD', name: 'NZD / US Dollar', symbol: 'NZD/USD', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '' },
+    { id: 'EURGBP', name: 'Euro / British Pound', symbol: 'EUR/GBP', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '' },
+    { id: 'EURJPY', name: 'Euro / Japanese Yen', symbol: 'EUR/JPY', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '¥' },
+    { id: 'GBPJPY', name: 'Pound / Japanese Yen', symbol: 'GBP/JPY', price: 0, change: 0, high: 0, low: 0, type: 'forex', unit: '¥' }
 ];
 
 const EXTRA_CRYPTO_CATALOG = [
@@ -1503,7 +1532,7 @@ export default class FinanceWidget extends BaseWidget {
 
     getBinancePair(asset) {
         if (!asset) return null;
-        if (asset.id === 'USDIRR' || asset.id === 'USDT' || asset.id === 'GOLD_18K' || asset.id === 'COIN' || asset.id === 'OIL' || asset.id === 'SILVER' || asset.id === 'EURUSD' || asset.id === 'GBPUSD') {
+        if (asset.id === 'USDIRR' || asset.id === 'USDT' || asset.id === 'GOLD_18K' || asset.id === 'COIN' || asset.id === 'OIL' || asset.id === 'SILVER' || FOREX_PAIRS[asset.id]) {
             return null;
         }
         if (Object.prototype.hasOwnProperty.call(BINANCE_KLINE_PAIRS, asset.id)) {
@@ -1784,14 +1813,14 @@ export default class FinanceWidget extends BaseWidget {
                 } catch (_) {}
             }
 
-            // 3. Real ECB Daily FX History (EURUSD / GBPUSD) with Weekly/Monthly aggregation
-            if (assetId === 'EURUSD' || assetId === 'GBPUSD') {
+            // 3. Real ECB Daily FX History (all FOREX_PAIRS via frankfurter.dev) with Weekly/Monthly aggregation
+            const fxMeta = FOREX_PAIRS[assetId];
+            if (fxMeta) {
                 try {
-                    const baseCur = assetId.slice(0, 3);
                     const daysBack = (effKey === '1M' || effKey === '1Y') ? 720 : 365;
                     const startDate = new Date(Date.now() - daysBack * 86400000).toISOString().slice(0, 10);
                     const res = await fetch(
-                        `https://api.frankfurter.dev/v1/${startDate}..?base=${baseCur}&symbols=USD`,
+                        `https://api.frankfurter.dev/v1/${startDate}..?base=${fxMeta.base}&symbols=${fxMeta.quote}`,
                         { signal: AbortSignal.timeout(5000) }
                     );
                     if (res.ok) {
@@ -1799,8 +1828,8 @@ export default class FinanceWidget extends BaseWidget {
                         const entries = Object.entries(fx?.rates || {}).sort((a, b) => a[0].localeCompare(b[0]));
                         if (entries.length >= 6) {
                             const dailyBars = entries.map(([dt, obj], idx) => {
-                                const c = Number(obj?.USD);
-                                const o = idx > 0 ? Number(entries[idx - 1][1]?.USD || c) : c;
+                                const c = Number(obj?.[fxMeta.quote]);
+                                const o = idx > 0 ? Number(entries[idx - 1][1]?.[fxMeta.quote] || c) : c;
                                 return [Date.parse(`${dt}T12:00:00Z`), o, Math.max(o, c), Math.min(o, c), c, 0];
                             });
                             this.ohlcCache[`${assetId}_1D`] = dailyBars;
@@ -2082,20 +2111,31 @@ export default class FinanceWidget extends BaseWidget {
         })();
 
         const fxTask = (async () => {
-            if (!trackedIds.some(id => id === 'EURUSD' || id === 'GBPUSD')) return;
+            if (!trackedIds.some(id => !!FOREX_PAIRS[id])) return;
             try {
-                const fxRes = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP', { signal: AbortSignal.timeout(3500) });
+                const fxRes = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,JPY,CHF,AUD,CAD,NZD', { signal: AbortSignal.timeout(3500) });
                 if (fxRes.ok) {
                     const fx = await fxRes.json();
+                    const r = fx?.rates;
+                    if (!r) return;
                     const ts = Date.now();
-                    if (fx?.rates?.EUR > 0) {
-                        const eur = this.assets.find(a => a.id === 'EURUSD');
-                        if (eur) { eur.price = +(1 / fx.rates.EUR).toFixed(4); eur.realUpdatedAt = ts; fxCommFetched = true; }
-                    }
-                    if (fx?.rates?.GBP > 0) {
-                        const gbp = this.assets.find(a => a.id === 'GBPUSD');
-                        if (gbp) { gbp.price = +(1 / fx.rates.GBP).toFixed(4); gbp.realUpdatedAt = ts; fxCommFetched = true; }
-                    }
+                    const getRate = (base, quote) => {
+                        const bVal = base === 'USD' ? 1 : Number(r[base]);
+                        const qVal = quote === 'USD' ? 1 : Number(r[quote]);
+                        if (!(bVal > 0 && qVal > 0)) return 0;
+                        return qVal / bVal;
+                    };
+                    Object.entries(FOREX_PAIRS).forEach(([pairId, meta]) => {
+                        const val = getRate(meta.base, meta.quote);
+                        if (val > 0) {
+                            const target = this.getAsset(pairId);
+                            if (target) {
+                                target.price = +val.toFixed(meta.dp);
+                                target.realUpdatedAt = ts;
+                                fxCommFetched = true;
+                            }
+                        }
+                    });
                 }
             } catch {}
         })();

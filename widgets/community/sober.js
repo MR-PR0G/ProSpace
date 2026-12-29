@@ -1071,7 +1071,7 @@ const SOBER_STYLES_CSS = `
         border: 1px solid var(--sb-border); background: transparent;
         color: var(--sb-muted); font-family: inherit;
         font-size: 10px; font-weight: 700; cursor: pointer;
-        white-space: nowrap; transition: all 0.15s ease;
+        white-space: nowrap; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     }
     .sb-icon-group-tab:hover { color: var(--sb-text); background: var(--sb-surface-2); }
     .sb-icon-group-tab.is-active { background: var(--sb-soft); border-color: var(--sb-line); color: var(--sb-text); }

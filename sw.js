@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'prospace-cache-';
-const CACHE_NAME = 'prospace-cache-v0.9.78';
+const CACHE_NAME = 'prospace-cache-v0.9.79';
 
 // Core shell + every ES module statically imported by js/app.js.
 // These MUST all be present in CacheStorage before a new SW activation is allowed,
@@ -7,28 +7,28 @@ const CACHE_NAME = 'prospace-cache-v0.9.78';
 const CRITICAL_ASSETS = [
   './',
   './index.html',
-  './css/style.css?v=0.7.67',
-  './js/app.js?v=0.7.67',
-  './js/grid.js?v=0.7.67',
-  './js/storage.js?v=0.7.67',
-  './js/hub.js?v=0.7.67',
-  './js/wallpapers.js?v=0.7.67',
+  './css/style.css?v=0.7.68',
+  './js/app.js?v=0.7.68',
+  './js/grid.js?v=0.7.68',
+  './js/storage.js?v=0.7.68',
+  './js/hub.js?v=0.7.68',
+  './js/wallpapers.js?v=0.7.68',
   './js/icon_cache.js',
   './widgets/base.js',
-  './widgets/shortcut.js?v=0.7.67',
-  './widgets/search.js?v=0.7.67',
-  './widgets/folder.js?v=0.7.67',
-  './widgets/checklist.js?v=0.7.67',
-  './widgets/clock.js?v=0.7.67',
-  './widgets/notes.js?v=0.7.67',
-  './widgets/community/finance.js?v=0.7.67',
-  './widgets/community/sessions.js?v=0.7.67',
-  './widgets/community/pomodoro.js?v=0.7.67',
-  './widgets/community/quote.js?v=0.7.67',
-  './widgets/community/weather.js?v=0.7.67',
-  './widgets/community/news.js?v=0.7.67',
-  './widgets/community/calendar.js?v=0.7.67',
-  './widgets/community/sober.js?v=0.7.67'
+  './widgets/shortcut.js?v=0.7.68',
+  './widgets/search.js?v=0.7.68',
+  './widgets/folder.js?v=0.7.68',
+  './widgets/checklist.js?v=0.7.68',
+  './widgets/clock.js?v=0.7.68',
+  './widgets/notes.js?v=0.7.68',
+  './widgets/community/finance.js?v=0.7.68',
+  './widgets/community/sessions.js?v=0.7.68',
+  './widgets/community/pomodoro.js?v=0.7.68',
+  './widgets/community/quote.js?v=0.7.68',
+  './widgets/community/weather.js?v=0.7.68',
+  './widgets/community/news.js?v=0.7.68',
+  './widgets/community/calendar.js?v=0.7.68',
+  './widgets/community/sober.js?v=0.7.68'
 ];
 
 const OPTIONAL_ASSETS = [
