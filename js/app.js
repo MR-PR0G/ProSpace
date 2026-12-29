@@ -1,26 +1,46 @@
-import { GridEngine } from './grid.js?v=0.7.70';
-import { StorageEngine } from './storage.js?v=0.7.70';
-import { widgetHub } from './hub.js?v=0.7.70';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.70';
+import { GridEngine } from './grid.js?v=0.7.71';
+import { StorageEngine } from './storage.js?v=0.7.71';
+import { widgetHub } from './hub.js?v=0.7.71';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.71';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.70';
-import '../widgets/shortcut.js?v=0.7.70';
-import '../widgets/search.js?v=0.7.70';
-import '../widgets/checklist.js?v=0.7.70';
-import '../widgets/folder.js?v=0.7.70';
-import '../widgets/clock.js?v=0.7.70';
-import '../widgets/notes.js?v=0.7.70';
-import '../widgets/community/finance.js?v=0.7.70';
-import '../widgets/community/sessions.js?v=0.7.70';
-import '../widgets/community/pomodoro.js?v=0.7.70';
-import '../widgets/community/quote.js?v=0.7.70';
-import '../widgets/community/weather.js?v=0.7.70';
-import '../widgets/community/news.js?v=0.7.70';
-import '../widgets/community/calendar.js?v=0.7.70';
-import '../widgets/community/sober.js?v=0.7.70';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.71';
+import '../widgets/shortcut.js?v=0.7.71';
+import '../widgets/search.js?v=0.7.71';
+import '../widgets/checklist.js?v=0.7.71';
+import '../widgets/folder.js?v=0.7.71';
+import '../widgets/clock.js?v=0.7.71';
+import '../widgets/notes.js?v=0.7.71';
+import '../widgets/community/finance.js?v=0.7.71';
+import '../widgets/community/sessions.js?v=0.7.71';
+import '../widgets/community/pomodoro.js?v=0.7.71';
+import '../widgets/community/quote.js?v=0.7.71';
+import '../widgets/community/weather.js?v=0.7.71';
+import '../widgets/community/news.js?v=0.7.71';
+import '../widgets/community/calendar.js?v=0.7.71';
+import '../widgets/community/sober.js?v=0.7.71';
 
-const APP_VERSION = '0.7.70';
+const APP_VERSION = '0.7.71';
+const _recentErrors = [];
+const _recordRuntimeError = (raw) => {
+    try {
+        const msg = String(raw || '').trim().slice(0, 220);
+        if (!msg) return;
+        const ts = new Date().toISOString().slice(11, 19);
+        _recentErrors.push(`[${ts}] ${msg}`);
+        if (_recentErrors.length > 5) _recentErrors.shift();
+    } catch (_) {}
+};
+if (typeof window !== 'undefined') {
+    window.addEventListener('error', (e) => {
+        const src = e.filename ? `${e.filename.split('/').pop()}:${e.lineno || 0}` : 'runtime';
+        _recordRuntimeError(`${src} - ${e.message || 'Unknown error'}`);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+        const reason = e.reason?.message || e.reason || 'Unhandled rejection';
+        _recordRuntimeError(`promise - ${reason}`);
+    });
+}
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'dark-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -6729,6 +6749,54 @@ function setupAboutModal() {
     const aboutModal = document.getElementById('about-modal');
     const closeBtn = document.getElementById('about-close-btn');
     const checkUpdateBtn = document.getElementById('about-check-update-btn');
+    const reportBugBtn = document.getElementById('about-report-bug-btn');
+    const softRepairBtn = document.getElementById('about-soft-repair-btn');
+
+    if (reportBugBtn) {
+        reportBugBtn.addEventListener('click', () => {
+            const title = `[Bug] v${APP_VERSION} - `;
+            const errBlock = _recentErrors.length > 0
+                ? `\n\n### Recent Errors\n\`\`\`\n${_recentErrors.join('\n')}\n\`\`\``
+                : '';
+            const body = [
+                '### Describe the bug',
+                '',
+                '',
+                '### Steps to reproduce',
+                '1. ',
+                '',
+                '### Diagnostics',
+                `- **Version:** v${APP_VERSION}`,
+                `- **Theme:** ${state.designTheme || 'dark-glass'} (${state.theme || 'dark'})`,
+                `- **Viewport:** ${window.innerWidth}×${window.innerHeight}`,
+                `- **Online:** ${navigator.onLine !== false ? 'Yes' : 'No'}`,
+                `- **Browser:** ${navigator.userAgent}`
+            ].join('\n') + errBlock;
+            const url = `https://github.com/MR-PR0G/ProSpace/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        });
+    }
+
+    if (softRepairBtn) {
+        softRepairBtn.addEventListener('click', async () => {
+            if (navigator.vibrate) navigator.vibrate(25);
+            try {
+                // Clear transient UI states without touching user widgets or settings
+                document.body.classList.remove('dragging', 'is-resizing', 'is-scrolling', 'edit-mode');
+                document.querySelectorAll('.fin-modal-overlay, #fin-diag-modal, .folder-modal-overlay').forEach(el => el.remove());
+                if (typeof caches !== 'undefined') {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.filter(k => k.startsWith('prospace-cache-')).map(k => caches.delete(k)));
+                }
+                if (navigator.serviceWorker?.getRegistrations) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.update().catch(() => {})));
+                }
+            } catch (_) {}
+            if (typeof showToast === 'function') showToast('Cache cleared & UI repaired — reloading...');
+            setTimeout(() => window.location.reload(), 380);
+        });
+    }
     const updateDot = document.getElementById('update-indicator-dot');
     const updateTitle = document.getElementById('update-status-title');
     const updateSub = document.getElementById('update-status-sub');

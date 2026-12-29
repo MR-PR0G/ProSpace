@@ -16,29 +16,29 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.70" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.70">
-    <link rel="modulepreload" href="js/grid.js?v=0.7.70">
-    <link rel="modulepreload" href="js/storage.js?v=0.7.70">
-    <link rel="modulepreload" href="js/hub.js?v=0.7.70">
-    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.70">
+    <link rel="preload" href="css/style.css?v=0.7.71" as="style">
+    <link rel="modulepreload" href="js/app.js?v=0.7.71">
+    <link rel="modulepreload" href="js/grid.js?v=0.7.71">
+    <link rel="modulepreload" href="js/storage.js?v=0.7.71">
+    <link rel="modulepreload" href="js/hub.js?v=0.7.71">
+    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.71">
     <link rel="modulepreload" href="js/icon_cache.js">
     <link rel="modulepreload" href="widgets/base.js">
-    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/search.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/folder.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/clock.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/notes.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.70">
-    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.70">
-    <link rel="stylesheet" href="css/style.css?v=0.7.70">
+    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/search.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/folder.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/clock.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/notes.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.71">
+    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.71">
+    <link rel="stylesheet" href="css/style.css?v=0.7.71">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -103,7 +103,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.70', { updateViaCache: 'none' }).then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.71', { updateViaCache: 'none' }).then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -1094,9 +1094,22 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.70</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.71</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
+                </div>
+                <div class="about-header-actions">
+                    <button type="button" id="about-soft-repair-btn" class="about-icon-action-btn" title="Soft Repair (clears cache &amp; stuck UI, keeps widgets)" aria-label="Soft Repair">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                        </svg>
+                    </button>
+                    <button type="button" id="about-report-bug-btn" class="about-icon-action-btn" title="Report a Bug on GitHub" aria-label="Report a Bug">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="8" y="6" width="8" height="14" rx="4"></rect>
+                            <path d="m19 7-3 2M5 7l3 2M19 19l-3-2M5 19l3-2M20 13h-4M4 13h4M10 4l1 2M14 4l-1 2"></path>
+                        </svg>
+                    </button>
                 </div>
             </div>
 
@@ -1128,7 +1141,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.70 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.71 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn" data-update-state="idle">
@@ -1394,7 +1407,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.70</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.71</span>
             <div id="update-splash-actions" class="update-splash-actions" style="display: none;">
                 <button type="button" id="update-splash-retry" class="update-splash-btn primary">Retry Update</button>
                 <button type="button" id="update-splash-dismiss" class="update-splash-btn">Close</button>
@@ -1407,7 +1420,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.70 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.71 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1431,7 +1444,7 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.70"></script>
+    <script type="module" src="js/app.js?v=0.7.71"></script>
     <script>
         // Zero-overhead boot recovery watchdog: ONLY runs if ES module boot fails (e.g. partial/stale CDN cache)
         setTimeout(function() {
