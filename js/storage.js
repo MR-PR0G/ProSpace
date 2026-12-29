@@ -75,11 +75,20 @@ export class StorageEngine {
         const appearance = this.saveAppearance(state);
         const payload = { ...appearance, widgets: state.widgets || [] };
         if (!this._safeSet(this.STORAGE_KEY, JSON.stringify(payload))) {
+            // Free disposable cache keys so user widgets/theme/settings never get dropped by quota.
+            try {
+                Object.keys(localStorage).forEach(k => {
+                    if (k.startsWith('prospace_fin_ohlc') || k.startsWith('prospace_fin_hist') || k.startsWith('prospace_weather_')) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            } catch {}
             if (payload.customBg && payload.customBg.startsWith('data:')) {
                 this.idbSetWallpaper(payload.customBg).catch(() => {});
                 payload.customBg = '__offline_wallpaper__';
-                this._safeSet(this.STORAGE_KEY, JSON.stringify(payload));
+                try { localStorage.removeItem(this.WALLPAPER_KEY); } catch {}
             }
+            this._safeSet(this.STORAGE_KEY, JSON.stringify(payload));
         }
     }
 
@@ -124,7 +133,7 @@ export class StorageEngine {
             blurValue: typeof state.blurValue === 'number' ? state.blurValue : 27,
             presetBg: state.presetBg || '1',
             theme: state.theme || 'dark',
-            designTheme: state.designTheme || 'material3',
+            designTheme: state.designTheme || 'dark-glass',
             customBg: inlineBg,
             gridDensity: state.gridDensity || 'standard',
             gridGap: (() => {
@@ -168,13 +177,8 @@ export class StorageEngine {
             if (!data.customBg && appLock.customBg) data.customBg = appLock.customBg;
         }
 
-        if (data && data.customBg === '__offline_wallpaper__') {
-            try {
-                data.customBg = localStorage.getItem(this.WALLPAPER_KEY) || null;
-            } catch {
-                data.customBg = null;
-            }
-        }
+        // Preserve '__offline_wallpaper__' placeholder so async hydrateWallpaper()
+        // can resolve it from IndexedDB (with legacy localStorage fallback).
 
         if (data && Array.isArray(data.widgets)) {
             data.widgets.forEach(w => {

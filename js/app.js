@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.71';
-import { StorageEngine } from './storage.js?v=0.7.71';
-import { widgetHub } from './hub.js?v=0.7.71';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.71';
+import { GridEngine } from './grid.js?v=0.7.72';
+import { StorageEngine } from './storage.js?v=0.7.72';
+import { widgetHub } from './hub.js?v=0.7.72';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.72';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.71';
-import '../widgets/shortcut.js?v=0.7.71';
-import '../widgets/search.js?v=0.7.71';
-import '../widgets/checklist.js?v=0.7.71';
-import '../widgets/folder.js?v=0.7.71';
-import '../widgets/clock.js?v=0.7.71';
-import '../widgets/notes.js?v=0.7.71';
-import '../widgets/community/finance.js?v=0.7.71';
-import '../widgets/community/sessions.js?v=0.7.71';
-import '../widgets/community/pomodoro.js?v=0.7.71';
-import '../widgets/community/quote.js?v=0.7.71';
-import '../widgets/community/weather.js?v=0.7.71';
-import '../widgets/community/news.js?v=0.7.71';
-import '../widgets/community/calendar.js?v=0.7.71';
-import '../widgets/community/sober.js?v=0.7.71';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.72';
+import '../widgets/shortcut.js?v=0.7.72';
+import '../widgets/search.js?v=0.7.72';
+import '../widgets/checklist.js?v=0.7.72';
+import '../widgets/folder.js?v=0.7.72';
+import '../widgets/clock.js?v=0.7.72';
+import '../widgets/notes.js?v=0.7.72';
+import '../widgets/community/finance.js?v=0.7.72';
+import '../widgets/community/sessions.js?v=0.7.72';
+import '../widgets/community/pomodoro.js?v=0.7.72';
+import '../widgets/community/quote.js?v=0.7.72';
+import '../widgets/community/weather.js?v=0.7.72';
+import '../widgets/community/news.js?v=0.7.72';
+import '../widgets/community/calendar.js?v=0.7.72';
+import '../widgets/community/sober.js?v=0.7.72';
 
-const APP_VERSION = '0.7.71';
+const APP_VERSION = '0.7.72';
 const _recentErrors = [];
 const _recordRuntimeError = (raw) => {
     try {
@@ -285,7 +285,7 @@ async function init() {
                     }
                     if (w.primaryAsset) w.primaryAsset = migrateAsset(w.primaryAsset);
                     if (w.secondaryAsset) w.secondaryAsset = migrateAsset(w.secondaryAsset);
-                    if (!w.assets || (w.assets.length === 2 && (w.assets.includes('BTC') || w.assets.includes('GOLD'))) || (w.assets.length === 3 && w.assets.includes('BTC'))) {
+                    if (!Array.isArray(w.assets) || w.assets.length === 0) {
                         w.assets = ['USDIRR', 'GOLD_18K'];
                         w.primaryAsset = 'USDIRR';
                         w.secondaryAsset = 'GOLD_18K';
@@ -6276,6 +6276,7 @@ function saveWidgetSettings() {
         grid.resolveAllFinalOverlaps(state.widgets);
         grid.captureIdealLayouts(state.widgets, grid.columns);
         StorageEngine.save(state);
+        StorageEngine.flush();
         renderGrid();
         if (navigator.vibrate) navigator.vibrate(35);
         closeModal();
@@ -6293,6 +6294,7 @@ function saveWidgetSettings() {
         grid.resolveAllFinalOverlaps(state.widgets);
         grid.captureIdealLayouts(state.widgets, grid.columns);
         StorageEngine.save(state);
+        StorageEngine.flush();
         renderGrid();
     }
     closeModal();
@@ -6302,6 +6304,7 @@ function deleteCurrentWidget() {
     const id = document.getElementById('edit-w-id').value;
     state.widgets = state.widgets.filter(item => item.id !== id);
     StorageEngine.save(state);
+    StorageEngine.flush();
     renderGrid();
     closeModal();
 }
@@ -7034,6 +7037,10 @@ function setupQuickMenuListeners() {
 }
 
 window.addEventListener('beforeunload', () => { StorageEngine.flush?.(); });
+window.addEventListener('pagehide', () => { StorageEngine.flush?.(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') StorageEngine.flush?.();
+});
 
 function showTopUpdateBanner(remoteVer) {
     if (window.__prospaceUpdating || document.getElementById('pwa-update-banner')) return;
