@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.68';
-import { StorageEngine } from './storage.js?v=0.7.68';
-import { widgetHub } from './hub.js?v=0.7.68';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.68';
+import { GridEngine } from './grid.js?v=0.7.69';
+import { StorageEngine } from './storage.js?v=0.7.69';
+import { widgetHub } from './hub.js?v=0.7.69';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.69';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.68';
-import '../widgets/shortcut.js?v=0.7.68';
-import '../widgets/search.js?v=0.7.68';
-import '../widgets/checklist.js?v=0.7.68';
-import '../widgets/folder.js?v=0.7.68';
-import '../widgets/clock.js?v=0.7.68';
-import '../widgets/notes.js?v=0.7.68';
-import '../widgets/community/finance.js?v=0.7.68';
-import '../widgets/community/sessions.js?v=0.7.68';
-import '../widgets/community/pomodoro.js?v=0.7.68';
-import '../widgets/community/quote.js?v=0.7.68';
-import '../widgets/community/weather.js?v=0.7.68';
-import '../widgets/community/news.js?v=0.7.68';
-import '../widgets/community/calendar.js?v=0.7.68';
-import '../widgets/community/sober.js?v=0.7.68';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.69';
+import '../widgets/shortcut.js?v=0.7.69';
+import '../widgets/search.js?v=0.7.69';
+import '../widgets/checklist.js?v=0.7.69';
+import '../widgets/folder.js?v=0.7.69';
+import '../widgets/clock.js?v=0.7.69';
+import '../widgets/notes.js?v=0.7.69';
+import '../widgets/community/finance.js?v=0.7.69';
+import '../widgets/community/sessions.js?v=0.7.69';
+import '../widgets/community/pomodoro.js?v=0.7.69';
+import '../widgets/community/quote.js?v=0.7.69';
+import '../widgets/community/weather.js?v=0.7.69';
+import '../widgets/community/news.js?v=0.7.69';
+import '../widgets/community/calendar.js?v=0.7.69';
+import '../widgets/community/sober.js?v=0.7.69';
 
-const APP_VERSION = '0.7.68';
+const APP_VERSION = '0.7.69';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
 let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'material3', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
@@ -4925,25 +4925,60 @@ function setupAppearanceSubtabs() {
     }
 
     // Initialize Theme Option Cards
+    let lastGlassStyle = (state.designTheme === 'dark-glass') ? 'dark-glass' : 'frosted-glass';
+    const syncGlassCardUI = () => {
+        const glassCard = document.getElementById('glass-theme-card');
+        const frostedBtn = document.getElementById('glass-style-frosted-btn');
+        const tintedBtn = document.getElementById('glass-style-tinted-btn');
+        const isGlassActive = state.designTheme === 'frosted-glass' || state.designTheme === 'dark-glass';
+        const activeStyle = isGlassActive ? state.designTheme : lastGlassStyle;
+        if (glassCard) {
+            glassCard.setAttribute('data-theme', activeStyle);
+            glassCard.classList.toggle('active', isGlassActive);
+            const badge = glassCard.querySelector('.theme-card-badge');
+            if (badge) badge.textContent = isGlassActive ? 'Active' : 'Select';
+        }
+        if (frostedBtn) frostedBtn.classList.toggle('active', activeStyle === 'frosted-glass');
+        if (tintedBtn) tintedBtn.classList.toggle('active', activeStyle === 'dark-glass');
+    };
+    window.__syncGlassCardUI = syncGlassCardUI;
+
     document.querySelectorAll('.theme-option-card').forEach(card => {
-        const theme = card.getAttribute('data-theme');
         const isComingSoon = card.classList.contains('coming-soon');
-        const isActive = (state.designTheme || 'material3') === theme;
-        card.classList.toggle('active', isActive);
-        const badge = card.querySelector('.theme-card-badge');
-        if (badge && !isComingSoon) {
-            badge.textContent = isActive ? 'Active' : 'Select';
+        const isGlassCard = card.id === 'glass-theme-card';
+        if (!isGlassCard) {
+            const theme = card.getAttribute('data-theme');
+            const isActive = (state.designTheme || 'material3') === theme;
+            card.classList.toggle('active', isActive);
+            const badge = card.querySelector('.theme-card-badge');
+            if (badge && !isComingSoon) badge.textContent = isActive ? 'Active' : 'Select';
         }
 
         card.addEventListener('click', () => {
-            if (isComingSoon) {
-                // Show subtle toast or feedback that Liquid Glass is coming in next update
-                return;
-            }
+            if (isComingSoon) return;
             if (navigator.vibrate) navigator.vibrate(25);
-            applyDesignTheme(theme);
+            const targetTheme = isGlassCard ? lastGlassStyle : card.getAttribute('data-theme');
+            applyDesignTheme(targetTheme);
         });
     });
+
+    const frostedBtn = document.getElementById('glass-style-frosted-btn');
+    const tintedBtn = document.getElementById('glass-style-tinted-btn');
+    if (frostedBtn && tintedBtn) {
+        frostedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            lastGlassStyle = 'frosted-glass';
+            if (navigator.vibrate) navigator.vibrate(25);
+            applyDesignTheme('frosted-glass');
+        });
+        tintedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            lastGlassStyle = 'dark-glass';
+            if (navigator.vibrate) navigator.vibrate(25);
+            applyDesignTheme('dark-glass');
+        });
+    }
+    syncGlassCardUI();
 
     const m3DarkBtn = document.getElementById('m3-tone-dark-btn');
     const m3LightBtn = document.getElementById('m3-tone-light-btn');
@@ -4997,13 +5032,17 @@ function applyDesignTheme(theme) {
     document.querySelectorAll('.theme-option-card').forEach(card => {
         const cardTheme = card.getAttribute('data-theme');
         const isComingSoon = card.classList.contains('coming-soon');
-        const isActive = cardTheme === theme;
+        const isGlassCard = card.id === 'glass-theme-card';
+        const isActive = isGlassCard
+            ? (theme === 'frosted-glass' || theme === 'dark-glass')
+            : (cardTheme === theme);
         card.classList.toggle('active', isActive);
         const badge = card.querySelector('.theme-card-badge');
         if (badge && !isComingSoon) {
             badge.textContent = isActive ? 'Active' : 'Select';
         }
     });
+    if (window.__syncGlassCardUI) window.__syncGlassCardUI();
 
     renderGrid();
 }
