@@ -1,29 +1,29 @@
-import { GridEngine } from './grid.js?v=0.7.69';
-import { StorageEngine } from './storage.js?v=0.7.69';
-import { widgetHub } from './hub.js?v=0.7.69';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.69';
+import { GridEngine } from './grid.js?v=0.7.70';
+import { StorageEngine } from './storage.js?v=0.7.70';
+import { widgetHub } from './hub.js?v=0.7.70';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.70';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.69';
-import '../widgets/shortcut.js?v=0.7.69';
-import '../widgets/search.js?v=0.7.69';
-import '../widgets/checklist.js?v=0.7.69';
-import '../widgets/folder.js?v=0.7.69';
-import '../widgets/clock.js?v=0.7.69';
-import '../widgets/notes.js?v=0.7.69';
-import '../widgets/community/finance.js?v=0.7.69';
-import '../widgets/community/sessions.js?v=0.7.69';
-import '../widgets/community/pomodoro.js?v=0.7.69';
-import '../widgets/community/quote.js?v=0.7.69';
-import '../widgets/community/weather.js?v=0.7.69';
-import '../widgets/community/news.js?v=0.7.69';
-import '../widgets/community/calendar.js?v=0.7.69';
-import '../widgets/community/sober.js?v=0.7.69';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.70';
+import '../widgets/shortcut.js?v=0.7.70';
+import '../widgets/search.js?v=0.7.70';
+import '../widgets/checklist.js?v=0.7.70';
+import '../widgets/folder.js?v=0.7.70';
+import '../widgets/clock.js?v=0.7.70';
+import '../widgets/notes.js?v=0.7.70';
+import '../widgets/community/finance.js?v=0.7.70';
+import '../widgets/community/sessions.js?v=0.7.70';
+import '../widgets/community/pomodoro.js?v=0.7.70';
+import '../widgets/community/quote.js?v=0.7.70';
+import '../widgets/community/weather.js?v=0.7.70';
+import '../widgets/community/news.js?v=0.7.70';
+import '../widgets/community/calendar.js?v=0.7.70';
+import '../widgets/community/sober.js?v=0.7.70';
 
-const APP_VERSION = '0.7.69';
+const APP_VERSION = '0.7.70';
 const SW_UPDATE_TIMEOUT_MS = 30000;
 
-let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'material3', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
+let state = { editMode: false, blurValue: 27, presetBg: '1', theme: 'dark', designTheme: 'dark-glass', customBg: null, gridDensity: 'standard', gridGap: 16, widgets: [] };
 window.state = state;
 window.appState = state;
 
@@ -238,7 +238,7 @@ async function init() {
         state.blurValue = loaded.blurValue ?? 27;
         state.presetBg = loaded.presetBg || '1';
         state.theme = loaded.theme || 'dark';
-        state.designTheme = (loaded.designTheme === 'liquid-glass') ? 'frosted-glass' : (loaded.designTheme || 'material3');
+        state.designTheme = (loaded.designTheme === 'liquid-glass') ? 'frosted-glass' : (loaded.designTheme || 'dark-glass');
         state.customBg = loaded.customBg || null;
         state.gridDensity = grid.setDensity(loaded.gridDensity || 'standard');
         state.gridGap = normalizeGridGap(loaded.gridGap, state.gridGap);
@@ -278,7 +278,7 @@ async function init() {
         state.blurValue = 27;
         state.presetBg = "1";
         state.theme = "dark";
-        state.designTheme = "material3";
+        state.designTheme = "dark-glass";
         state.widgets = getCenteredDefaultWidgets(currentColumnsCount);
     }
 
@@ -440,7 +440,7 @@ async function init() {
 }
 
 function applyGlobalStyles() {
-    const currentTheme = state.designTheme || 'material3';
+    const currentTheme = state.designTheme || 'dark-glass';
     document.body.classList.remove('theme-liquid-glass', 'theme-frosted-glass', 'theme-dark-glass', 'theme-material3');
     document.body.classList.add(`theme-${currentTheme}`);
     document.body.classList.toggle('light-mode', state.theme === 'light');
@@ -1110,7 +1110,7 @@ function createWidgetDOM(w) {
     wrapper.style.left = `${gridCellLeft(coords.x)}px`;
     wrapper.style.top = `${gridCellTop(coords.y)}px`;
     
-    const currentTheme = state.designTheme || 'material3';
+    const currentTheme = state.designTheme || 'dark-glass';
     const isGlass = currentTheme !== 'material3';
     const isLightMode = state.theme === 'light';
     const tint = w.bg || '#ffffff';
@@ -4925,7 +4925,7 @@ function setupAppearanceSubtabs() {
     }
 
     // Initialize Theme Option Cards
-    let lastGlassStyle = (state.designTheme === 'dark-glass') ? 'dark-glass' : 'frosted-glass';
+    let lastGlassStyle = (state.designTheme === 'frosted-glass') ? 'frosted-glass' : 'dark-glass';
     const syncGlassCardUI = () => {
         const glassCard = document.getElementById('glass-theme-card');
         const frostedBtn = document.getElementById('glass-style-frosted-btn');
@@ -4948,7 +4948,7 @@ function setupAppearanceSubtabs() {
         const isGlassCard = card.id === 'glass-theme-card';
         if (!isGlassCard) {
             const theme = card.getAttribute('data-theme');
-            const isActive = (state.designTheme || 'material3') === theme;
+            const isActive = (state.designTheme || 'dark-glass') === theme;
             card.classList.toggle('active', isActive);
             const badge = card.querySelector('.theme-card-badge');
             if (badge && !isComingSoon) badge.textContent = isActive ? 'Active' : 'Select';
@@ -5879,6 +5879,38 @@ function openModal(w, isPreAdd = false) {
         if (calSelect) calSelect.value = w.calendarType || (w.showDate === false ? 'none' : 'gregorian');
         const tzSelect = document.getElementById('edit-clock-timezone');
         if (tzSelect) tzSelect.value = w.timezone || 'local';
+        const worldWrap = document.getElementById('edit-clock-world-tzs');
+        if (worldWrap) {
+            const presets = [
+                ['Asia/Tehran', 'Tehran'],
+                ['UTC', 'UTC'],
+                ['Europe/London', 'London'],
+                ['Europe/Berlin', 'Berlin'],
+                ['Europe/Istanbul', 'Istanbul'],
+                ['America/New_York', 'New York'],
+                ['America/Los_Angeles', 'LA'],
+                ['Asia/Dubai', 'Dubai'],
+                ['Asia/Tokyo', 'Tokyo'],
+                ['Asia/Singapore', 'Singapore'],
+                ['Australia/Sydney', 'Sydney']
+            ];
+            const selected = new Set(Array.isArray(w.timezones) ? w.timezones : []);
+            worldWrap.innerHTML = presets.map(([tz, label]) => {
+                const isOn = selected.has(tz);
+                return `<button type="button" class="clock-tz-chip${isOn ? ' active' : ''}" data-tz="${tz}" style="padding:4px 8px; border-radius:8px; font-size:10.5px; font-weight:600; border:1px solid ${isOn ? '#3b82f6' : 'rgba(255,255,255,0.14)'}; background:${isOn ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.05)'}; color:${isOn ? '#93c5fd' : 'var(--text-secondary)'}; cursor:pointer;">${label}</button>`;
+            }).join('');
+            worldWrap.querySelectorAll('.clock-tz-chip').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const activeCount = worldWrap.querySelectorAll('.clock-tz-chip.active').length;
+                    const willActivate = !btn.classList.contains('active');
+                    if (willActivate && activeCount >= 3) return;
+                    btn.classList.toggle('active', willActivate);
+                    btn.style.borderColor = willActivate ? '#3b82f6' : 'rgba(255,255,255,0.14)';
+                    btn.style.background = willActivate ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.05)';
+                    btn.style.color = willActivate ? '#93c5fd' : 'var(--text-secondary)';
+                });
+            });
+        }
         const h24Check = document.getElementById('edit-clock-24h');
         if (h24Check) h24Check.checked = w.format24 !== false;
         const secCheck = document.getElementById('edit-clock-seconds');
@@ -6092,6 +6124,13 @@ function applyModalFieldsToWidget(targetWidget, type) {
         targetWidget.calendarType = cal;
         targetWidget.showDate = cal !== 'none';
         targetWidget.timezone = document.getElementById('edit-clock-timezone').value;
+        const worldWrapSave = document.getElementById('edit-clock-world-tzs');
+        if (worldWrapSave) {
+            targetWidget.timezones = Array.from(worldWrapSave.querySelectorAll('.clock-tz-chip.active'))
+                .map(b => b.getAttribute('data-tz'))
+                .filter(Boolean)
+                .slice(0, 3);
+        }
         targetWidget.format24 = document.getElementById('edit-clock-24h').checked;
         targetWidget.showSeconds = document.getElementById('edit-clock-seconds').checked;
     } else if (type === 'finance') {

@@ -110,6 +110,69 @@ const FOREX_PAIRS = {
     GBPJPY: { base: 'GBP', quote: 'JPY', dp: 2 }
 };
 
+const KNOWN_FX_CODES = new Set([
+    'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'AUD', 'CAD', 'NZD',
+    'CNY', 'HKD', 'SGD', 'KRW', 'INR', 'TRY', 'SEK', 'NOK',
+    'DKK', 'PLN', 'CZK', 'HUF', 'RON', 'BGN', 'ISK', 'BRL',
+    'MXN', 'ZAR', 'THB', 'MYR', 'IDR', 'PHP', 'ILS'
+]);
+const FX_TWO_DP_QUOTES = new Set(['JPY', 'KRW', 'IDR', 'HUF', 'ISK']);
+let _frankfurterCurrenciesCache = null;
+let _frankfurterCurrenciesTs = 0;
+let _frankfurterRatesCache = null;
+let _frankfurterRatesTs = 0;
+
+function getForexPairMeta(id) {
+    if (!id || typeof id !== 'string') return null;
+    const upper = id.toUpperCase();
+    if (FOREX_PAIRS[upper]) return FOREX_PAIRS[upper];
+    if (!/^[A-Z]{6}$/.test(upper)) return null;
+    const base = upper.slice(0, 3);
+    const quote = upper.slice(3, 6);
+    if (base === quote) return null;
+    const dict = _frankfurterCurrenciesCache;
+    const hasBase = (dict && dict[base]) || KNOWN_FX_CODES.has(base);
+    const hasQuote = (dict && dict[quote]) || KNOWN_FX_CODES.has(quote);
+    if (!hasBase || !hasQuote) return null;
+    return { base, quote, dp: FX_TWO_DP_QUOTES.has(quote) ? 2 : 4 };
+}
+
+async function ensureFrankfurterCurrencies() {
+    if (_frankfurterCurrenciesCache && Date.now() - _frankfurterCurrenciesTs < 86400000) {
+        return _frankfurterCurrenciesCache;
+    }
+    try {
+        const res = await fetch('https://api.frankfurter.dev/v1/currencies', { signal: AbortSignal.timeout(3500) });
+        if (res.ok) {
+            const data = await res.json();
+            if (data && typeof data === 'object' && data.USD) {
+                _frankfurterCurrenciesCache = data;
+                _frankfurterCurrenciesTs = Date.now();
+                return data;
+            }
+        }
+    } catch (_) {}
+    return _frankfurterCurrenciesCache;
+}
+
+async function ensureFrankfurterLatestRates() {
+    if (_frankfurterRatesCache && Date.now() - _frankfurterRatesTs < 300000) {
+        return _frankfurterRatesCache;
+    }
+    try {
+        const res = await fetch('https://api.frankfurter.dev/v1/latest?base=USD', { signal: AbortSignal.timeout(3500) });
+        if (res.ok) {
+            const data = await res.json();
+            if (data && data.rates && typeof data.rates === 'object') {
+                _frankfurterRatesCache = data.rates;
+                _frankfurterRatesTs = Date.now();
+                return data.rates;
+            }
+        }
+    } catch (_) {}
+    return _frankfurterRatesCache;
+}
+
 const BINANCE_KLINE_PAIRS = {
     BTC: 'BTCUSDT',
     ETH: 'ETHUSDT',
@@ -649,6 +712,66 @@ async function searchCryptoMarkets(query) {
     if (!q || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         return Array.from(resultsMap.values()).slice(0, 18);
     }
+
+    // Dynamic Forex live search via Frankfurter ECB (lazy-loaded only when searching)
+    try {
+        const qUpper = q.toUpperCase().trim();
+        const explicitPair = qUpper.match(/^([A-Z]{3})[\s/\-_]?([A-Z]{3})$/);
+        const wantsForex = !!explicitPair || q.length >= 2;
+        if (wantsForex) {
+            const [fxCurrencies, fxRates] = await Promise.all([
+                ensureFrankfurterCurrencies(),
+                ensureFrankfurterLatestRates()
+            ]);
+            const computeFx = (base, quote) => {
+                if (!fxRates) return 0;
+                const bVal = base === 'USD' ? 1 : Number(fxRates[base]);
+                const qVal = quote === 'USD' ? 1 : Number(fxRates[quote]);
+                if (!(bVal > 0 && qVal > 0)) return 0;
+                const dp = FX_TWO_DP_QUOTES.has(quote) ? 2 : 4;
+                return +(qVal / bVal).toFixed(dp);
+            };
+            const pushFxPair = (base, quote) => {
+                const pairId = `${base}${quote}`;
+                if (base === quote || resultsMap.has(pairId)) return;
+                const baseName = (fxCurrencies && fxCurrencies[base]) || base;
+                const quoteName = (fxCurrencies && fxCurrencies[quote]) || quote;
+                const live = computeFx(base, quote);
+                addResult({
+                    id: pairId,
+                    symbol: `${base}/${quote}`,
+                    name: `${baseName} / ${quoteName}`,
+                    price: live,
+                    change: 0,
+                    high: live,
+                    low: live,
+                    type: 'forex',
+                    unit: quote === 'JPY' ? '¥' : '',
+                    tvSymbol: `FX:${pairId}`
+                });
+            };
+            if (fxCurrencies) {
+                if (explicitPair && fxCurrencies[explicitPair[1]] && fxCurrencies[explicitPair[2]]) {
+                    pushFxPair(explicitPair[1], explicitPair[2]);
+                } else {
+                    let fxHits = 0;
+                    for (const [code, name] of Object.entries(fxCurrencies)) {
+                        if (code === 'USD') continue;
+                        if (code.toLowerCase().includes(q) || String(name).toLowerCase().includes(q)) {
+                            const rateFromUsd = computeFx('USD', code);
+                            if (rateFromUsd > 0 && rateFromUsd < 1) {
+                                pushFxPair(code, 'USD');
+                            } else {
+                                pushFxPair('USD', code);
+                            }
+                            fxHits++;
+                            if (fxHits >= 6) break;
+                        }
+                    }
+                }
+            }
+        }
+    } catch (_) {}
 
     try {
         const activeSpotSet = await getActiveBinanceSpotSet();
@@ -1521,6 +1644,22 @@ export default class FinanceWidget extends BaseWidget {
             if (fromCatalog) {
                 found = { ...fromCatalog, icon: resolveAssetIcon(fromCatalog) };
                 this.assets.push(found);
+            } else {
+                const fxMeta = getForexPairMeta(id);
+                if (fxMeta) {
+                    const pairId = `${fxMeta.base}${fxMeta.quote}`;
+                    found = {
+                        id: pairId,
+                        name: `${fxMeta.base} / ${fxMeta.quote}`,
+                        symbol: `${fxMeta.base}/${fxMeta.quote}`,
+                        price: 0, change: 0, high: 0, low: 0,
+                        type: 'forex',
+                        unit: fxMeta.quote === 'JPY' ? '¥' : '',
+                        tvSymbol: `FX:${pairId}`
+                    };
+                    found.icon = resolveAssetIcon(found);
+                    this.assets.push(found);
+                }
             }
         }
         if (found) {
@@ -1532,7 +1671,7 @@ export default class FinanceWidget extends BaseWidget {
 
     getBinancePair(asset) {
         if (!asset) return null;
-        if (asset.id === 'USDIRR' || asset.id === 'USDT' || asset.id === 'GOLD_18K' || asset.id === 'COIN' || asset.id === 'OIL' || asset.id === 'SILVER' || FOREX_PAIRS[asset.id]) {
+        if (asset.id === 'USDIRR' || asset.id === 'USDT' || asset.id === 'GOLD_18K' || asset.id === 'COIN' || asset.id === 'OIL' || asset.id === 'SILVER' || getForexPairMeta(asset.id)) {
             return null;
         }
         if (Object.prototype.hasOwnProperty.call(BINANCE_KLINE_PAIRS, asset.id)) {
@@ -1813,8 +1952,8 @@ export default class FinanceWidget extends BaseWidget {
                 } catch (_) {}
             }
 
-            // 3. Real ECB Daily FX History (all FOREX_PAIRS via frankfurter.dev) with Weekly/Monthly aggregation
-            const fxMeta = FOREX_PAIRS[assetId];
+            // 3. Real ECB Daily FX History (all Forex pairs via frankfurter.dev) with Weekly/Monthly aggregation
+            const fxMeta = getForexPairMeta(assetId);
             if (fxMeta) {
                 try {
                     const daysBack = (effKey === '1M' || effKey === '1Y') ? 720 : 365;
@@ -2017,6 +2156,7 @@ export default class FinanceWidget extends BaseWidget {
         let cryptoFetched = false;
         let irRateFetched = false;
         let fxCommFetched = false;
+        let frankfurterOk = false;
         let selectedCdn = '';
 
         const cryptoTask = (async () => {
@@ -2111,13 +2251,16 @@ export default class FinanceWidget extends BaseWidget {
         })();
 
         const fxTask = (async () => {
-            if (!trackedIds.some(id => !!FOREX_PAIRS[id])) return;
+            const trackedFxIds = trackedIds.filter(id => !!getForexPairMeta(id));
+            if (trackedFxIds.length === 0) return;
             try {
-                const fxRes = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,JPY,CHF,AUD,CAD,NZD', { signal: AbortSignal.timeout(3500) });
+                const fxRes = await fetch('https://api.frankfurter.dev/v1/latest?base=USD', { signal: AbortSignal.timeout(3500) });
                 if (fxRes.ok) {
                     const fx = await fxRes.json();
                     const r = fx?.rates;
                     if (!r) return;
+                    _frankfurterRatesCache = r;
+                    _frankfurterRatesTs = Date.now();
                     const ts = Date.now();
                     const getRate = (base, quote) => {
                         const bVal = base === 'USD' ? 1 : Number(r[base]);
@@ -2125,7 +2268,10 @@ export default class FinanceWidget extends BaseWidget {
                         if (!(bVal > 0 && qVal > 0)) return 0;
                         return qVal / bVal;
                     };
-                    Object.entries(FOREX_PAIRS).forEach(([pairId, meta]) => {
+                    const idsToUpdate = new Set([...Object.keys(FOREX_PAIRS), ...trackedFxIds]);
+                    idsToUpdate.forEach((pairId) => {
+                        const meta = getForexPairMeta(pairId);
+                        if (!meta) return;
                         const val = getRate(meta.base, meta.quote);
                         if (val > 0) {
                             const target = this.getAsset(pairId);
@@ -2133,6 +2279,7 @@ export default class FinanceWidget extends BaseWidget {
                                 target.price = +val.toFixed(meta.dp);
                                 target.realUpdatedAt = ts;
                                 fxCommFetched = true;
+                                frankfurterOk = true;
                             }
                         }
                     });
@@ -2345,12 +2492,17 @@ export default class FinanceWidget extends BaseWidget {
         const latency = Math.round(performance.now() - startTime);
         const anyOk = cryptoFetched || irRateFetched || fxCommFetched;
         const connState = anyOk ? 'live' : 'offline';
+        const feedSources = [];
+        if (cryptoFetched) feedSources.push('Binance');
+        if (frankfurterOk) feedSources.push('Frankfurter ECB');
+        if (irRateFetched) feedSources.push(selectedCdn || 'TGJU');
+        if (feedSources.length === 0 && fxCommFetched) feedSources.push('Spot APIs');
 
         this.diagnostics = {
             state: connState,
             status: connState === 'live' ? 'Live Connected' : 'Offline (Cached)',
             httpCode: anyOk ? 200 : 0,
-            source: anyOk ? `Binance + ${selectedCdn || 'TGJU / Spot APIs'}` : 'Offline Cache Storage',
+            source: anyOk ? feedSources.join(' + ') : 'Offline Cache Storage',
             latency: anyOk ? Math.max(12, latency) : 0,
             timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
             ok: anyOk
