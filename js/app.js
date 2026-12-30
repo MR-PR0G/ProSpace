@@ -1,26 +1,26 @@
-import { GridEngine } from './grid.js?v=0.7.72';
-import { StorageEngine } from './storage.js?v=0.7.72';
-import { widgetHub } from './hub.js?v=0.7.72';
-import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.72';
+import { GridEngine } from './grid.js?v=0.7.73';
+import { StorageEngine } from './storage.js?v=0.7.73';
+import { widgetHub } from './hub.js?v=0.7.73';
+import { WALLPAPER_COLLECTION, fetchDailyWallpaperBatch } from './wallpapers.js?v=0.7.73';
 
 // Synchronously import core widgets so they register in 0ms with zero network delay
-import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.72';
-import '../widgets/shortcut.js?v=0.7.72';
-import '../widgets/search.js?v=0.7.72';
-import '../widgets/checklist.js?v=0.7.72';
-import '../widgets/folder.js?v=0.7.72';
-import '../widgets/clock.js?v=0.7.72';
-import '../widgets/notes.js?v=0.7.72';
-import '../widgets/community/finance.js?v=0.7.72';
-import '../widgets/community/sessions.js?v=0.7.72';
-import '../widgets/community/pomodoro.js?v=0.7.72';
-import '../widgets/community/quote.js?v=0.7.72';
-import '../widgets/community/weather.js?v=0.7.72';
-import '../widgets/community/news.js?v=0.7.72';
-import '../widgets/community/calendar.js?v=0.7.72';
-import '../widgets/community/sober.js?v=0.7.72';
+import { detectServiceIcon, buildShortcutIconHtml } from '../widgets/shortcut.js?v=0.7.73';
+import '../widgets/shortcut.js?v=0.7.73';
+import '../widgets/search.js?v=0.7.73';
+import '../widgets/checklist.js?v=0.7.73';
+import '../widgets/folder.js?v=0.7.73';
+import '../widgets/clock.js?v=0.7.73';
+import '../widgets/notes.js?v=0.7.73';
+import '../widgets/community/finance.js?v=0.7.73';
+import '../widgets/community/sessions.js?v=0.7.73';
+import '../widgets/community/pomodoro.js?v=0.7.73';
+import '../widgets/community/quote.js?v=0.7.73';
+import '../widgets/community/weather.js?v=0.7.73';
+import '../widgets/community/news.js?v=0.7.73';
+import '../widgets/community/calendar.js?v=0.7.73';
+import '../widgets/community/sober.js?v=0.7.73';
 
-const APP_VERSION = '0.7.72';
+const APP_VERSION = '0.7.73';
 const _recentErrors = [];
 const _recordRuntimeError = (raw) => {
     try {
@@ -322,6 +322,20 @@ async function init() {
     grid.resolveAllFinalOverlaps(state.widgets);
     ensureDefaultCustomSkin(hasExistingUserWorkspace ? state.widgets : []);
     renderGrid();
+    const revealAppWhenCssReady = () => {
+        if (typeof window.__hideBootCurtain !== 'function') return;
+        const cssEl = document.getElementById('main-app-css');
+        if (window.__mainCssReady || (cssEl && cssEl.sheet)) {
+            requestAnimationFrame(() => window.__hideBootCurtain());
+        } else if (cssEl) {
+            cssEl.addEventListener('load', () => requestAnimationFrame(() => window.__hideBootCurtain()), { once: true });
+            // Safety fallback so user is never stuck forever if stylesheet reports no load event
+            setTimeout(() => window.__hideBootCurtain(), 6000);
+        } else {
+            requestAnimationFrame(() => window.__hideBootCurtain());
+        }
+    };
+    revealAppWhenCssReady();
 
     setupGlobalEvents();
     setupGlobalLongPressSensor();

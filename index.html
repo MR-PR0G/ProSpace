@@ -33,29 +33,29 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preload" href="css/style.css?v=0.7.72" as="style">
-    <link rel="modulepreload" href="js/app.js?v=0.7.72">
-    <link rel="modulepreload" href="js/grid.js?v=0.7.72">
-    <link rel="modulepreload" href="js/storage.js?v=0.7.72">
-    <link rel="modulepreload" href="js/hub.js?v=0.7.72">
-    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.72">
-    <link rel="modulepreload" href="js/icon_cache.js?v=0.7.72">
+    <link rel="preload" href="css/style.css?v=0.7.73" as="style" fetchpriority="high">
+    <link rel="modulepreload" href="js/app.js?v=0.7.73" fetchpriority="high">
+    <link rel="modulepreload" href="js/grid.js?v=0.7.73">
+    <link rel="modulepreload" href="js/storage.js?v=0.7.73">
+    <link rel="modulepreload" href="js/hub.js?v=0.7.73">
+    <link rel="modulepreload" href="js/wallpapers.js?v=0.7.73">
+    <link rel="modulepreload" href="js/icon_cache.js?v=0.7.73">
     <link rel="modulepreload" href="widgets/base.js">
-    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/search.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/folder.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/clock.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/notes.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.72">
-    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.72">
-    <link rel="stylesheet" href="css/style.css?v=0.7.72">
+    <link rel="modulepreload" href="widgets/shortcut.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/search.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/checklist.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/folder.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/clock.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/notes.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/finance.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/sessions.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/pomodoro.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/quote.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/weather.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/news.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/calendar.js?v=0.7.73">
+    <link rel="modulepreload" href="widgets/community/sober.js?v=0.7.73">
+    <link rel="stylesheet" id="main-app-css" href="css/style.css?v=0.7.73" fetchpriority="high">
     <link rel="manifest" href="manifest.json">
     <style>
         html, body {
@@ -72,6 +72,48 @@
             inset: 0;
             background: radial-gradient(circle at 50% 25%, #2c3038 0%, #1a1d22 60%, #111316 100%);
             z-index: 0;
+        }
+        #app-boot-curtain {
+            position: fixed;
+            inset: 0;
+            z-index: 2147483640;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: #14171d;
+            color: #e2e8f0;
+            font-family: system-ui, -apple-system, sans-serif;
+            transition: opacity 0.22s ease;
+        }
+        html[data-pre-theme="light"] #app-boot-curtain {
+            background: #e5e7eb;
+            color: #0f172a;
+        }
+        #app-boot-curtain.is-done {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .boot-spinner {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(148, 163, 184, 0.25);
+            border-top-color: #3b82f6;
+            animation: psBootSpin 0.75s linear infinite;
+        }
+        @keyframes psBootSpin { to { transform: rotate(360deg); } }
+        #boot-retry-btn {
+            display: none;
+            padding: 7px 16px;
+            border-radius: 999px;
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            background: rgba(59, 130, 246, 0.2);
+            color: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
         }
     </style>
     <script>
@@ -120,7 +162,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=0.7.72', { updateViaCache: 'none' }).then(reg => {
+                navigator.serviceWorker.register('sw.js?v=0.7.73', { updateViaCache: 'none' }).then(reg => {
                     if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                     }
@@ -130,7 +172,40 @@
     </script>
 </head>
 <body style="background-color: #1a1d22;">
+    <div id="app-boot-curtain" role="status" aria-live="polite">
+        <div class="boot-spinner"></div>
+        <span style="font-size:13px; font-weight:600; letter-spacing:0.2px; opacity:0.86;">ProSpace</span>
+        <button type="button" id="boot-retry-btn" onclick="location.reload()">Slow connection — Tap to retry</button>
+    </div>
     <script>
+        (function() {
+            var css = document.getElementById('main-app-css');
+            var cssRetried = false;
+            if (css) {
+                css.addEventListener('error', function() {
+                    if (cssRetried) return;
+                    cssRetried = true;
+                    var link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = css.href + '&retry=1';
+                    link.onload = function() { window.__mainCssReady = true; };
+                    document.head.appendChild(link);
+                });
+                css.addEventListener('load', function() { window.__mainCssReady = true; });
+                if (css.sheet) window.__mainCssReady = true;
+            }
+            window.__hideBootCurtain = function() {
+                var c = document.getElementById('app-boot-curtain');
+                if (!c || c.dataset.hiding) return;
+                c.dataset.hiding = '1';
+                c.classList.add('is-done');
+                setTimeout(function() { if (c.parentNode) c.parentNode.removeChild(c); }, 260);
+            };
+            setTimeout(function() {
+                var btn = document.getElementById('boot-retry-btn');
+                if (btn) btn.style.display = 'inline-block';
+            }, 8000);
+        })();
         if (document.documentElement.dataset.preTheme === 'light') {
             document.body.classList.add('light-mode');
             document.body.style.backgroundColor = '#e5e7eb';
@@ -1111,7 +1186,7 @@
                 <div class="about-title-block">
                     <h3 class="about-name">ProSpace Workspace</h3>
                     <div class="about-badge-row">
-                        <span class="about-version-badge" id="about-app-version">v0.7.72</span>
+                        <span class="about-version-badge" id="about-app-version">v0.7.73</span>
                         <span class="about-license-badge">GNU GPLv3</span>
                     </div>
                 </div>
@@ -1158,7 +1233,7 @@
                     <div class="update-indicator-dot" id="update-indicator-dot"></div>
                     <div class="update-info-text">
                         <span class="update-title" id="update-status-title">System Up to Date</span>
-                        <span class="update-sub" id="update-status-sub">Running official v0.7.72 release</span>
+                        <span class="update-sub" id="update-status-sub">Running official v0.7.73 release</span>
                     </div>
                 </div>
                 <button id="about-check-update-btn" class="about-update-action-btn" data-update-state="idle">
@@ -1424,7 +1499,7 @@
             <div class="update-splash-bar-track">
                 <div id="update-splash-bar-progress" class="update-splash-bar-fill"></div>
             </div>
-            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.72</span>
+            <span id="update-splash-ver" class="update-splash-version">Upgrading to v0.7.73</span>
             <div id="update-splash-actions" class="update-splash-actions" style="display: none;">
                 <button type="button" id="update-splash-retry" class="update-splash-btn primary">Retry Update</button>
                 <button type="button" id="update-splash-dismiss" class="update-splash-btn">Close</button>
@@ -1437,7 +1512,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span id="update-toast-text">ProSpace updated to v0.7.72 successfully</span>
+        <span id="update-toast-text">ProSpace updated to v0.7.73 successfully</span>
     </div>
 
     <script type="text/javascript">
@@ -1461,7 +1536,7 @@
             }
         };
     </script>
-    <script type="module" src="js/app.js?v=0.7.72"></script>
+    <script type="module" src="js/app.js?v=0.7.73"></script>
     <script>
         // Zero-overhead boot recovery watchdog: ONLY runs if ES module boot fails (e.g. partial/stale CDN cache)
         setTimeout(function() {

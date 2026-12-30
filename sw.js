@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'prospace-cache-';
-const CACHE_NAME = 'prospace-cache-v0.9.83';
+const CACHE_NAME = 'prospace-cache-v0.9.84';
 
 // Core shell + every ES module statically imported by js/app.js.
 // These MUST all be present in CacheStorage before a new SW activation is allowed,
@@ -7,28 +7,28 @@ const CACHE_NAME = 'prospace-cache-v0.9.83';
 const CRITICAL_ASSETS = [
   './',
   './index.html',
-  './css/style.css?v=0.7.72',
-  './js/app.js?v=0.7.72',
-  './js/grid.js?v=0.7.72',
-  './js/storage.js?v=0.7.72',
-  './js/hub.js?v=0.7.72',
-  './js/wallpapers.js?v=0.7.72',
-  './js/icon_cache.js?v=0.7.72',
+  './css/style.css?v=0.7.73',
+  './js/app.js?v=0.7.73',
+  './js/grid.js?v=0.7.73',
+  './js/storage.js?v=0.7.73',
+  './js/hub.js?v=0.7.73',
+  './js/wallpapers.js?v=0.7.73',
+  './js/icon_cache.js?v=0.7.73',
   './widgets/base.js',
-  './widgets/shortcut.js?v=0.7.72',
-  './widgets/search.js?v=0.7.72',
-  './widgets/folder.js?v=0.7.72',
-  './widgets/checklist.js?v=0.7.72',
-  './widgets/clock.js?v=0.7.72',
-  './widgets/notes.js?v=0.7.72',
-  './widgets/community/finance.js?v=0.7.72',
-  './widgets/community/sessions.js?v=0.7.72',
-  './widgets/community/pomodoro.js?v=0.7.72',
-  './widgets/community/quote.js?v=0.7.72',
-  './widgets/community/weather.js?v=0.7.72',
-  './widgets/community/news.js?v=0.7.72',
-  './widgets/community/calendar.js?v=0.7.72',
-  './widgets/community/sober.js?v=0.7.72'
+  './widgets/shortcut.js?v=0.7.73',
+  './widgets/search.js?v=0.7.73',
+  './widgets/folder.js?v=0.7.73',
+  './widgets/checklist.js?v=0.7.73',
+  './widgets/clock.js?v=0.7.73',
+  './widgets/notes.js?v=0.7.73',
+  './widgets/community/finance.js?v=0.7.73',
+  './widgets/community/sessions.js?v=0.7.73',
+  './widgets/community/pomodoro.js?v=0.7.73',
+  './widgets/community/quote.js?v=0.7.73',
+  './widgets/community/weather.js?v=0.7.73',
+  './widgets/community/news.js?v=0.7.73',
+  './widgets/community/calendar.js?v=0.7.73',
+  './widgets/community/sober.js?v=0.7.73'
 ];
 
 const OPTIONAL_ASSETS = [
@@ -54,10 +54,26 @@ async function fetchAndCache(cache, url) {
   }
 }
 
+async function fetchAndCacheWithRetry(cache, url) {
+  try {
+    await fetchAndCache(cache, url);
+  } catch (err) {
+    // One gentle retry for flaky mobile connections
+    await new Promise(r => setTimeout(r, 350));
+    await fetchAndCache(cache, url);
+  }
+}
+
 async function precacheAll() {
   const cache = await caches.open(CACHE_NAME);
-  const criticalResults = await Promise.allSettled(CRITICAL_ASSETS.map(url => fetchAndCache(cache, url)));
-  const failedCritical = criticalResults.filter(r => r.status === 'rejected');
+  // Batch critical assets (6 at a time) so weak connections don't saturate and drop requests
+  const BATCH_SIZE = 6;
+  const failedCritical = [];
+  for (let i = 0; i < CRITICAL_ASSETS.length; i += BATCH_SIZE) {
+    const batch = CRITICAL_ASSETS.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(batch.map(url => fetchAndCacheWithRetry(cache, url)));
+    results.forEach(r => { if (r.status === 'rejected') failedCritical.push(r); });
+  }
   if (failedCritical.length > 0) {
     // Abort activation: keep the previous healthy service worker + cache alive for offline use.
     throw new Error(`Precache incomplete (${failedCritical.length} critical assets failed)`);
