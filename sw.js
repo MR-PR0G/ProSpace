@@ -13,7 +13,7 @@ const CRITICAL_ASSETS = [
   './js/storage.js?v=0.7.72',
   './js/hub.js?v=0.7.72',
   './js/wallpapers.js?v=0.7.72',
-  './js/icon_cache.js',
+  './js/icon_cache.js?v=0.7.72',
   './widgets/base.js',
   './widgets/shortcut.js?v=0.7.72',
   './widgets/search.js?v=0.7.72',
