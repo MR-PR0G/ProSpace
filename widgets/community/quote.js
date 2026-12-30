@@ -19,7 +19,7 @@ export default class QuoteWidget extends BaseWidget {
 
     static get QUOTES() {
         return [
-            // Science (علمی)
+            // Science
             { text: "Creativity is intelligence having fun.", author: "Albert Einstein", lang: "en", cat: "science" },
             { text: "نظم جهان بر پایه ریاضیات و قوانین تغییرناپذیر طبیعت استوار است.", author: "ابن سینا", lang: "fa", cat: "science" },
             { text: "Somewhere, something incredible is waiting to be known.", author: "Carl Sagan", lang: "en", cat: "science" },
@@ -29,7 +29,7 @@ export default class QuoteWidget extends BaseWidget {
             { text: "Science is the poetry of reality.", author: "Richard Dawkins", lang: "en", cat: "science" },
             { text: "تلاش برای فهمیدن جهان، یکی از معدود کارهایی است که انسان را تعالی می‌بخشد.", author: "استیون هاوکینگ", lang: "fa", cat: "science" },
 
-            // History (تاریخی)
+            // History
             { text: "A people without the knowledge of their past history is like a tree without roots.", author: "Marcus Garvey", lang: "en", cat: "history" },
             { text: "گفتار نیک، پندار نیک و کردار نیک پایه پایداری هر سرزمینی است.", author: "کوروش بزرگ", lang: "fa", cat: "history" },
             { text: "History will be kind to me for I intend to write it.", author: "Winston Churchill", lang: "en", cat: "history" },
@@ -38,7 +38,7 @@ export default class QuoteWidget extends BaseWidget {
             { text: "سفر هزار فرسنگی با یک گام آغاز می‌شود.", author: "کنفوسیوس", lang: "fa", cat: "history" },
             { text: "Those who do not remember the past are condemned to repeat it.", author: "George Santayana", lang: "en", cat: "history" },
 
-            // Philosophy & Motivation (فلسفی و انگیزشی)
+            // Philosophy & Motivation
             { text: "The unexamined life is not worth living.", author: "Socrates", lang: "en", cat: "philosophy" },
             { text: "زندگی آنچه برایت پیش می‌آید نیست، نحوه پاسخ تو به آن است.", author: "اپیکتتوس", lang: "fa", cat: "philosophy" },
             { text: "He who has a why to live can bear almost any how.", author: "Friedrich Nietzsche", lang: "en", cat: "philosophy" },

@@ -81,10 +81,12 @@ const CLOCK_STYLES_CSS = `
         width: 100%;
         height: 100%;
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: minmax(0, 1fr);
         gap: 6px;
-        align-items: center;
-        justify-items: center;
+        align-items: stretch;
+        justify-items: stretch;
+        box-sizing: border-box;
     }
     .clock-w-world-item {
         width: 100%;

@@ -3,7 +3,7 @@
   <p>An ultra-fluid, customizable, offline-first dashboard & workspace for Desktop, Mobile, and Browser Extensions.</p>
 
   <p>
-    <a href="https://github.com/MR-PR0G/ProSpace/releases"><img src="https://img.shields.io/badge/Version-0.7.9-3b82f6.svg?style=flat-square" alt="Version"></a>
+    <a href="https://github.com/MR-PR0G/ProSpace/releases"><img src="https://img.shields.io/badge/Version-0.7.72-3b82f6.svg?style=flat-square" alt="Version"></a>
     <img src="https://img.shields.io/badge/Platform-PWA%20%7C%20Extension-10b981.svg?style=flat-square" alt="Platform">
     <img src="https://img.shields.io/badge/License-GPL--3.0-06b6d4.svg?style=flat-square" alt="License">
   </p>
@@ -13,6 +13,9 @@
       <img src="https://img.shields.io/badge/🚀%20Launch%20Live%20Demo-mr--pr0g.github.io%2FProSpace-3b82f6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Launch Live Demo">
     </a>
   </p>
+
+  <br />
+  <img src="Demos/ScreenShots.png" alt="ProSpace Workspace Preview" width="100%" style="border-radius: 16px;" />
 </div>
 
 ---
@@ -35,16 +38,17 @@
 - **7-Day Offline Storage:** Stores a full week of high/low temperatures, weather codes, and precipitation probability locally.
 - **Worldwide City Search:** Integrated geocoding search for every city, capital, and province worldwide with coordinate auto-resolution.
 
-### 🎨 Dual Design System & Customization
-- **Frosted Glass:** Multi-layered translucent panels with backdrop blur (`28px`), specular chromatic borders, and depth lighting.
-- **Material 3 (Material You):** Modern tonal surfaces with integrated **Dark Tone / Light Tone** palettes and zero-blur elevation.
-- **Dual-Color Gradient Studio:** Built-in interactive studio to craft custom 2-color linear (135°, 90°, 180°) and radial gradient backgrounds with live preview and curated palettes.
-- **Curated 4K Wallpaper Gallery:** High-resolution wallpapers with offline base64 image caching and custom file upload support.
+### 🎨 3-Card Design System & Customization
+- **Glass (Default: Tinted):** Choose between **Tinted** (clear 80% dark translucent tint with zero blur overhead) and **Frosted** (lightweight matte blur with per-widget adaptive text contrast from wallpaper luminance).
+- **Material 3 (Material You):** Solid tonal surfaces with **Dark / Light** tone switch and clean elevation shadows.
+- **Liquid Glass (Coming Soon):** Upcoming fluid refraction aesthetic.
+- **Dual-Color Gradient Studio & IndexedDB Wallpapers:** Craft custom gradients or upload 4K wallpapers stored reliably in IndexedDB without filling `localStorage` quota.
 
-### 🧩 ProSpace Fluid Matrix Engine (v1.9 LTS)
+### 🧩 ProSpace Fluid Matrix Engine (v2.0 LTS)
+- **Fixed-Frame 1:1 Square Grid:** Consistent square cells across desktop, tablet, and mobile; changing Grid Scale or Gap never breaks frame bounds, with smart overflow auto-hide.
 - **Locality-First Collision Cascade:** Continuous live collision resolution with downward displacement and mutual swapping — widgets never overlap or deadlock.
-- **Screen-Locked Grid Viewport:** Grid rows are strictly locked and fitted to the screen viewport height so all widgets remain visible without unwanted page overflow.
 - **Universal Pointer Interaction:** Smooth touch, pen, and mouse gesture handling with pointer capture and hardware-accelerated animations.
+- **Built-in Soft Repair & Bug Reporting:** Compact header actions in About to clear stuck UI/caches without deleting widgets, or open a pre-filled GitHub Issue with recent runtime diagnostics.
 
 ### 🗂️ Workspaces & Custom Skins Studio
 - **Curated Workspaces:** Ready-to-use default setups featuring top clock, integrated search, task manager, and currency rates.
@@ -63,16 +67,20 @@
 
 | Widget | Capabilities & Features |
 | :--- | :--- |
-| ⏰ **Clock & Date** | 12h/24h precision digital clock, live seconds toggle, Gregorian / Jalali Shamsi / Hijri calendars, worldwide timezones. |
-| 🔍 **Multi-Search** | Unified search bar supporting Google, Bing, DuckDuckGo, Brave, and Yandex with Pill, Spotlight, and Minimal shapes. |
-| 🌦️ **Live Weather** | Open-Meteo live weather, 7-day offline forecast, apparent temperature, humidity, wind speed, and worldwide geocoding. |
-| 📈 **Markets & Finance** | Real-time crypto (BTC, ETH, SOL, TON), forex, gold/oil rates, 24h interactive SVG charts, USD/IRT Iranian Toman toggle. |
-| 🔗 **Smart Shortcuts** | High-performance bookmarks with custom vector icons, web favicons, and shape customization (rounded, squircle, pill). |
-| 📁 **Smart Folders** | Grouped shortcut collections with drag-to-merge, expanded modal preview, and fast app launching. |
-| ⏳ **Focus Timer** | Minimalist Material 3 Pomodoro timer with tap-to-set duration modal and alert chime. |
-| 💬 **Daily Wisdom** | Inspiring bilingual quotes (English & Persian) with Science, History, and Philosophy category filters. |
-| 📝 **Smart Notes** | Scratchpad with debounced autosave, multi-note persistence, and responsive typography. |
-| ✅ **Tasks & Checklist** | Clean task organizer with completed items counter and progress bar. |
+| ⏰ **Clock & Date** | 12h/24h digital clock with tap-to-cycle faces (Time ↔ Date ↔ extra timezones), multi-timezone responsive world grid, Gregorian / Jalali / Hijri calendars. |
+| 🔍 **Multi-Search** | Unified search bar supporting Google, Bing, DuckDuckGo, Brave, and Yandex with keyboard-aware suggestions and Pill / Spotlight / Minimal shapes. |
+| 🌦️ **Live Weather** | Open-Meteo live weather, 7-day offline forecast, AQI, humidity, wind speed, and worldwide geocoding. |
+| 📈 **Markets & Finance** | Live crypto (BTC, ETH, SOL, GRAM, ZEC & dynamic Binance/CoinGecko/OKX search), dynamic Forex live search via Frankfurter ECB, historical charts, USD/IRT toggle & Feed Diagnostics. |
+| 🌍 **Market Sessions** | Live global trading session tracker with 8 exchanges (Sydney, Tokyo, Singapore, Hong Kong, Dubai, Frankfurt, London, New York) & overlap indicators. |
+| 🔗 **Smart Shortcuts** | High-performance bookmarks with custom vector icons, cached favicons, and shape customization. |
+| 📁 **Smart Folders** | Grouped shortcut collections with drag-to-merge and fast modal launching. |
+| 📅 **Calendar** | Multi-calendar view supporting Gregorian, Jalali (Shamsi), and Islamic Hijri dates. |
+| 📰 **News Feed** | Live tech, crypto, and general news aggregator with source filtering. |
+| ⏳ **Focus Timer** | Minimalist Pomodoro timer with tap-to-set duration modal and alert chime. |
+| 💬 **Daily Wisdom** | Inspiring bilingual quotes with Science, History, and Philosophy category filters. |
+| 📝 **Smart Notes** | Scratchpad with debounced autosave and responsive typography. |
+| ✅ **Tasks & Checklist** | Clean task organizer with completion counter, delete support, and progress bar. |
+| 🧭 **Sober Tracker** | Multi-streak sobriety tracker with live popup timer, milestones, and slip history. |
 
 ---
 
